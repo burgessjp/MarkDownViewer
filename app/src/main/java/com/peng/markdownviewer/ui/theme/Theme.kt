@@ -1,0 +1,32 @@
+package com.peng.markdownviewer.ui.theme
+
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.viewmodel.compose.viewModel
+import com.peng.markdownviewer.data.ThemeMode
+import com.peng.markdownviewer.viewmodel.ThemeViewModel
+
+@Composable
+fun AppTheme(
+    themeViewModel: ThemeViewModel = viewModel(),
+    content: @Composable () -> Unit
+) {
+    val themeMode by themeViewModel.themeMode.collectAsState()
+
+    val isDark = when (themeMode) {
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+    }
+
+    val colorScheme = if (isDark) DarkColorScheme else LightColorScheme
+
+    MaterialTheme(
+        colorScheme = colorScheme,
+        typography = AppTypography,
+        content = content
+    )
+}

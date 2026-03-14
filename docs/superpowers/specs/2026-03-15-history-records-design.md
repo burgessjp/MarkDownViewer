@@ -14,6 +14,14 @@
 
 ## 数据层
 
+### DataStore 共享
+
+现有 `ThemePreferenceRepository` 中的 DataStore 实例是 `private` 的，不能跨文件复用。需要将 DataStore 实例提取到共享位置：
+
+- 新建 `data/DataStoreProvider.kt`，定义 `internal val Context.dataStore` 扩展属性
+- 修改 `ThemePreferenceRepository` 改为导入共享实例
+- `HistoryRepository` 同样导入共享实例
+
 ### 数据模型
 
 ```kotlin
@@ -26,13 +34,22 @@ data class HistoryRecord(
 
 ### HistoryRepository
 
-- 存储：复用现有 DataStore（"settings"），新增 `stringPreferencesKey("history_records")` 存储 JSON 数组
+- 存储：共享 DataStore（"settings"），新增 `stringPreferencesKey("history_records")` 存储 JSON 数组
 - 序列化：使用 Android 自带的 `org.json`（JSONArray/JSONObject），不引入新依赖
 - API：
   - `val historyRecords: Flow<List<HistoryRecord>>` — 响应式读取历史列表
   - `suspend fun addRecord(record: HistoryRecord)` — 添加记录（已存在则更新时间戳移到顶部，超 20 条移除最旧）
   - `suspend fun removeRecord(uri: String)` — 删除单条记录
   - `suspend fun clearAll()` — 清空全部记录
+
+### URI 持久化权限
+
+通过 file picker 获取的 URI 有临时读取权限，App 重启后会失效。必须在获取 URI 时调用 `contentResolver.takePersistableUriPermission(uri, FLAG_GRANT_READ_URI_PERMISSION)` 持久化权限。
+
+- file picker 返回 URI 时：立即调用 `takePersistableUriPermission`
+- intent 传入的 URI：尝试调用，失败时忽略（外部 App 可能不支持）
+- 删除历史记录时：调用 `releasePersistableUriPermission` 释放权限
+- 打开历史记录失败时：显示 Toast 提示文件不可访问，自动从历史中移除该记录
 
 ## ViewModel 层
 
@@ -47,13 +64,14 @@ data class HistoryRecord(
 
 ### 记录写入时机
 
-在 `AppNavigation` 中，文件成功加载后（file picker 回调和 intent 传入时），调用 `historyViewModel.addRecord()`。
+在 `AppNavigation` 中，通过 `LaunchedEffect` 监听 `MarkdownUiState`。当状态变为 `Success` 时，取出 `fileName` 和当前 URI，调用 `historyViewModel.addRecord(fileName, uri)`。这样确保只有成功加载的文件才被记录，且 fileName 已经可用。
 
 ## UI 层
 
 ### HistoryScreen（新建）
 
-- `Scaffold` + `CenterAlignedTopAppBar`，标题"历史记录"
+- `Scaffold` + `TopAppBar`（左对齐标题，与 SettingsScreen/ViewerScreen 风格一致）
+- 标题"历史记录"
 - TopAppBar 左侧：返回箭头；右侧：清空全部按钮（垃圾桶图标），清空时弹出确认对话框
 - `LazyColumn` 列表，每项显示：
   - 文件名（主文本）
@@ -61,6 +79,7 @@ data class HistoryRecord(
   - 右侧删除按钮（X 图标）
 - 列表为空时显示空状态提示
 - 点击列表项：调用 `markdownViewModel.loadFile(uri)` 并导航到 ViewerScreen
+- 打开失败时：显示 Toast 并自动移除该记录
 
 ### HomeScreen 改动
 
@@ -71,6 +90,7 @@ data class HistoryRecord(
 
 - `Routes` 新增 `HISTORY = "history"`
 - `AppNavigation` 中添加 `composable(Routes.HISTORY)` 路由
+- 从 HistoryScreen 打开文件后，pop History 出栈再导航到 Viewer，使得 Viewer 按返回直接回到 Home
 
 ## 技术选型
 

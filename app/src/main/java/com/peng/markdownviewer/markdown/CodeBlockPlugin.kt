@@ -18,8 +18,10 @@ import android.widget.Toast
 import io.noties.markwon.AbstractMarkwonPlugin
 import io.noties.markwon.MarkwonSpansFactory
 import io.noties.markwon.core.MarkwonTheme
+import org.commonmark.node.AbstractVisitor
 import org.commonmark.node.FencedCodeBlock
 import org.commonmark.node.IndentedCodeBlock
+import org.commonmark.node.Node
 
 class CodeBlockPlugin(
     private val context: Context,
@@ -27,11 +29,33 @@ class CodeBlockPlugin(
 ) : AbstractMarkwonPlugin() {
 
     private val bgColor = if (isDarkTheme) 0xFF1E1E2E.toInt() else 0xFFF5F5F5.toInt()
-    private val lineNumColor = if (isDarkTheme) 0xFF6C7086.toInt() else 0xFFAAAAAA.toInt()
     private val borderColor = if (isDarkTheme) 0xFF313244.toInt() else 0xFFE0E0E0.toInt()
     private val cornerRadius = 12f
     private val density = context.resources.displayMetrics.density
     private val scaledDensity = context.resources.displayMetrics.scaledDensity
+
+    private fun prependLineNumbers(code: String?): String? {
+        if (code.isNullOrEmpty()) return code
+        val hasTrailingNewline = code.endsWith("\n")
+        val lines = if (hasTrailingNewline) code.dropLast(1).split("\n") else code.split("\n")
+        if (lines.isEmpty()) return code
+        val width = maxOf(2, lines.size.toString().length)
+        val result = lines.mapIndexed { index, line ->
+            "%${width}d │ %s".format(index + 1, line)
+        }.joinToString("\n")
+        return if (hasTrailingNewline) "$result\n" else result
+    }
+
+    override fun beforeRender(node: Node) {
+        node.accept(object : AbstractVisitor() {
+            override fun visit(fencedCodeBlock: FencedCodeBlock) {
+                fencedCodeBlock.literal = prependLineNumbers(fencedCodeBlock.literal)
+            }
+            override fun visit(indentedCodeBlock: IndentedCodeBlock) {
+                indentedCodeBlock.literal = prependLineNumbers(indentedCodeBlock.literal)
+            }
+        })
+    }
 
     override fun configureTheme(builder: MarkwonTheme.Builder) {
         builder
@@ -39,19 +63,18 @@ class CodeBlockPlugin(
             .codeTypeface(Typeface.MONOSPACE)
             .codeBlockTextSize((14 * scaledDensity).toInt())
             .codeTextSize((14 * scaledDensity).toInt())
-            // Reserve left margin for line numbers (enough for 3 digits + gap)
-            .codeBlockMargin((48 * density).toInt())
+            .codeBlockMargin((8 * density).toInt())
     }
 
     override fun configureSpansFactory(builder: MarkwonSpansFactory.Builder) {
         builder.setFactory(FencedCodeBlock::class.java) { _, _ ->
             arrayOf(
-                CodeBlockWithLineNumbersSpan(bgColor, borderColor, lineNumColor, cornerRadius, density, scaledDensity)
+                CodeBlockWithLineNumbersSpan(bgColor, borderColor, cornerRadius, density)
             )
         }
         builder.setFactory(IndentedCodeBlock::class.java) { _, _ ->
             arrayOf(
-                CodeBlockWithLineNumbersSpan(bgColor, borderColor, lineNumColor, cornerRadius, density, scaledDensity)
+                CodeBlockWithLineNumbersSpan(bgColor, borderColor, cornerRadius, density)
             )
         }
     }
@@ -60,10 +83,8 @@ class CodeBlockPlugin(
 class CodeBlockWithLineNumbersSpan(
     private val bgColor: Int,
     private val borderColor: Int,
-    private val lineNumColor: Int,
     private val cornerRadius: Float,
-    private val density: Float,
-    private val scaledDensity: Float
+    private val density: Float
 ) : LineBackgroundSpan {
 
     private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -71,12 +92,6 @@ class CodeBlockWithLineNumbersSpan(
         style = Paint.Style.STROKE
         strokeWidth = 1f
         color = borderColor
-    }
-    private val numPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = lineNumColor
-        typeface = Typeface.MONOSPACE
-        textSize = 12 * scaledDensity
-        textAlign = Paint.Align.RIGHT
     }
 
     override fun drawBackground(
@@ -134,22 +149,6 @@ class CodeBlockWithLineNumbersSpan(
                 canvas.drawLine(rect.right, rect.top, rect.right, rect.bottom, borderPaint)
             }
         }
-
-        // --- Draw line number ---
-        // Only draw on the first visual line of each logical line (i.e., right after a \n or at span start)
-        val isFirstVisualLine = (start <= spanStart) ||
-            (start > 0 && text[start - 1] == '\n')
-
-        if (!isFirstVisualLine) return
-
-        // Count logical line number by counting \n before this position
-        val textBefore = text.subSequence(spanStart, start).toString()
-        val lineNum = textBefore.count { it == '\n' } + 1
-
-        // `left` is the code text start (after codeBlockMargin).
-        // Draw line number to the LEFT of `left`, right-aligned with a small gap.
-        val numX = left.toFloat() - (8 * density)
-        canvas.drawText(lineNum.toString(), numX, baseline.toFloat(), numPaint)
     }
 }
 

@@ -25,7 +25,11 @@ class MarkdownViewModel(application: Application) : AndroidViewModel(application
     private val _uiState = MutableStateFlow<MarkdownUiState>(MarkdownUiState.Idle)
     val uiState: StateFlow<MarkdownUiState> = _uiState.asStateFlow()
 
+    private val _currentUri = MutableStateFlow<Uri?>(null)
+    val currentUri: StateFlow<Uri?> = _currentUri.asStateFlow()
+
     fun loadFile(uri: Uri) {
+        _currentUri.value = uri
         viewModelScope.launch(Dispatchers.IO) {
             _uiState.value = MarkdownUiState.Loading
 
@@ -43,5 +47,6 @@ class MarkdownViewModel(application: Application) : AndroidViewModel(application
 
     fun reset() {
         _uiState.value = MarkdownUiState.Idle
+        _currentUri.value = null
     }
 }

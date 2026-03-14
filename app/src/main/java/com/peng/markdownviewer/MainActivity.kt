@@ -10,6 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import com.peng.markdownviewer.ui.AppNavigation
 import com.peng.markdownviewer.ui.theme.AppTheme
+import com.peng.markdownviewer.viewmodel.HistoryViewModel
 import com.peng.markdownviewer.viewmodel.MarkdownViewModel
 import com.peng.markdownviewer.viewmodel.ThemeViewModel
 
@@ -17,6 +18,7 @@ class MainActivity : ComponentActivity() {
 
     private val themeViewModel: ThemeViewModel by viewModels()
     private val markdownViewModel: MarkdownViewModel by viewModels()
+    private val historyViewModel: HistoryViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -30,7 +32,8 @@ class MainActivity : ComponentActivity() {
                 AppNavigation(
                     initialUri = initialUri,
                     themeViewModel = themeViewModel,
-                    markdownViewModel = markdownViewModel
+                    markdownViewModel = markdownViewModel,
+                    historyViewModel = historyViewModel
                 )
             }
         }
@@ -40,7 +43,14 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         val uri = extractUri(intent)
         Log.d("MarkdownViewer", "onNewIntent intent=${intent.action} uri=$uri data=${intent.data} type=${intent.type}")
-        uri?.let { markdownViewModel.loadFile(it) }
+        uri?.let {
+            try {
+                contentResolver.takePersistableUriPermission(
+                    it, Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: SecurityException) { }
+            markdownViewModel.loadFile(it)
+        }
     }
 
     private fun extractUri(intent: Intent?): Uri? {

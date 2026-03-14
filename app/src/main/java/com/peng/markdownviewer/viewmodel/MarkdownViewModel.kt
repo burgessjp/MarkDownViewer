@@ -28,8 +28,13 @@ class MarkdownViewModel(application: Application) : AndroidViewModel(application
     private val _currentUri = MutableStateFlow<Uri?>(null)
     val currentUri: StateFlow<Uri?> = _currentUri.asStateFlow()
 
-    fun loadFile(uri: Uri) {
+    // 当前 URI 是否已持久化权限（false 表示需要复制到本地）
+    private val _uriPersisted = MutableStateFlow(false)
+    val uriPersisted: StateFlow<Boolean> = _uriPersisted.asStateFlow()
+
+    fun loadFile(uri: Uri, persisted: Boolean = false) {
         _currentUri.value = uri
+        _uriPersisted.value = persisted
         viewModelScope.launch(Dispatchers.IO) {
             _uiState.value = MarkdownUiState.Loading
 
@@ -48,5 +53,6 @@ class MarkdownViewModel(application: Application) : AndroidViewModel(application
     fun reset() {
         _uiState.value = MarkdownUiState.Idle
         _currentUri.value = null
+        _uriPersisted.value = false
     }
 }

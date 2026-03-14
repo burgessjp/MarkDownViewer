@@ -4,7 +4,9 @@ import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.core.net.toUri
 import java.io.BufferedReader
+import java.io.File
 import java.io.InputStreamReader
 
 data class MarkdownFile(
@@ -22,6 +24,25 @@ class FileRepository(private val context: Context) {
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    /**
+     * 将 URI 指向的文件复制到 App 私有目录，返回本地文件 URI。
+     * 用于不支持持久化权限的外部 URI（如微信分享）。
+     */
+    fun copyToLocal(uri: Uri, fileName: String): Uri {
+        val cacheDir = File(context.filesDir, "history_cache")
+        if (!cacheDir.exists()) cacheDir.mkdirs()
+
+        // 用时间戳避免文件名冲突
+        val localFile = File(cacheDir, "${System.currentTimeMillis()}_$fileName")
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            localFile.outputStream().use { output ->
+                input.copyTo(output)
+            }
+        } ?: throw IllegalStateException("无法打开文件")
+
+        return localFile.toUri()
     }
 
     private fun readContent(uri: Uri): String {

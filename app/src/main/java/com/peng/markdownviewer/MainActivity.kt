@@ -44,12 +44,13 @@ class MainActivity : ComponentActivity() {
         val uri = extractUri(intent)
         Log.d("MarkdownViewer", "onNewIntent intent=${intent.action} uri=$uri data=${intent.data} type=${intent.type}")
         uri?.let {
-            try {
+            val persisted = try {
                 contentResolver.takePersistableUriPermission(
                     it, Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
-            } catch (_: SecurityException) { }
-            markdownViewModel.loadFile(it)
+                true
+            } catch (_: SecurityException) { false }
+            markdownViewModel.loadFile(it, persisted)
         }
     }
 

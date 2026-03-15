@@ -3,12 +3,10 @@ package com.peng.markdownviewer.ui.component
 import android.graphics.Typeface
 import android.text.method.LinkMovementMethod
 import android.util.TypedValue
-import android.widget.HorizontalScrollView
-import android.widget.ScrollView
+import android.view.View
 import android.widget.TextView
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -17,7 +15,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.peng.markdownviewer.data.ThemeMode
@@ -28,7 +25,8 @@ import com.peng.markdownviewer.viewmodel.ThemeViewModel
 fun MarkdownView(
     markdown: String,
     modifier: Modifier = Modifier,
-    themeViewModel: ThemeViewModel = viewModel()
+    themeViewModel: ThemeViewModel = viewModel(),
+    onViewCreated: ((View) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val themeMode by themeViewModel.themeMode.collectAsState()
@@ -55,6 +53,7 @@ fun MarkdownView(
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
                 val padding = (16 * ctx.resources.displayMetrics.density).toInt()
                 setPadding(padding, padding, padding, padding)
+                onViewCreated?.invoke(this)
             }
         },
         update = { textView ->

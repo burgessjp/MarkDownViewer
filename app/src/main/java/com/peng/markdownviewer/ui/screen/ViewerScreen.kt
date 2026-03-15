@@ -2,7 +2,9 @@ package com.peng.markdownviewer.ui.screen
 
 import android.Manifest
 import android.content.Intent
+import android.graphics.Color
 import android.os.Build
+import android.view.View
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -39,10 +41,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -70,13 +69,14 @@ fun ViewerScreen(
         ThemeMode.SYSTEM -> systemDark
     }
 
-    val context = LocalContext.current
-    val density = LocalDensity.current
-    val configuration = LocalConfiguration.current
-    val viewWidth = with(density) { configuration.screenWidthDp.dp.roundToPx() }
+    val backgroundColor = if (isDark) Color.parseColor("#1A1A1A") else Color.WHITE
 
+    val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     var menuExpanded by remember { mutableStateOf(false) }
+
+    // Hold reference to the rendered markdown View for screenshot capture
+    var markdownView by remember { mutableStateOf<View?>(null) }
 
     // Permission launcher for API 26-28 save to gallery
     var pendingSaveAfterPermission by remember { mutableStateOf(false) }
@@ -85,7 +85,7 @@ fun ViewerScreen(
     ) { granted ->
         if (granted && pendingSaveAfterPermission) {
             pendingSaveAfterPermission = false
-            markdownViewModel.saveAsImage(isDark, viewWidth)
+            markdownView?.let { markdownViewModel.saveAsImage(it, backgroundColor) }
         } else if (!granted) {
             pendingSaveAfterPermission = false
             markdownViewModel.onPermissionDenied()
@@ -159,13 +159,14 @@ fun ViewerScreen(
                                     text = { Text("保存为图片") },
                                     onClick = {
                                         menuExpanded = false
+                                        val view = markdownView ?: return@DropdownMenuItem
                                         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
                                             pendingSaveAfterPermission = true
                                             permissionLauncher.launch(
                                                 Manifest.permission.WRITE_EXTERNAL_STORAGE
                                             )
                                         } else {
-                                            markdownViewModel.saveAsImage(isDark, viewWidth)
+                                            markdownViewModel.saveAsImage(view, backgroundColor)
                                         }
                                     },
                                     leadingIcon = {
@@ -179,7 +180,8 @@ fun ViewerScreen(
                                     text = { Text("分享图片") },
                                     onClick = {
                                         menuExpanded = false
-                                        markdownViewModel.shareAsImage(isDark, viewWidth)
+                                        val view = markdownView ?: return@DropdownMenuItem
+                                        markdownViewModel.shareAsImage(view, backgroundColor)
                                     },
                                     leadingIcon = {
                                         Icon(
@@ -220,7 +222,8 @@ fun ViewerScreen(
                     ) {
                         MarkdownView(
                             markdown = state.content,
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier.fillMaxSize(),
+                            onViewCreated = { view -> markdownView = view }
                         )
                     }
                 }
@@ -242,7 +245,7 @@ fun ViewerScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.3f)),
+                        .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.3f)),
                     contentAlignment = Alignment.Center
                 ) {
                     CircularProgressIndicator(

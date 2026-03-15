@@ -2,6 +2,7 @@ package com.peng.markdownviewer.viewmodel
 
 import android.app.Application
 import android.net.Uri
+import android.view.View
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.peng.markdownviewer.data.FileRepository
@@ -69,15 +70,15 @@ class MarkdownViewModel(application: Application) : AndroidViewModel(application
         _uriPersisted.value = false
     }
 
-    fun saveAsImage(isDark: Boolean, viewWidth: Int) {
+    fun saveAsImage(view: View, backgroundColor: Int) {
         if (_shareState.value is ShareState.Processing) return
         val state = _uiState.value
         if (state !is MarkdownUiState.Success) return
 
         _shareState.value = ShareState.Processing
-        viewModelScope.launch {
-            val bitmapResult = shareRepository.renderToBitmap(state.content, isDark, viewWidth)
+        val bitmapResult = shareRepository.captureBitmap(view, backgroundColor)
 
+        viewModelScope.launch {
             bitmapResult
                 .onSuccess { bitmap ->
                     shareRepository.saveBitmapToGallery(bitmap, state.fileName)
@@ -95,15 +96,15 @@ class MarkdownViewModel(application: Application) : AndroidViewModel(application
         }
     }
 
-    fun shareAsImage(isDark: Boolean, viewWidth: Int) {
+    fun shareAsImage(view: View, backgroundColor: Int) {
         if (_shareState.value is ShareState.Processing) return
         val state = _uiState.value
         if (state !is MarkdownUiState.Success) return
 
         _shareState.value = ShareState.Processing
-        viewModelScope.launch {
-            val bitmapResult = shareRepository.renderToBitmap(state.content, isDark, viewWidth)
+        val bitmapResult = shareRepository.captureBitmap(view, backgroundColor)
 
+        viewModelScope.launch {
             bitmapResult
                 .onSuccess { bitmap ->
                     shareRepository.saveBitmapToCache(bitmap, state.fileName)

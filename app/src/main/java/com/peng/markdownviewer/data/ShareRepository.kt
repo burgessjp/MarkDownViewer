@@ -5,15 +5,11 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.Typeface
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
-import android.util.TypedValue
 import android.view.View
-import android.widget.TextView
-import com.peng.markdownviewer.markdown.MarkwonProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -21,53 +17,36 @@ import java.io.File
 class ShareRepository(private val context: Context) {
 
     companion object {
-        private const val MAX_HEIGHT = 30000
+        private const val MAX_HEIGHT = 100000
         private const val CANVAS_MAX_HEIGHT = 16384
         private const val CACHE_DIR_NAME = "share_images"
     }
 
     /**
-     * Render markdown content to a Bitmap.
-     * Must be called from main thread (Markwon/View operations).
+     * Capture an already-rendered View to a Bitmap.
+     * The view must have been measured and laid out (i.e., on-screen).
+     * Must be called from main thread.
      */
-    fun renderToBitmap(markdown: String, isDark: Boolean, width: Int): Result<Bitmap> {
+    fun captureBitmap(view: View, backgroundColor: Int): Result<Bitmap> {
         return try {
-            val markwonProvider = MarkwonProvider(context)
-            val markwon = markwonProvider.get(isDark)
+            val width = view.width
+            val height = view.height
 
-            val textView = TextView(context).apply {
-                typeface = Typeface.SERIF
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-                val padding = (16 * context.resources.displayMetrics.density).toInt()
-                setPadding(padding, padding, padding, padding)
-
-                if (isDark) {
-                    setTextColor(Color.parseColor("#E0E0E0"))
-                } else {
-                    setTextColor(Color.parseColor("#1A1A1A"))
-                }
-                setLinkTextColor(Color.parseColor("#2AABEE"))
+            if (width <= 0 || height <= 0) {
+                return Result.failure(IllegalStateException("视图尚未渲染"))
             }
-
-            markwon.setMarkdown(textView, markdown)
-
-            val widthSpec = View.MeasureSpec.makeMeasureSpec(width, View.MeasureSpec.EXACTLY)
-            val heightSpec = View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-            textView.measure(widthSpec, heightSpec)
-
-            val measuredHeight = textView.measuredHeight
-            if (measuredHeight > MAX_HEIGHT) {
+            if (height > MAX_HEIGHT) {
                 return Result.failure(IllegalStateException("文档过长，无法生成图片"))
             }
 
-            textView.layout(0, 0, width, measuredHeight)
-
-            val backgroundColor = if (isDark) Color.parseColor("#1A1A1A") else Color.WHITE
-
-            val bitmap = if (measuredHeight <= CANVAS_MAX_HEIGHT) {
-                renderSingle(textView, width, measuredHeight, backgroundColor)
+            val bitmap = if (height <= CANVAS_MAX_HEIGHT) {
+                val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.RGB_565)
+                val canvas = Canvas(bmp)
+                canvas.drawColor(backgroundColor)
+                view.draw(canvas)
+                bmp
             } else {
-                renderChunked(textView, width, measuredHeight, backgroundColor)
+                renderChunked(view, width, height, backgroundColor)
             }
 
             Result.success(bitmap)
@@ -76,27 +55,8 @@ class ShareRepository(private val context: Context) {
         }
     }
 
-    private fun renderSingle(
-        textView: TextView,
-        width: Int,
-        height: Int,
-        backgroundColor: Int
-    ): Bitmap {
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.RGB_565)
-        val canvas = Canvas(bitmap)
-        canvas.drawColor(backgroundColor)
-        textView.draw(canvas)
-        return bitmap
-    }
-
-    /**
-     * Chunked rendering: render each chunk to a temporary bitmap, then copy
-     * pixels into the final bitmap via getPixels/setPixels.
-     * This avoids creating a Canvas for the final tall bitmap (which would
-     * exceed the Canvas size limit on most devices).
-     */
     private fun renderChunked(
-        textView: TextView,
+        view: View,
         width: Int,
         totalHeight: Int,
         backgroundColor: Int
@@ -110,7 +70,7 @@ class ShareRepository(private val context: Context) {
             val chunkCanvas = Canvas(chunk)
             chunkCanvas.drawColor(backgroundColor)
             chunkCanvas.translate(0f, -yOffset.toFloat())
-            textView.draw(chunkCanvas)
+            view.draw(chunkCanvas)
 
             val pixels = IntArray(width * chunkHeight)
             chunk.getPixels(pixels, 0, width, 0, 0, width, chunkHeight)

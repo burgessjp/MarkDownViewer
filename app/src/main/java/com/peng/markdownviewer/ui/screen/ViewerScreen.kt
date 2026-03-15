@@ -248,6 +248,7 @@ fun ViewerScreen(
                             factory = { ctx ->
                                 TextView(ctx).apply {
                                     typeface = Typeface.MONOSPACE
+                                    setTextIsSelectable(true)
                                     setTextSize(TypedValue.COMPLEX_UNIT_SP, fontSize.plainTextSp)
                                     setTextColor(textColor)
                                     val padding = (16 * ctx.resources.displayMetrics.density).toInt()

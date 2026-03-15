@@ -48,6 +48,7 @@ fun MarkdownView(
         factory = { ctx ->
             TextView(ctx).apply {
                 typeface = Typeface.SERIF
+                setTextIsSelectable(true)
                 movementMethod = LinkMovementMethod.getInstance()
                 setTextColor(textColor)
                 setLinkTextColor(linkColor)

@@ -1,5 +1,12 @@
 package com.peng.markdownviewer.ui.screen
 
+import android.Manifest
+import android.content.Intent
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -7,34 +14,107 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.peng.markdownviewer.data.ThemeMode
 import com.peng.markdownviewer.ui.component.MarkdownView
 import com.peng.markdownviewer.viewmodel.MarkdownUiState
 import com.peng.markdownviewer.viewmodel.MarkdownViewModel
+import com.peng.markdownviewer.viewmodel.ShareState
+import com.peng.markdownviewer.viewmodel.ThemeViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ViewerScreen(
     markdownViewModel: MarkdownViewModel = viewModel(),
+    themeViewModel: ThemeViewModel = viewModel(),
     onNavigateBack: () -> Unit
 ) {
     val uiState by markdownViewModel.uiState.collectAsState()
+    val shareState by markdownViewModel.shareState.collectAsState()
+    val themeMode by themeViewModel.themeMode.collectAsState()
+    val systemDark = isSystemInDarkTheme()
+    val isDark = when (themeMode) {
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+        ThemeMode.SYSTEM -> systemDark
+    }
+
+    val context = LocalContext.current
+    val density = LocalDensity.current
+    val configuration = LocalConfiguration.current
+    val viewWidth = with(density) { configuration.screenWidthDp.dp.roundToPx() }
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    // Permission launcher for API 26-28 save to gallery
+    var pendingSaveAfterPermission by remember { mutableStateOf(false) }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted && pendingSaveAfterPermission) {
+            pendingSaveAfterPermission = false
+            markdownViewModel.saveAsImage(isDark, viewWidth)
+        } else if (!granted) {
+            pendingSaveAfterPermission = false
+            markdownViewModel.onPermissionDenied()
+        }
+    }
+
+    // Handle share state changes
+    LaunchedEffect(shareState) {
+        when (val state = shareState) {
+            is ShareState.SaveSuccess -> {
+                snackbarHostState.showSnackbar("已保存到相册")
+                markdownViewModel.resetShareState()
+            }
+            is ShareState.ShareReady -> {
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "image/png"
+                    putExtra(Intent.EXTRA_STREAM, state.uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(Intent.createChooser(shareIntent, "分享图片"))
+                markdownViewModel.resetShareState()
+            }
+            is ShareState.Error -> {
+                snackbarHostState.showSnackbar(state.message)
+                markdownViewModel.resetShareState()
+            }
+            else -> {}
+        }
+    }
 
     val title = when (val state = uiState) {
         is MarkdownUiState.Success -> state.fileName
@@ -44,6 +124,7 @@ fun ViewerScreen(
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
@@ -59,6 +140,56 @@ fun ViewerScreen(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "返回"
                         )
+                    }
+                },
+                actions = {
+                    if (uiState is MarkdownUiState.Success) {
+                        Box {
+                            IconButton(onClick = { menuExpanded = true }) {
+                                Icon(
+                                    imageVector = Icons.Default.MoreVert,
+                                    contentDescription = "更多选项"
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = menuExpanded,
+                                onDismissRequest = { menuExpanded = false }
+                            ) {
+                                DropdownMenuItem(
+                                    text = { Text("保存为图片") },
+                                    onClick = {
+                                        menuExpanded = false
+                                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                                            pendingSaveAfterPermission = true
+                                            permissionLauncher.launch(
+                                                Manifest.permission.WRITE_EXTERNAL_STORAGE
+                                            )
+                                        } else {
+                                            markdownViewModel.saveAsImage(isDark, viewWidth)
+                                        }
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.Save,
+                                            contentDescription = null
+                                        )
+                                    }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text("分享图片") },
+                                    onClick = {
+                                        menuExpanded = false
+                                        markdownViewModel.shareAsImage(isDark, viewWidth)
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Default.Share,
+                                            contentDescription = null
+                                        )
+                                    }
+                                )
+                            }
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -103,6 +234,20 @@ fun ViewerScreen(
 
                 is MarkdownUiState.Idle -> {
                     // Nothing to show
+                }
+            }
+
+            // Processing overlay
+            if (shareState is ShareState.Processing) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.3f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    CircularProgressIndicator(
+                        color = MaterialTheme.colorScheme.primary
+                    )
                 }
             }
         }

@@ -8,15 +8,22 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -67,53 +74,70 @@ fun SettingsScreen(
         ) {
             Spacer(modifier = Modifier.height(8.dp))
 
-            Text(
-                text = "主题",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(vertical = 8.dp)
-            )
+            SectionHeader("主题")
 
-            ThemeOption(
-                label = "跟随系统",
-                selected = themeMode == ThemeMode.SYSTEM,
-                onClick = { themeViewModel.setThemeMode(ThemeMode.SYSTEM) }
-            )
-
-            ThemeOption(
-                label = "浅色模式",
-                selected = themeMode == ThemeMode.LIGHT,
-                onClick = { themeViewModel.setThemeMode(ThemeMode.LIGHT) }
-            )
-
-            ThemeOption(
-                label = "深色模式",
-                selected = themeMode == ThemeMode.DARK,
-                onClick = { themeViewModel.setThemeMode(ThemeMode.DARK) }
-            )
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Text(
-                text = "字体大小",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(vertical = 8.dp)
-            )
-
-            FontSize.entries.forEach { size ->
-                ThemeOption(
-                    label = size.label,
-                    selected = fontSize == size,
-                    onClick = { themeViewModel.setFontSize(size) }
+            Card(
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
                 )
+            ) {
+                val themeOptions = listOf(
+                    ThemeMode.SYSTEM to "跟随系统",
+                    ThemeMode.LIGHT to "浅色模式",
+                    ThemeMode.DARK to "深色模式"
+                )
+                themeOptions.forEachIndexed { index, (mode, label) ->
+                    RadioOption(
+                        label = label,
+                        selected = themeMode == mode,
+                        onClick = { themeViewModel.setThemeMode(mode) }
+                    )
+                    if (index < themeOptions.lastIndex) {
+                        HorizontalDivider(
+                            modifier = Modifier.padding(horizontal = 16.dp),
+                            color = MaterialTheme.colorScheme.outlineVariant
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            SectionHeader("字体大小")
+
+            SingleChoiceSegmentedButtonRow(
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                FontSize.entries.forEachIndexed { index, size ->
+                    SegmentedButton(
+                        selected = fontSize == size,
+                        onClick = { themeViewModel.setFontSize(size) },
+                        shape = SegmentedButtonDefaults.itemShape(
+                            index = index,
+                            count = FontSize.entries.size
+                        )
+                    ) {
+                        Text(size.label)
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun ThemeOption(
+private fun SectionHeader(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+    )
+}
+
+@Composable
+private fun RadioOption(
     label: String,
     selected: Boolean,
     onClick: () -> Unit
@@ -122,7 +146,7 @@ private fun ThemeOption(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onClick)
-            .padding(vertical = 12.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         RadioButton(
@@ -135,7 +159,7 @@ private fun ThemeOption(
         Text(
             text = label,
             style = MaterialTheme.typography.bodyLarge,
-            modifier = Modifier.padding(start = 8.dp)
+            modifier = Modifier.padding(start = 4.dp)
         )
     }
 }

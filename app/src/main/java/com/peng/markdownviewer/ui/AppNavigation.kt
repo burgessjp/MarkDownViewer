@@ -73,6 +73,20 @@ fun AppNavigation(
                 historyViewModel.addRecord(success.fileName, historyUri)
                 openedFromHistory = false
             }
+            uiState is MarkdownUiState.PdfReady && uri != null -> {
+                val pdfReady = uiState as MarkdownUiState.PdfReady
+                val historyUri = if (uriPersisted) {
+                    uri.toString()
+                } else {
+                    try {
+                        fileRepository.copyToLocal(uri, pdfReady.fileName).toString()
+                    } catch (_: Exception) {
+                        uri.toString()
+                    }
+                }
+                historyViewModel.addRecord(pdfReady.fileName, historyUri)
+                openedFromHistory = false
+            }
             uiState is MarkdownUiState.Error && openedFromHistory && uri != null -> {
                 Toast.makeText(context, "文件不可访问，已从历史记录中移除", Toast.LENGTH_SHORT).show()
                 historyViewModel.removeRecord(uri.toString())
@@ -118,7 +132,7 @@ fun AppNavigation(
         composable(Routes.HOME) {
             HomeScreen(
                 onOpenFile = {
-                    filePickerLauncher.launch(arrayOf("text/*", "application/octet-stream"))
+                    filePickerLauncher.launch(arrayOf("text/*", "application/octet-stream", "application/pdf"))
                 },
                 onNavigateToSettings = {
                     navController.navigate(Routes.SETTINGS)

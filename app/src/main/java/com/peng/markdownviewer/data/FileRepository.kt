@@ -26,6 +26,15 @@ class FileRepository(private val context: Context) {
         }
     }
 
+    fun isPdf(uri: Uri): Boolean {
+        val mimeType = context.contentResolver.getType(uri)
+        if (mimeType == "application/pdf") return true
+        val fileName = getFileName(uri)
+        return fileName.lowercase().endsWith(".pdf")
+    }
+
+    fun getFileDisplayName(uri: Uri): String = getFileName(uri)
+
     /**
      * 将 URI 指向的文件复制到 App 私有目录，返回本地文件 URI。
      * 用于不支持持久化权限的外部 URI（如微信分享）。

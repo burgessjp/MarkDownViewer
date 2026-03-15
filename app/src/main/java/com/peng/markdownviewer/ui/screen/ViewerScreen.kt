@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.peng.markdownviewer.data.ThemeMode
 import com.peng.markdownviewer.ui.component.MarkdownView
+import com.peng.markdownviewer.ui.component.PdfView
 import com.peng.markdownviewer.viewmodel.MarkdownUiState
 import com.peng.markdownviewer.viewmodel.MarkdownViewModel
 import com.peng.markdownviewer.viewmodel.ShareState
@@ -118,6 +119,7 @@ fun ViewerScreen(
 
     val title = when (val state = uiState) {
         is MarkdownUiState.Success -> state.fileName
+        is MarkdownUiState.PdfReady -> state.fileName
         is MarkdownUiState.Loading -> "加载中..."
         is MarkdownUiState.Error -> "错误"
         else -> "Markdown Viewer"
@@ -226,6 +228,13 @@ fun ViewerScreen(
                             onViewCreated = { view -> markdownView = view }
                         )
                     }
+                }
+
+                is MarkdownUiState.PdfReady -> {
+                    PdfView(
+                        uri = state.uri,
+                        modifier = Modifier.fillMaxSize()
+                    )
                 }
 
                 is MarkdownUiState.Error -> {

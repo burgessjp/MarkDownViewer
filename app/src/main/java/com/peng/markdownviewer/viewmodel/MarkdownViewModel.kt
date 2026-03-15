@@ -17,6 +17,7 @@ sealed class MarkdownUiState {
     data object Idle : MarkdownUiState()
     data object Loading : MarkdownUiState()
     data class Success(val fileName: String, val content: String) : MarkdownUiState()
+    data class PdfReady(val fileName: String, val uri: Uri) : MarkdownUiState()
     data class Error(val message: String) : MarkdownUiState()
 }
 
@@ -52,15 +53,20 @@ class MarkdownViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch(Dispatchers.IO) {
             _uiState.value = MarkdownUiState.Loading
 
-            fileRepository.readMarkdownFile(uri)
-                .onSuccess { file ->
-                    _uiState.value = MarkdownUiState.Success(file.fileName, file.content)
-                }
-                .onFailure { error ->
-                    _uiState.value = MarkdownUiState.Error(
-                        error.message ?: "读取文件失败"
-                    )
-                }
+            if (fileRepository.isPdf(uri)) {
+                val fileName = fileRepository.getFileDisplayName(uri)
+                _uiState.value = MarkdownUiState.PdfReady(fileName, uri)
+            } else {
+                fileRepository.readMarkdownFile(uri)
+                    .onSuccess { file ->
+                        _uiState.value = MarkdownUiState.Success(file.fileName, file.content)
+                    }
+                    .onFailure { error ->
+                        _uiState.value = MarkdownUiState.Error(
+                            error.message ?: "读取文件失败"
+                        )
+                    }
+            }
         }
     }
 

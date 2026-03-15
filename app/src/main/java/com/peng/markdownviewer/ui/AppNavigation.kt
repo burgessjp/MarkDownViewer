@@ -118,7 +118,7 @@ fun AppNavigation(
         composable(Routes.HOME) {
             HomeScreen(
                 onOpenFile = {
-                    filePickerLauncher.launch(arrayOf("text/*", "*/*"))
+                    filePickerLauncher.launch(arrayOf("text/*", "application/octet-stream"))
                 },
                 onNavigateToSettings = {
                     navController.navigate(Routes.SETTINGS)

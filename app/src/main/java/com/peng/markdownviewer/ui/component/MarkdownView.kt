@@ -30,6 +30,7 @@ fun MarkdownView(
 ) {
     val context = LocalContext.current
     val themeMode by themeViewModel.themeMode.collectAsState()
+    val fontSize by themeViewModel.fontSize.collectAsState()
     val systemDark = isSystemInDarkTheme()
     val isDark = when (themeMode) {
         ThemeMode.LIGHT -> false
@@ -50,7 +51,7 @@ fun MarkdownView(
                 movementMethod = LinkMovementMethod.getInstance()
                 setTextColor(textColor)
                 setLinkTextColor(linkColor)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, fontSize.markdownSp)
                 val padding = (16 * ctx.resources.displayMetrics.density).toInt()
                 setPadding(padding, padding, padding, padding)
                 onViewCreated?.invoke(this)
@@ -59,6 +60,7 @@ fun MarkdownView(
         update = { textView ->
             textView.setTextColor(textColor)
             textView.setLinkTextColor(linkColor)
+            textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, fontSize.markdownSp)
             markwon.setMarkdown(textView, markdown)
         },
         modifier = modifier.fillMaxSize()

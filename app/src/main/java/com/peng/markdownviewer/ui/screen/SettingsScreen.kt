@@ -27,6 +27,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.peng.markdownviewer.data.FontSize
 import com.peng.markdownviewer.data.ThemeMode
 import com.peng.markdownviewer.viewmodel.ThemeViewModel
 
@@ -37,6 +38,7 @@ fun SettingsScreen(
     onNavigateBack: () -> Unit
 ) {
     val themeMode by themeViewModel.themeMode.collectAsState()
+    val fontSize by themeViewModel.fontSize.collectAsState()
 
     Scaffold(
         topBar = {
@@ -89,6 +91,23 @@ fun SettingsScreen(
                 selected = themeMode == ThemeMode.DARK,
                 onClick = { themeViewModel.setThemeMode(ThemeMode.DARK) }
             )
+
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Text(
+                text = "字体大小",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(vertical = 8.dp)
+            )
+
+            FontSize.entries.forEach { size ->
+                ThemeOption(
+                    label = size.label,
+                    selected = fontSize == size,
+                    onClick = { themeViewModel.setFontSize(size) }
+                )
+            }
         }
     }
 }

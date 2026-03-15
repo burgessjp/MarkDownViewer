@@ -5,6 +5,7 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.peng.markdownviewer.data.FileRepository
+import com.peng.markdownviewer.data.ShareRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,12 +19,24 @@ sealed class MarkdownUiState {
     data class Error(val message: String) : MarkdownUiState()
 }
 
+sealed class ShareState {
+    data object Idle : ShareState()
+    data object Processing : ShareState()
+    data class SaveSuccess(val uri: Uri) : ShareState()
+    data class ShareReady(val uri: Uri) : ShareState()
+    data class Error(val message: String) : ShareState()
+}
+
 class MarkdownViewModel(application: Application) : AndroidViewModel(application) {
 
     private val fileRepository = FileRepository(application)
+    private val shareRepository = ShareRepository(application)
 
     private val _uiState = MutableStateFlow<MarkdownUiState>(MarkdownUiState.Idle)
     val uiState: StateFlow<MarkdownUiState> = _uiState.asStateFlow()
+
+    private val _shareState = MutableStateFlow<ShareState>(ShareState.Idle)
+    val shareState: StateFlow<ShareState> = _shareState.asStateFlow()
 
     private val _currentUri = MutableStateFlow<Uri?>(null)
     val currentUri: StateFlow<Uri?> = _currentUri.asStateFlow()
@@ -54,5 +67,65 @@ class MarkdownViewModel(application: Application) : AndroidViewModel(application
         _uiState.value = MarkdownUiState.Idle
         _currentUri.value = null
         _uriPersisted.value = false
+    }
+
+    fun saveAsImage(isDark: Boolean, viewWidth: Int) {
+        if (_shareState.value is ShareState.Processing) return
+        val state = _uiState.value
+        if (state !is MarkdownUiState.Success) return
+
+        _shareState.value = ShareState.Processing
+        viewModelScope.launch {
+            val bitmapResult = shareRepository.renderToBitmap(state.content, isDark, viewWidth)
+
+            bitmapResult
+                .onSuccess { bitmap ->
+                    shareRepository.saveBitmapToGallery(bitmap, state.fileName)
+                        .onSuccess { uri ->
+                            _shareState.value = ShareState.SaveSuccess(uri)
+                        }
+                        .onFailure { error ->
+                            _shareState.value = ShareState.Error(error.message ?: "保存失败")
+                        }
+                    bitmap.recycle()
+                }
+                .onFailure { error ->
+                    _shareState.value = ShareState.Error(error.message ?: "生成图片失败")
+                }
+        }
+    }
+
+    fun shareAsImage(isDark: Boolean, viewWidth: Int) {
+        if (_shareState.value is ShareState.Processing) return
+        val state = _uiState.value
+        if (state !is MarkdownUiState.Success) return
+
+        _shareState.value = ShareState.Processing
+        viewModelScope.launch {
+            val bitmapResult = shareRepository.renderToBitmap(state.content, isDark, viewWidth)
+
+            bitmapResult
+                .onSuccess { bitmap ->
+                    shareRepository.saveBitmapToCache(bitmap, state.fileName)
+                        .onSuccess { uri ->
+                            _shareState.value = ShareState.ShareReady(uri)
+                        }
+                        .onFailure { error ->
+                            _shareState.value = ShareState.Error(error.message ?: "分享失败")
+                        }
+                    bitmap.recycle()
+                }
+                .onFailure { error ->
+                    _shareState.value = ShareState.Error(error.message ?: "生成图片失败")
+                }
+        }
+    }
+
+    fun resetShareState() {
+        _shareState.value = ShareState.Idle
+    }
+
+    fun onPermissionDenied() {
+        _shareState.value = ShareState.Error("需要存储权限才能保存图片")
     }
 }

@@ -73,6 +73,20 @@ fun AppNavigation(
                 historyViewModel.addRecord(success.fileName, historyUri)
                 openedFromHistory = false
             }
+            uiState is MarkdownUiState.PlainText && uri != null -> {
+                val plainText = uiState as MarkdownUiState.PlainText
+                val historyUri = if (uriPersisted) {
+                    uri.toString()
+                } else {
+                    try {
+                        fileRepository.copyToLocal(uri, plainText.fileName).toString()
+                    } catch (_: Exception) {
+                        uri.toString()
+                    }
+                }
+                historyViewModel.addRecord(plainText.fileName, historyUri)
+                openedFromHistory = false
+            }
             uiState is MarkdownUiState.PdfReady && uri != null -> {
                 val pdfReady = uiState as MarkdownUiState.PdfReady
                 val historyUri = if (uriPersisted) {

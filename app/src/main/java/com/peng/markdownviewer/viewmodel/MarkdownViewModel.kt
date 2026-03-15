@@ -6,6 +6,7 @@ import android.view.View
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.peng.markdownviewer.data.FileRepository
+import com.peng.markdownviewer.data.FileType
 import com.peng.markdownviewer.data.ShareRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,6 +18,7 @@ sealed class MarkdownUiState {
     data object Idle : MarkdownUiState()
     data object Loading : MarkdownUiState()
     data class Success(val fileName: String, val content: String) : MarkdownUiState()
+    data class PlainText(val fileName: String, val content: String) : MarkdownUiState()
     data class PdfReady(val fileName: String, val uri: Uri) : MarkdownUiState()
     data class Error(val message: String) : MarkdownUiState()
 }
@@ -53,19 +55,33 @@ class MarkdownViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch(Dispatchers.IO) {
             _uiState.value = MarkdownUiState.Loading
 
-            if (fileRepository.isPdf(uri)) {
-                val fileName = fileRepository.getFileDisplayName(uri)
-                _uiState.value = MarkdownUiState.PdfReady(fileName, uri)
-            } else {
-                fileRepository.readMarkdownFile(uri)
-                    .onSuccess { file ->
-                        _uiState.value = MarkdownUiState.Success(file.fileName, file.content)
-                    }
-                    .onFailure { error ->
-                        _uiState.value = MarkdownUiState.Error(
-                            error.message ?: "读取文件失败"
-                        )
-                    }
+            when (fileRepository.getFileType(uri)) {
+                FileType.PDF -> {
+                    val fileName = fileRepository.getFileDisplayName(uri)
+                    _uiState.value = MarkdownUiState.PdfReady(fileName, uri)
+                }
+                FileType.PLAIN_TEXT -> {
+                    fileRepository.readMarkdownFile(uri)
+                        .onSuccess { file ->
+                            _uiState.value = MarkdownUiState.PlainText(file.fileName, file.content)
+                        }
+                        .onFailure { error ->
+                            _uiState.value = MarkdownUiState.Error(
+                                error.message ?: "读取文件失败"
+                            )
+                        }
+                }
+                FileType.MARKDOWN -> {
+                    fileRepository.readMarkdownFile(uri)
+                        .onSuccess { file ->
+                            _uiState.value = MarkdownUiState.Success(file.fileName, file.content)
+                        }
+                        .onFailure { error ->
+                            _uiState.value = MarkdownUiState.Error(
+                                error.message ?: "读取文件失败"
+                            )
+                        }
+                }
             }
         }
     }
@@ -79,7 +95,11 @@ class MarkdownViewModel(application: Application) : AndroidViewModel(application
     fun saveAsImage(view: View, backgroundColor: Int) {
         if (_shareState.value is ShareState.Processing) return
         val state = _uiState.value
-        if (state !is MarkdownUiState.Success) return
+        val fileName = when (state) {
+            is MarkdownUiState.Success -> state.fileName
+            is MarkdownUiState.PlainText -> state.fileName
+            else -> return
+        }
 
         _shareState.value = ShareState.Processing
         val bitmapResult = shareRepository.captureBitmap(view, backgroundColor)
@@ -87,7 +107,7 @@ class MarkdownViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             bitmapResult
                 .onSuccess { bitmap ->
-                    shareRepository.saveBitmapToGallery(bitmap, state.fileName)
+                    shareRepository.saveBitmapToGallery(bitmap, fileName)
                         .onSuccess { uri ->
                             _shareState.value = ShareState.SaveSuccess(uri)
                         }
@@ -105,7 +125,11 @@ class MarkdownViewModel(application: Application) : AndroidViewModel(application
     fun shareAsImage(view: View, backgroundColor: Int) {
         if (_shareState.value is ShareState.Processing) return
         val state = _uiState.value
-        if (state !is MarkdownUiState.Success) return
+        val fileName = when (state) {
+            is MarkdownUiState.Success -> state.fileName
+            is MarkdownUiState.PlainText -> state.fileName
+            else -> return
+        }
 
         _shareState.value = ShareState.Processing
         val bitmapResult = shareRepository.captureBitmap(view, backgroundColor)
@@ -113,7 +137,7 @@ class MarkdownViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             bitmapResult
                 .onSuccess { bitmap ->
-                    shareRepository.saveBitmapToCache(bitmap, state.fileName)
+                    shareRepository.saveBitmapToCache(bitmap, fileName)
                         .onSuccess { uri ->
                             _shareState.value = ShareState.ShareReady(uri)
                         }

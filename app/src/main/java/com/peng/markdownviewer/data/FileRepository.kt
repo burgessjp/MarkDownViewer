@@ -9,12 +9,28 @@ import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
 
+enum class FileType {
+    MARKDOWN, PDF, PLAIN_TEXT
+}
+
 data class MarkdownFile(
     val fileName: String,
     val content: String
 )
 
 class FileRepository(private val context: Context) {
+
+    fun getFileType(uri: Uri): FileType {
+        val fileName = getFileName(uri).lowercase()
+        val mimeType = context.contentResolver.getType(uri)
+
+        return when {
+            fileName.endsWith(".pdf") || mimeType == "application/pdf" -> FileType.PDF
+            fileName.endsWith(".txt") || fileName.endsWith(".html") || fileName.endsWith(".htm") -> FileType.PLAIN_TEXT
+            mimeType == "text/html" -> FileType.PLAIN_TEXT
+            else -> FileType.MARKDOWN
+        }
+    }
 
     fun readMarkdownFile(uri: Uri): Result<MarkdownFile> {
         return try {

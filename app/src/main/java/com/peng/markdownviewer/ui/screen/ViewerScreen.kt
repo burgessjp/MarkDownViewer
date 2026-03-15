@@ -4,7 +4,10 @@ import android.Manifest
 import android.content.Intent
 import android.graphics.Color
 import android.os.Build
+import android.graphics.Typeface
+import android.util.TypedValue
 import android.view.View
+import android.widget.TextView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -44,6 +47,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.peng.markdownviewer.data.ThemeMode
 import com.peng.markdownviewer.ui.component.MarkdownView
@@ -71,6 +75,7 @@ fun ViewerScreen(
     }
 
     val backgroundColor = if (isDark) Color.parseColor("#1A1A1A") else Color.WHITE
+    val textColor = if (isDark) Color.parseColor("#E0E0E0") else Color.parseColor("#1A1A1A")
 
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
@@ -119,6 +124,7 @@ fun ViewerScreen(
 
     val title = when (val state = uiState) {
         is MarkdownUiState.Success -> state.fileName
+        is MarkdownUiState.PlainText -> state.fileName
         is MarkdownUiState.PdfReady -> state.fileName
         is MarkdownUiState.Loading -> "加载中..."
         is MarkdownUiState.Error -> "错误"
@@ -145,7 +151,7 @@ fun ViewerScreen(
                     }
                 },
                 actions = {
-                    if (uiState is MarkdownUiState.Success) {
+                    if (uiState is MarkdownUiState.Success || uiState is MarkdownUiState.PlainText) {
                         Box {
                             IconButton(onClick = { menuExpanded = true }) {
                                 Icon(
@@ -226,6 +232,32 @@ fun ViewerScreen(
                             markdown = state.content,
                             modifier = Modifier.fillMaxSize(),
                             onViewCreated = { view -> markdownView = view }
+                        )
+                    }
+                }
+
+                is MarkdownUiState.PlainText -> {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        AndroidView(
+                            factory = { ctx ->
+                                TextView(ctx).apply {
+                                    typeface = Typeface.MONOSPACE
+                                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                                    setTextColor(textColor)
+                                    val padding = (16 * ctx.resources.displayMetrics.density).toInt()
+                                    setPadding(padding, padding, padding, padding)
+                                    markdownView = this
+                                }
+                            },
+                            update = { textView ->
+                                textView.setTextColor(textColor)
+                                textView.text = state.content
+                            },
+                            modifier = Modifier.fillMaxSize()
                         )
                     }
                 }

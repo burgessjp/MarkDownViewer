@@ -28,6 +28,7 @@ sealed class ShareState {
     data object Processing : ShareState()
     data class SaveSuccess(val uri: Uri) : ShareState()
     data class ShareReady(val uri: Uri) : ShareState()
+    data class ShareFileReady(val uri: Uri, val mimeType: String) : ShareState()
     data class Error(val message: String) : ShareState()
 }
 
@@ -148,6 +149,35 @@ class MarkdownViewModel(application: Application) : AndroidViewModel(application
                 }
                 .onFailure { error ->
                     _shareState.value = ShareState.Error(error.message ?: "生成图片失败")
+                }
+        }
+    }
+
+    fun shareFile() {
+        if (_shareState.value is ShareState.Processing) return
+        val uri = _currentUri.value ?: return
+        val state = _uiState.value
+        val fileName = when (state) {
+            is MarkdownUiState.Success -> state.fileName
+            is MarkdownUiState.PlainText -> state.fileName
+            is MarkdownUiState.PdfReady -> state.fileName
+            else -> return
+        }
+        val mimeType = when (state) {
+            is MarkdownUiState.Success -> "text/markdown"
+            is MarkdownUiState.PlainText -> "text/plain"
+            is MarkdownUiState.PdfReady -> "application/pdf"
+            else -> return
+        }
+
+        _shareState.value = ShareState.Processing
+        viewModelScope.launch {
+            shareRepository.copyFileToCache(uri, fileName)
+                .onSuccess { cachedUri ->
+                    _shareState.value = ShareState.ShareFileReady(cachedUri, mimeType)
+                }
+                .onFailure { error ->
+                    _shareState.value = ShareState.Error(error.message ?: "分享失败")
                 }
         }
     }

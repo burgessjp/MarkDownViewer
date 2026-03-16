@@ -20,6 +20,7 @@ class ShareRepository(private val context: Context) {
         private const val MAX_HEIGHT = 100000
         private const val CANVAS_MAX_HEIGHT = 16384
         private const val CACHE_DIR_NAME = "share_images"
+        private const val SHARE_FILES_DIR_NAME = "share_files"
     }
 
     /**
@@ -133,6 +134,35 @@ class ShareRepository(private val context: Context) {
                 file.outputStream().use { stream ->
                     bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)
                 }
+
+                val uri = androidx.core.content.FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.fileprovider",
+                    file
+                )
+
+                Result.success(uri)
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+
+    suspend fun copyFileToCache(sourceUri: Uri, fileName: String): Result<Uri> =
+        withContext(Dispatchers.IO) {
+            try {
+                val cacheDir = File(context.cacheDir, SHARE_FILES_DIR_NAME)
+                if (cacheDir.exists()) {
+                    cacheDir.listFiles()?.forEach { it.delete() }
+                } else {
+                    cacheDir.mkdirs()
+                }
+
+                val file = File(cacheDir, fileName)
+                context.contentResolver.openInputStream(sourceUri)?.use { input ->
+                    file.outputStream().use { output ->
+                        input.copyTo(output)
+                    }
+                } ?: return@withContext Result.failure(IllegalStateException("无法读取文件"))
 
                 val uri = androidx.core.content.FileProvider.getUriForFile(
                     context,

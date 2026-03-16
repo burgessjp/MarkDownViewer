@@ -22,6 +22,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -116,6 +117,15 @@ fun ViewerScreen(
                 context.startActivity(Intent.createChooser(shareIntent, "分享图片"))
                 markdownViewModel.resetShareState()
             }
+            is ShareState.ShareFileReady -> {
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = state.mimeType
+                    putExtra(Intent.EXTRA_STREAM, state.uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(Intent.createChooser(shareIntent, "分享文件"))
+                markdownViewModel.resetShareState()
+            }
             is ShareState.Error -> {
                 snackbarHostState.showSnackbar(state.message)
                 markdownViewModel.resetShareState()
@@ -153,7 +163,7 @@ fun ViewerScreen(
                     }
                 },
                 actions = {
-                    if (uiState is MarkdownUiState.Success || uiState is MarkdownUiState.PlainText) {
+                    if (uiState is MarkdownUiState.Success || uiState is MarkdownUiState.PlainText || uiState is MarkdownUiState.PdfReady) {
                         Box {
                             IconButton(onClick = { menuExpanded = true }) {
                                 Icon(
@@ -165,37 +175,52 @@ fun ViewerScreen(
                                 expanded = menuExpanded,
                                 onDismissRequest = { menuExpanded = false }
                             ) {
-                                DropdownMenuItem(
-                                    text = { Text("保存为图片") },
-                                    onClick = {
-                                        menuExpanded = false
-                                        val view = markdownView ?: return@DropdownMenuItem
-                                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-                                            pendingSaveAfterPermission = true
-                                            permissionLauncher.launch(
-                                                Manifest.permission.WRITE_EXTERNAL_STORAGE
+                                if (uiState is MarkdownUiState.Success || uiState is MarkdownUiState.PlainText) {
+                                    DropdownMenuItem(
+                                        text = { Text("保存为图片") },
+                                        onClick = {
+                                            menuExpanded = false
+                                            val view = markdownView ?: return@DropdownMenuItem
+                                            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+                                                pendingSaveAfterPermission = true
+                                                permissionLauncher.launch(
+                                                    Manifest.permission.WRITE_EXTERNAL_STORAGE
+                                                )
+                                            } else {
+                                                markdownViewModel.saveAsImage(view, backgroundColor)
+                                            }
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Default.Save,
+                                                contentDescription = null
                                             )
-                                        } else {
-                                            markdownViewModel.saveAsImage(view, backgroundColor)
                                         }
-                                    },
-                                    leadingIcon = {
-                                        Icon(
-                                            imageVector = Icons.Default.Save,
-                                            contentDescription = null
-                                        )
-                                    }
-                                )
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("分享图片") },
+                                        onClick = {
+                                            menuExpanded = false
+                                            val view = markdownView ?: return@DropdownMenuItem
+                                            markdownViewModel.shareAsImage(view, backgroundColor)
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Default.Share,
+                                                contentDescription = null
+                                            )
+                                        }
+                                    )
+                                }
                                 DropdownMenuItem(
-                                    text = { Text("分享图片") },
+                                    text = { Text("分享文件") },
                                     onClick = {
                                         menuExpanded = false
-                                        val view = markdownView ?: return@DropdownMenuItem
-                                        markdownViewModel.shareAsImage(view, backgroundColor)
+                                        markdownViewModel.shareFile()
                                     },
                                     leadingIcon = {
                                         Icon(
-                                            imageVector = Icons.Default.Share,
+                                            imageVector = Icons.AutoMirrored.Filled.Send,
                                             contentDescription = null
                                         )
                                     }

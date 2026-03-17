@@ -64,6 +64,7 @@ dependencies {
     implementation(libs.markwon.html)
     implementation(libs.markwon.syntax.highlight)
     implementation(libs.markwon.image)
+    implementation(libs.markwon.recycler)
 
     // Prism4j for syntax highlighting
     implementation(libs.prism4j)

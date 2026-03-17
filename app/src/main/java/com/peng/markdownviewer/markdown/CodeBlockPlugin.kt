@@ -91,6 +91,7 @@ class CodeBlockEntry(
             this.cornerRadius = this@CodeBlockEntry.cornerRadius * density
         }
         holder.container.background = bgDrawable
+        holder.container.clipToOutline = true
 
         // --- Line numbers ---
         val lineNumWidth = maxOf(2, lines.size.toString().length)

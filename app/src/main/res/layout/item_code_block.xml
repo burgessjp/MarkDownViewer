@@ -65,7 +65,7 @@
         android:layout_marginEnd="4dp"
         android:padding="8dp"
         android:alpha="0.6"
-        android:src="@android:drawable/ic_menu_save"
+        android:src="@drawable/ic_content_copy"
         android:contentDescription="复制代码"
         android:background="?android:attr/selectableItemBackgroundBorderless" />
 </FrameLayout>

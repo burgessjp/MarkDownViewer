@@ -27,6 +27,20 @@ import io.noties.markwon.recycler.MarkwonAdapter
 import org.commonmark.node.FencedCodeBlock
 import org.commonmark.node.IndentedCodeBlock
 
+// Tag keys for storing state on the RecyclerView
+private val TAG_LAST_MARKDOWN = R.id.text + 1000
+private val TAG_TEXT_COLOR = R.id.text + 1001
+private val TAG_LINK_COLOR = R.id.text + 1002
+private val TAG_FONT_SIZE = R.id.text + 1003
+
+private fun applyTextStyle(child: View, textColor: Int, linkColor: Int, fontSizeSp: Float) {
+    val textView = child.findViewById<TextView>(R.id.text) ?: return
+    textView.setTextColor(textColor)
+    textView.setLinkTextColor(linkColor)
+    textView.movementMethod = LinkMovementMethod.getInstance()
+    textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, fontSizeSp)
+}
+
 @Composable
 fun MarkdownView(
     markdown: String,
@@ -65,25 +79,44 @@ fun MarkdownView(
                 layoutManager = LinearLayoutManager(ctx)
                 this.adapter = adapter
                 isNestedScrollingEnabled = true
+
+                // Attach listener: style items as they come into view
+                addOnChildAttachStateChangeListener(object : RecyclerView.OnChildAttachStateChangeListener {
+                    override fun onChildViewAttachedToWindow(child: View) {
+                        val rv = child.parent as? RecyclerView ?: return
+                        val tc = rv.getTag(TAG_TEXT_COLOR) as? Int ?: return
+                        val lc = rv.getTag(TAG_LINK_COLOR) as? Int ?: return
+                        val fs = rv.getTag(TAG_FONT_SIZE) as? Float ?: return
+                        applyTextStyle(child, tc, lc, fs)
+                    }
+                    override fun onChildViewDetachedFromWindow(child: View) {}
+                })
+
                 onViewCreated?.invoke(this)
             }
         },
         update = { recyclerView ->
-            // Update text styles on all visible default text items
+            // Store current style values as tags so the attach listener can read them
+            recyclerView.setTag(TAG_TEXT_COLOR, textColor)
+            recyclerView.setTag(TAG_LINK_COLOR, linkColor)
+            recyclerView.setTag(TAG_FONT_SIZE, fontSize.markdownSp)
+
+            // Re-style already-attached children when style settings change
             for (i in 0 until recyclerView.childCount) {
                 val child = recyclerView.getChildAt(i)
-                val textView = child?.findViewById<TextView>(R.id.text)
-                if (textView != null) {
-                    textView.setTextColor(textColor)
-                    textView.setLinkTextColor(linkColor)
-                    textView.movementMethod = LinkMovementMethod.getInstance()
-                    textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, fontSize.markdownSp)
+                if (child != null) {
+                    applyTextStyle(child, textColor, linkColor, fontSize.markdownSp)
                 }
             }
 
-            // Set markdown content
-            adapter.setMarkdown(markwon, markdown)
-            adapter.notifyDataSetChanged()
+            // Only reload markdown content when it actually changes
+            val lastMarkdown = recyclerView.getTag(TAG_LAST_MARKDOWN) as? String
+            if (lastMarkdown != markdown) {
+                recyclerView.setTag(TAG_LAST_MARKDOWN, markdown)
+                adapter.setMarkdown(markwon, markdown)
+                @Suppress("NotifyDataSetChanged")
+                adapter.notifyDataSetChanged()
+            }
         },
         modifier = modifier.fillMaxSize()
     )

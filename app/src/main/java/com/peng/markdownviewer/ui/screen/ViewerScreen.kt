@@ -250,17 +250,11 @@ fun ViewerScreen(
                 }
 
                 is MarkdownUiState.Success -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                    ) {
-                        MarkdownView(
-                            markdown = state.content,
-                            modifier = Modifier.fillMaxSize(),
-                            onViewCreated = { view -> markdownView = view }
-                        )
-                    }
+                    MarkdownView(
+                        markdown = state.content,
+                        modifier = Modifier.fillMaxSize(),
+                        onViewCreated = { view -> markdownView = view }
+                    )
                 }
 
                 is MarkdownUiState.PlainText -> {

@@ -8,18 +8,23 @@ import io.noties.markwon.html.HtmlPlugin
 import io.noties.markwon.syntax.Prism4jThemeDarkula
 import io.noties.markwon.syntax.Prism4jThemeDefault
 import io.noties.markwon.syntax.SyntaxHighlightPlugin
+import io.noties.markwon.syntax.Prism4jTheme
 import io.noties.prism4j.Prism4j
 
 class MarkwonProvider(private val context: Context) {
 
-    private val prism4j = Prism4j(GrammarLocatorDef())
+    val prism4j = Prism4j(GrammarLocatorDef())
 
-    fun get(isDarkTheme: Boolean): Markwon {
-        val prismTheme = if (isDarkTheme) {
+    fun getPrismTheme(isDarkTheme: Boolean): Prism4jTheme {
+        return if (isDarkTheme) {
             Prism4jThemeDarkula.create()
         } else {
             Prism4jThemeDefault.create()
         }
+    }
+
+    fun get(isDarkTheme: Boolean): Markwon {
+        val prismTheme = getPrismTheme(isDarkTheme)
 
         return Markwon.builder(context)
             .usePlugin(StrikethroughPlugin.create())

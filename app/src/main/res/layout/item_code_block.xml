@@ -67,5 +67,5 @@
         android:alpha="0.6"
         android:src="@android:drawable/ic_menu_save"
         android:contentDescription="复制代码"
-        android:background="?attr/selectableItemBackgroundBorderless" />
+        android:background="?android:attr/selectableItemBackgroundBorderless" />
 </FrameLayout>

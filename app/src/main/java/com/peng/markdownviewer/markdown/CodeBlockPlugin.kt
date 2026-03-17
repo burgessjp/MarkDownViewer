@@ -3,22 +3,24 @@ package com.peng.markdownviewer.markdown
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.graphics.Canvas
-import android.graphics.Paint
-import android.graphics.RectF
 import android.graphics.Typeface
-import android.text.Spanned
-import android.text.style.LineBackgroundSpan
-import android.view.Gravity
+import android.graphics.drawable.GradientDrawable
+import android.view.LayoutInflater
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.TextView
 import android.widget.Toast
+import com.peng.markdownviewer.R
 import io.noties.markwon.AbstractMarkwonPlugin
-import io.noties.markwon.MarkwonSpansFactory
+import io.noties.markwon.Markwon
 import io.noties.markwon.core.MarkwonTheme
-import org.commonmark.node.AbstractVisitor
+import io.noties.markwon.recycler.MarkwonAdapter
+import io.noties.prism4j.Prism4j
+import io.noties.markwon.syntax.Prism4jSyntaxHighlight
+import io.noties.markwon.syntax.Prism4jTheme
 import org.commonmark.node.FencedCodeBlock
 import org.commonmark.node.IndentedCodeBlock
 import org.commonmark.node.Node
@@ -28,34 +30,8 @@ class CodeBlockPlugin(
     private val isDarkTheme: Boolean
 ) : AbstractMarkwonPlugin() {
 
-    private val bgColor = if (isDarkTheme) 0xFF1E1E2E.toInt() else 0xFFF5F5F5.toInt()
-    private val borderColor = if (isDarkTheme) 0xFF313244.toInt() else 0xFFE0E0E0.toInt()
-    private val cornerRadius = 12f
     private val density = context.resources.displayMetrics.density
     private val scaledDensity = context.resources.displayMetrics.scaledDensity
-
-    private fun prependLineNumbers(code: String?): String? {
-        if (code.isNullOrEmpty()) return code
-        val hasTrailingNewline = code.endsWith("\n")
-        val lines = if (hasTrailingNewline) code.dropLast(1).split("\n") else code.split("\n")
-        if (lines.isEmpty()) return code
-        val width = maxOf(2, lines.size.toString().length)
-        val result = lines.mapIndexed { index, line ->
-            "%${width}d │ %s".format(index + 1, line)
-        }.joinToString("\n")
-        return if (hasTrailingNewline) "$result\n" else result
-    }
-
-    override fun beforeRender(node: Node) {
-        node.accept(object : AbstractVisitor() {
-            override fun visit(fencedCodeBlock: FencedCodeBlock) {
-                fencedCodeBlock.literal = prependLineNumbers(fencedCodeBlock.literal)
-            }
-            override fun visit(indentedCodeBlock: IndentedCodeBlock) {
-                indentedCodeBlock.literal = prependLineNumbers(indentedCodeBlock.literal)
-            }
-        })
-    }
 
     override fun configureTheme(builder: MarkwonTheme.Builder) {
         builder
@@ -65,115 +41,88 @@ class CodeBlockPlugin(
             .codeTextSize((14 * scaledDensity).toInt())
             .codeBlockMargin((8 * density).toInt())
     }
-
-    override fun configureSpansFactory(builder: MarkwonSpansFactory.Builder) {
-        builder.setFactory(FencedCodeBlock::class.java) { _, _ ->
-            arrayOf(
-                CodeBlockWithLineNumbersSpan(bgColor, borderColor, cornerRadius, density)
-            )
-        }
-        builder.setFactory(IndentedCodeBlock::class.java) { _, _ ->
-            arrayOf(
-                CodeBlockWithLineNumbersSpan(bgColor, borderColor, cornerRadius, density)
-            )
-        }
-    }
 }
 
-class CodeBlockWithLineNumbersSpan(
-    private val bgColor: Int,
-    private val borderColor: Int,
-    private val cornerRadius: Float,
-    private val density: Float
-) : LineBackgroundSpan {
+class CodeBlockEntry(
+    private val isDarkTheme: Boolean,
+    private val prism4j: Prism4j,
+    private val prism4jTheme: Prism4jTheme
+) : MarkwonAdapter.Entry<Node, CodeBlockEntry.Holder>() {
 
-    private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 1f
-        color = borderColor
+    private val bgColor = if (isDarkTheme) 0xFF1E1E2E.toInt() else 0xFFF5F5F5.toInt()
+    private val borderColor = if (isDarkTheme) 0xFF313244.toInt() else 0xFFE0E0E0.toInt()
+    private val lineNumBgColor = if (isDarkTheme) 0xFF181825.toInt() else 0xFFEBEBEB.toInt()
+    private val lineNumTextColor = if (isDarkTheme) 0xFF6C7086.toInt() else 0xFF999999.toInt()
+    private val dividerColor = if (isDarkTheme) 0xFF313244.toInt() else 0xFFDDDDDD.toInt()
+    private val codeTextColor = if (isDarkTheme) 0xFFCDD6F4.toInt() else 0xFF1A1A1A.toInt()
+    private val cornerRadius = 12f
+
+    private val highlighter = Prism4jSyntaxHighlight.create(prism4j, prism4jTheme)
+
+    class Holder(itemView: View) : MarkwonAdapter.Holder(itemView) {
+        val container: FrameLayout = itemView.findViewById(R.id.code_block_container)
+        val lineNumbers: TextView = itemView.findViewById(R.id.line_numbers)
+        val divider: View = itemView.findViewById(R.id.divider)
+        val codeScroll: HorizontalScrollView = itemView.findViewById(R.id.code_scroll)
+        val codeContent: TextView = itemView.findViewById(R.id.code_content)
+        val copyButton: ImageView = itemView.findViewById(R.id.copy_button)
     }
 
-    override fun drawBackground(
-        canvas: Canvas,
-        paint: Paint,
-        left: Int,
-        right: Int,
-        top: Int,
-        baseline: Int,
-        bottom: Int,
-        text: CharSequence,
-        start: Int,
-        end: Int,
-        lineNumber: Int
-    ) {
-        val spanned = text as? Spanned ?: return
-        val spanStart = spanned.getSpanStart(this)
-        val spanEnd = spanned.getSpanEnd(this)
-
-        val isFirst = start <= spanStart
-        val isLast = end >= spanEnd
-
-        // --- Draw background ---
-        val pad = 12f * density
-        val rect = RectF(
-            0f - pad,
-            top.toFloat() - if (isFirst) pad else 0f,
-            right.toFloat() + pad,
-            bottom.toFloat() + if (isLast) pad else 0f
-        )
-
-        bgPaint.apply {
-            color = bgColor
-            style = Paint.Style.FILL
-        }
-
-        when {
-            isFirst && isLast -> {
-                canvas.drawRoundRect(rect, cornerRadius, cornerRadius, bgPaint)
-                canvas.drawRoundRect(rect, cornerRadius, cornerRadius, borderPaint)
-            }
-            isFirst -> {
-                val r = RectF(rect.left, rect.top, rect.right, rect.bottom + cornerRadius)
-                canvas.drawRoundRect(r, cornerRadius, cornerRadius, bgPaint)
-                canvas.drawRoundRect(r, cornerRadius, cornerRadius, borderPaint)
-            }
-            isLast -> {
-                val r = RectF(rect.left, rect.top - cornerRadius, rect.right, rect.bottom)
-                canvas.drawRoundRect(r, cornerRadius, cornerRadius, bgPaint)
-                canvas.drawRoundRect(r, cornerRadius, cornerRadius, borderPaint)
-            }
-            else -> {
-                canvas.drawRect(rect, bgPaint)
-                canvas.drawLine(rect.left, rect.top, rect.left, rect.bottom, borderPaint)
-                canvas.drawLine(rect.right, rect.top, rect.right, rect.bottom, borderPaint)
-            }
-        }
+    override fun createHolder(inflater: LayoutInflater, parent: ViewGroup): Holder {
+        val view = inflater.inflate(R.layout.item_code_block, parent, false)
+        return Holder(view)
     }
-}
 
-fun createCopyOverlay(context: Context, textView: TextView): View {
-    val density = context.resources.displayMetrics.density
-    val iconSize = (24 * density).toInt()
-    val padding = (8 * density).toInt()
-
-    return ImageView(context).apply {
-        setImageResource(android.R.drawable.ic_menu_save)
-        setPadding(padding, padding, padding, padding)
-        layoutParams = FrameLayout.LayoutParams(
-            iconSize + padding * 2,
-            iconSize + padding * 2
-        ).apply {
-            gravity = Gravity.TOP or Gravity.END
-            topMargin = (4 * density).toInt()
-            marginEnd = (4 * density).toInt()
+    override fun bindHolder(markwon: Markwon, holder: Holder, node: Node) {
+        val code = when (node) {
+            is FencedCodeBlock -> node.literal?.trimEnd('\n') ?: ""
+            is IndentedCodeBlock -> node.literal?.trimEnd('\n') ?: ""
+            else -> ""
         }
-        alpha = 0.6f
-        setOnClickListener {
-            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-            val clip = ClipData.newPlainText("code", textView.text.toString())
+        val language = if (node is FencedCodeBlock) node.info?.takeIf { it.isNotBlank() } else null
+
+        val lines = code.split("\n")
+        val density = holder.itemView.context.resources.displayMetrics.density
+
+        // --- Container background ---
+        val bgDrawable = GradientDrawable().apply {
+            setColor(bgColor)
+            setStroke((1 * density).toInt(), borderColor)
+            this.cornerRadius = this@CodeBlockEntry.cornerRadius * density
+        }
+        holder.container.background = bgDrawable
+
+        // --- Line numbers ---
+        val lineNumWidth = maxOf(2, lines.size.toString().length)
+        val lineNumbersText = lines.indices.joinToString("\n") { i ->
+            "%${lineNumWidth}d".format(i + 1)
+        }
+        holder.lineNumbers.text = lineNumbersText
+        holder.lineNumbers.setTextColor(lineNumTextColor)
+        holder.lineNumbers.setBackgroundColor(lineNumBgColor)
+
+        // --- Divider ---
+        holder.divider.setBackgroundColor(dividerColor)
+
+        // --- Code content with syntax highlighting ---
+        val highlighted = if (language != null) {
+            highlighter.highlight(language, code)
+        } else {
+            code
+        }
+        holder.codeContent.text = highlighted
+        holder.codeContent.setTextColor(codeTextColor)
+
+        // Reset scroll position
+        holder.codeScroll.scrollTo(0, 0)
+
+        // --- Copy button ---
+        holder.copyButton.setOnClickListener {
+            val clipboard = holder.itemView.context.getSystemService(Context.CLIPBOARD_SERVICE)
+                as ClipboardManager
+            val clip = ClipData.newPlainText("code", code)
             clipboard.setPrimaryClip(clip)
-            Toast.makeText(context, "已复制", Toast.LENGTH_SHORT).show()
+            Toast.makeText(holder.itemView.context, "已复制", Toast.LENGTH_SHORT).show()
         }
     }
 }

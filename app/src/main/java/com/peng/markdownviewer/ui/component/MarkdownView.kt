@@ -21,8 +21,10 @@ import androidx.recyclerview.widget.RecyclerView
 import com.peng.markdownviewer.R
 import com.peng.markdownviewer.data.ThemeMode
 import com.peng.markdownviewer.markdown.CodeBlockEntry
+import com.peng.markdownviewer.markdown.MarkdownSpacingDecoration
 import com.peng.markdownviewer.markdown.MarkwonProvider
 import com.peng.markdownviewer.viewmodel.ThemeViewModel
+import io.noties.markwon.MarkwonReducer
 import io.noties.markwon.recycler.MarkwonAdapter
 import org.commonmark.node.FencedCodeBlock
 import org.commonmark.node.IndentedCodeBlock
@@ -32,6 +34,7 @@ private val TAG_LAST_MARKDOWN = R.id.text + 1000
 private val TAG_TEXT_COLOR = R.id.text + 1001
 private val TAG_LINK_COLOR = R.id.text + 1002
 private val TAG_FONT_SIZE = R.id.text + 1003
+private val TAG_SPACING_DECORATION = R.id.text + 1004
 
 private fun applyTextStyle(child: View, textColor: Int, linkColor: Int, fontSizeSp: Float) {
     val textView = child.findViewById<TextView>(R.id.text) ?: return
@@ -75,9 +78,12 @@ fun MarkdownView(
 
     AndroidView(
         factory = { ctx ->
+            val spacingDecoration = MarkdownSpacingDecoration(ctx)
             RecyclerView(ctx).apply {
                 layoutManager = LinearLayoutManager(ctx)
                 this.adapter = adapter
+                addItemDecoration(spacingDecoration)
+                setTag(TAG_SPACING_DECORATION, spacingDecoration)
                 isNestedScrollingEnabled = true
 
                 // Attach listener: style items as they come into view
@@ -114,6 +120,15 @@ fun MarkdownView(
             if (lastMarkdown != markdown) {
                 recyclerView.setTag(TAG_LAST_MARKDOWN, markdown)
                 adapter.setMarkdown(markwon, markdown)
+
+                // Parse nodes for spacing decoration (same reducer as MarkwonAdapter default)
+                val decoration = recyclerView.getTag(TAG_SPACING_DECORATION) as? MarkdownSpacingDecoration
+                if (decoration != null) {
+                    val document = markwon.parse(markdown)
+                    val nodes = MarkwonReducer.directChildren().reduce(document)
+                    decoration.updateNodes(nodes)
+                }
+
                 @Suppress("NotifyDataSetChanged")
                 adapter.notifyDataSetChanged()
             }

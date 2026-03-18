@@ -4,6 +4,20 @@ plugins {
     alias(libs.plugins.legacy.kapt)
 }
 
+fun localProp(key: String, default: String = ""): String {
+    val file = rootProject.file("local.properties")
+    if (!file.exists()) return default
+    val props = providers.fileContents(layout.projectDirectory.file("../local.properties"))
+        .asText.get()
+    for (line in props.lines()) {
+        val trimmed = line.trim()
+        if (trimmed.startsWith("#") || !trimmed.contains("=")) continue
+        val (k, v) = trimmed.split("=", limit = 2)
+        if (k.trim() == key) return v.trim()
+    }
+    return default
+}
+
 android {
     namespace = "com.peng.markdownviewer"
     compileSdk = 36
@@ -16,10 +30,20 @@ android {
         versionName = "1.0.0"
     }
 
+    signingConfigs {
+        create("release") {
+            storeFile = file(localProp("RELEASE_STORE_FILE", "../keystore/release.jks"))
+            storePassword = localProp("RELEASE_STORE_PASSWORD")
+            keyAlias = localProp("RELEASE_KEY_ALIAS")
+            keyPassword = localProp("RELEASE_KEY_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

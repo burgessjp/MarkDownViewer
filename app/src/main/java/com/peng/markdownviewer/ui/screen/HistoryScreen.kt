@@ -16,9 +16,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -135,42 +137,46 @@ private fun SwipeableHistoryItem(
         visible = visible,
         exit = shrinkVertically(animationSpec = tween(300))
     ) {
-        Box(
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            // Background: delete button, right-aligned
-            DeleteBackground(
-                onClick = {
-                    visible = false
-                    scope.launch {
-                        delay(300)
-                        onDelete(record.uri)
-                    }
-                },
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .width(72.dp)
-                    .fillMaxHeight()
-            )
-
-            // Foreground: history item + divider
-            Column(
+        Column {
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .offset { IntOffset(anchoredDraggableState.requireOffset().roundToInt(), 0) }
-                    .anchoredDraggable(anchoredDraggableState, Orientation.Horizontal)
-                    .background(MaterialTheme.colorScheme.surface)
-                    .clickable {
-                        if (anchoredDraggableState.currentValue == DragAnchors.End) {
-                            scope.launch { anchoredDraggableState.animateTo(DragAnchors.Start) }
-                        } else {
-                            onClick()
-                        }
-                    }
+                    .height(IntrinsicSize.Min)
             ) {
-                HistoryItem(record = record)
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                // Background: delete button, right-aligned
+                DeleteBackground(
+                    onClick = {
+                        visible = false
+                        scope.launch {
+                            delay(300)
+                            onDelete(record.uri)
+                        }
+                    },
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .width(72.dp)
+                        .fillMaxHeight()
+                )
+
+                // Foreground: history item
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .offset { IntOffset(anchoredDraggableState.requireOffset().roundToInt(), 0) }
+                        .anchoredDraggable(anchoredDraggableState, Orientation.Horizontal)
+                        .background(MaterialTheme.colorScheme.surface)
+                        .clickable {
+                            if (anchoredDraggableState.currentValue == DragAnchors.End) {
+                                scope.launch { anchoredDraggableState.animateTo(DragAnchors.Start) }
+                            } else {
+                                onClick()
+                            }
+                        }
+                ) {
+                    HistoryItem(record = record)
+                }
             }
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
     }
 }

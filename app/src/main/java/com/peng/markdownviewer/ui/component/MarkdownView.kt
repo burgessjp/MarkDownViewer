@@ -1,7 +1,9 @@
 package com.peng.markdownviewer.ui.component
 
+import android.annotation.SuppressLint
 import android.text.method.LinkMovementMethod
 import android.util.TypedValue
+import android.view.MotionEvent
 import android.view.View
 import android.widget.TextView
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -35,13 +37,29 @@ private val TAG_TEXT_COLOR = R.id.text + 1001
 private val TAG_LINK_COLOR = R.id.text + 1002
 private val TAG_FONT_SIZE = R.id.text + 1003
 private val TAG_SPACING_DECORATION = R.id.text + 1004
+private val TAG_HIGHLIGHT_COLOR = R.id.text + 1005
 
-private fun applyTextStyle(child: View, textColor: Int, linkColor: Int, fontSizeSp: Float) {
+@SuppressLint("ClickableViewAccessibility")
+private fun applyTextStyle(child: View, textColor: Int, linkColor: Int, highlightColor: Int, fontSizeSp: Float) {
     val textView = child.findViewById<TextView>(R.id.text) ?: return
     textView.setTextColor(textColor)
     textView.setLinkTextColor(linkColor)
+    textView.highlightColor = highlightColor
     textView.movementMethod = LinkMovementMethod.getInstance()
     textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, fontSizeSp)
+    // Allow text selection to work inside RecyclerView by preventing
+    // the parent from intercepting touch events when the user is selecting text
+    textView.setOnTouchListener { v, event ->
+        when (event.action) {
+            MotionEvent.ACTION_DOWN -> {
+                v.parent?.requestDisallowInterceptTouchEvent(true)
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                v.parent?.requestDisallowInterceptTouchEvent(false)
+            }
+        }
+        false
+    }
 }
 
 @Composable
@@ -63,6 +81,7 @@ fun MarkdownView(
 
     val textColor = MaterialTheme.colorScheme.onBackground.toArgb()
     val linkColor = MaterialTheme.colorScheme.primary.toArgb()
+    val highlightColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.3f).toArgb()
 
     val markwonProvider = remember(context) { MarkwonProvider(context) }
     val markwon = remember(isDark) { markwonProvider.get(isDark) }
@@ -92,8 +111,9 @@ fun MarkdownView(
                         val rv = child.parent as? RecyclerView ?: return
                         val tc = rv.getTag(TAG_TEXT_COLOR) as? Int ?: return
                         val lc = rv.getTag(TAG_LINK_COLOR) as? Int ?: return
+                        val hc = rv.getTag(TAG_HIGHLIGHT_COLOR) as? Int ?: return
                         val fs = rv.getTag(TAG_FONT_SIZE) as? Float ?: return
-                        applyTextStyle(child, tc, lc, fs)
+                        applyTextStyle(child, tc, lc, hc, fs)
                     }
                     override fun onChildViewDetachedFromWindow(child: View) {}
                 })
@@ -105,13 +125,14 @@ fun MarkdownView(
             // Store current style values as tags so the attach listener can read them
             recyclerView.setTag(TAG_TEXT_COLOR, textColor)
             recyclerView.setTag(TAG_LINK_COLOR, linkColor)
+            recyclerView.setTag(TAG_HIGHLIGHT_COLOR, highlightColor)
             recyclerView.setTag(TAG_FONT_SIZE, fontSize.markdownSp)
 
             // Re-style already-attached children when style settings change
             for (i in 0 until recyclerView.childCount) {
                 val child = recyclerView.getChildAt(i)
                 if (child != null) {
-                    applyTextStyle(child, textColor, linkColor, fontSize.markdownSp)
+                    applyTextStyle(child, textColor, linkColor, highlightColor, fontSize.markdownSp)
                 }
             }
 

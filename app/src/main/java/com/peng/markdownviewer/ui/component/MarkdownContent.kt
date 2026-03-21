@@ -2,6 +2,7 @@ package com.peng.markdownviewer.ui.component
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -42,30 +43,32 @@ fun MarkdownContent(
         Highlights.Builder().theme(SyntaxThemes.atom(darkMode = isDark))
     }
 
-    Markdown(
-        content = markdown,
-        modifier = modifier.padding(horizontal = 16.dp),
-        colors = appMarkdownColor(isDark),
-        typography = appMarkdownTypography(baseFontSize = fontSize.markdownSp.sp),
-        padding = appMarkdownPadding(),
-        dimens = appMarkdownDimens(),
-        components = markdownComponents(
-            codeFence = {
-                MarkdownHighlightedCodeFence(
-                    content = it.content,
-                    node = it.node,
-                    highlightsBuilder = highlightsBuilder,
-                    showHeader = true,
-                )
-            },
-            codeBlock = {
-                MarkdownHighlightedCodeBlock(
-                    content = it.content,
-                    node = it.node,
-                    highlightsBuilder = highlightsBuilder,
-                    showHeader = true,
-                )
-            },
-        ),
-    )
+    SelectionContainer {
+        Markdown(
+            content = markdown,
+            modifier = modifier.padding(horizontal = 16.dp),
+            colors = appMarkdownColor(isDark),
+            typography = appMarkdownTypography(baseFontSize = fontSize.markdownSp.sp),
+            padding = appMarkdownPadding(),
+            dimens = appMarkdownDimens(),
+            components = markdownComponents(
+                codeFence = {
+                    MarkdownHighlightedCodeFence(
+                        content = it.content,
+                        node = it.node,
+                        highlightsBuilder = highlightsBuilder,
+                        showHeader = true,
+                    )
+                },
+                codeBlock = {
+                    MarkdownHighlightedCodeBlock(
+                        content = it.content,
+                        node = it.node,
+                        highlightsBuilder = highlightsBuilder,
+                        showHeader = true,
+                    )
+                },
+            ),
+        )
+    }
 }

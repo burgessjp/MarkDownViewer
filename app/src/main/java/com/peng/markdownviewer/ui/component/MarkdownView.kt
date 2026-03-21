@@ -1,7 +1,6 @@
 package com.peng.markdownviewer.ui.component
 
 import android.annotation.SuppressLint
-import android.text.method.LinkMovementMethod
 import android.util.TypedValue
 import android.view.MotionEvent
 import android.view.View
@@ -45,16 +44,18 @@ private fun applyTextStyle(child: View, textColor: Int, linkColor: Int, highligh
     textView.setTextColor(textColor)
     textView.setLinkTextColor(linkColor)
     textView.highlightColor = highlightColor
-    textView.movementMethod = LinkMovementMethod.getInstance()
     textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, fontSizeSp)
-    // Allow text selection to work inside RecyclerView by preventing
-    // the parent from intercepting touch events when the user is selecting text
+    // Re-enable text selection. This must be called after any movementMethod changes
+    // (e.g. by Markwon) to ensure the correct ArrowKeyMovementMethod is set,
+    // which supports both text selection and ClickableSpan link handling.
+    textView.setTextIsSelectable(true)
+    // Only prevent parent from intercepting touch events when the user
+    // is actively selecting text (hasSelection), so normal scrolling still works.
     textView.setOnTouchListener { v, event ->
-        when (event.action) {
-            MotionEvent.ACTION_DOWN -> {
-                v.parent?.requestDisallowInterceptTouchEvent(true)
-            }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+        val tv = v as TextView
+        if (tv.hasSelection()) {
+            v.parent?.requestDisallowInterceptTouchEvent(true)
+            if (event.action == MotionEvent.ACTION_UP || event.action == MotionEvent.ACTION_CANCEL) {
                 v.parent?.requestDisallowInterceptTouchEvent(false)
             }
         }

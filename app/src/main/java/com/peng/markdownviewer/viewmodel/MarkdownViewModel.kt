@@ -1,6 +1,7 @@
 package com.peng.markdownviewer.viewmodel
 
 import android.app.Application
+import android.graphics.Bitmap
 import android.net.Uri
 import android.view.View
 import androidx.lifecycle.AndroidViewModel
@@ -188,5 +189,39 @@ class MarkdownViewModel(application: Application) : AndroidViewModel(application
 
     fun onPermissionDenied() {
         _shareState.value = ShareState.Error("需要存储权限才能保存图片")
+    }
+
+    fun saveAsImage(bitmap: Bitmap) {
+        if (_shareState.value is ShareState.Processing) return
+        val state = _uiState.value
+        val fileName = when (state) {
+            is MarkdownUiState.Success -> state.fileName
+            is MarkdownUiState.PlainText -> state.fileName
+            else -> return
+        }
+        _shareState.value = ShareState.Processing
+        viewModelScope.launch {
+            shareRepository.saveBitmapToGallery(bitmap, fileName)
+                .onSuccess { uri -> _shareState.value = ShareState.SaveSuccess(uri) }
+                .onFailure { error -> _shareState.value = ShareState.Error(error.message ?: "保存失败") }
+            bitmap.recycle()
+        }
+    }
+
+    fun shareAsImage(bitmap: Bitmap) {
+        if (_shareState.value is ShareState.Processing) return
+        val state = _uiState.value
+        val fileName = when (state) {
+            is MarkdownUiState.Success -> state.fileName
+            is MarkdownUiState.PlainText -> state.fileName
+            else -> return
+        }
+        _shareState.value = ShareState.Processing
+        viewModelScope.launch {
+            shareRepository.saveBitmapToCache(bitmap, fileName)
+                .onSuccess { uri -> _shareState.value = ShareState.ShareReady(uri) }
+                .onFailure { error -> _shareState.value = ShareState.Error(error.message ?: "分享失败") }
+            bitmap.recycle()
+        }
     }
 }

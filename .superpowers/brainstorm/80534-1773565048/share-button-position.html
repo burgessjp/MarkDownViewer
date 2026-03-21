@@ -1,0 +1,60 @@
+<h2>分享按钮放在哪里？</h2>
+<p class="subtitle">ViewerScreen 顶部栏目前只有返回按钮，需要添加分享入口</p>
+
+<div class="options">
+  <div class="option" data-choice="a" onclick="toggleSelect(this)">
+    <div class="letter">A</div>
+    <div class="content">
+      <h3>TopAppBar 右侧图标</h3>
+      <p>在顶部标题栏右侧添加一个分享图标按钮，点击后弹出底部菜单（保存/分享）</p>
+      <div class="mockup" style="margin-top:12px">
+        <div class="mockup-body" style="padding:0">
+          <div style="display:flex;align-items:center;justify-content:space-between;background:#2AABEE;color:white;padding:12px 16px;border-radius:8px">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span style="font-size:20px">&larr;</span>
+              <span style="font-weight:600">README.md</span>
+            </div>
+            <span style="font-size:20px;background:rgba(255,255,255,0.2);padding:4px 8px;border-radius:6px">&#x1f4e4;</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="b" onclick="toggleSelect(this)">
+    <div class="letter">B</div>
+    <div class="content">
+      <h3>浮动操作按钮 (FAB)</h3>
+      <p>在屏幕右下角放置一个悬浮按钮，点击后展开保存和分享两个选项</p>
+      <div class="mockup" style="margin-top:12px">
+        <div class="mockup-body" style="position:relative;min-height:120px;background:#f5f5f5;border-radius:8px">
+          <div style="padding:16px;color:#666;font-size:13px">Markdown 内容区域...</div>
+          <div style="position:absolute;bottom:16px;right:16px;width:48px;height:48px;background:#2AABEE;border-radius:14px;display:flex;align-items:center;justify-content:center;color:white;font-size:22px;box-shadow:0 2px 8px rgba(0,0,0,0.2)">&#x1f4e4;</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="option" data-choice="c" onclick="toggleSelect(this)">
+    <div class="letter">C</div>
+    <div class="content">
+      <h3>TopAppBar 溢出菜单</h3>
+      <p>在顶部栏右侧添加三个点的菜单按钮，菜单中包含"保存为图片"和"分享图片"选项</p>
+      <div class="mockup" style="margin-top:12px">
+        <div class="mockup-body" style="padding:0">
+          <div style="display:flex;align-items:center;justify-content:space-between;background:#2AABEE;color:white;padding:12px 16px;border-radius:8px">
+            <div style="display:flex;align-items:center;gap:8px">
+              <span style="font-size:20px">&larr;</span>
+              <span style="font-weight:600">README.md</span>
+            </div>
+            <span style="font-size:18px;letter-spacing:3px">&#8942;</span>
+          </div>
+          <div style="background:white;border:1px solid #e0e0e0;border-radius:8px;padding:4px 0;width:160px;margin-left:auto;margin-top:4px;box-shadow:0 2px 8px rgba(0,0,0,0.12)">
+            <div style="padding:10px 16px;font-size:14px">💾 保存为图片</div>
+            <div style="padding:10px 16px;font-size:14px">📤 分享图片</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

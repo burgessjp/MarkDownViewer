@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Share
@@ -42,15 +43,22 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import android.content.ClipData
+import android.content.ClipDescription
+import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.toClipEntry
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.peng.markdownviewer.data.ThemeMode
+import kotlinx.coroutines.launch
 import com.peng.markdownviewer.ui.component.MarkdownContent
 import com.peng.markdownviewer.ui.component.PdfView
 import com.peng.markdownviewer.viewmodel.MarkdownUiState
@@ -80,6 +88,8 @@ fun ViewerScreen(
     val textColor = if (isDark) Color.parseColor("#E0E0E0") else Color.parseColor("#1A1A1A")
 
     val context = LocalContext.current
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var menuExpanded by remember { mutableStateOf(false) }
 
@@ -174,6 +184,31 @@ fun ViewerScreen(
                                 expanded = menuExpanded,
                                 onDismissRequest = { menuExpanded = false }
                             ) {
+                                if (uiState is MarkdownUiState.Success || uiState is MarkdownUiState.PlainText) {
+                                    DropdownMenuItem(
+                                        text = { Text("复制全文") },
+                                        onClick = {
+                                            menuExpanded = false
+                                            val content = when (val state = uiState) {
+                                                is MarkdownUiState.Success -> state.content
+                                                is MarkdownUiState.PlainText -> state.content
+                                                else -> return@DropdownMenuItem
+                                            }
+                                            scope.launch {
+                                                clipboard.setClipEntry(
+                                                    ClipData.newPlainText("content", content).toClipEntry()
+                                                )
+                                                snackbarHostState.showSnackbar("已复制到剪贴板")
+                                            }
+                                        },
+                                        leadingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Default.ContentCopy,
+                                                contentDescription = null
+                                            )
+                                        }
+                                    )
+                                }
                                 if (uiState is MarkdownUiState.PlainText) {
                                     DropdownMenuItem(
                                         text = { Text("保存为图片") },

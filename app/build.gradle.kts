@@ -4,6 +4,9 @@ plugins {
 }
 
 fun localProp(key: String, default: String = ""): String {
+    // Prefer environment variable (for CI)
+    System.getenv(key)?.takeIf { it.isNotBlank() }?.let { return it }
+    // Fall back to local.properties (for local dev)
     val file = rootProject.file("local.properties")
     if (!file.exists()) return default
     val props = providers.fileContents(layout.projectDirectory.file("../local.properties"))

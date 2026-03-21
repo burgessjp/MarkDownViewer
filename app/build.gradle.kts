@@ -1,7 +1,6 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
-    alias(libs.plugins.legacy.kapt)
 }
 
 fun localProp(key: String, default: String = ""): String {
@@ -81,18 +80,9 @@ dependencies {
     // DataStore
     implementation(libs.datastore.preferences)
 
-    // Markwon
-    implementation(libs.markwon.core)
-    implementation(libs.markwon.tables)
-    implementation(libs.markwon.strikethrough)
-    implementation(libs.markwon.html)
-    implementation(libs.markwon.syntax.highlight)
-    implementation(libs.markwon.image)
-    implementation(libs.markwon.recycler)
-
-    // Prism4j for syntax highlighting
-    implementation(libs.prism4j)
-    kapt(libs.prism4j.bundler)
+    // Markdown rendering (MMR)
+    implementation(libs.mmr.m3)
+    implementation(libs.mmr.code)
 
     // Core KTX
     implementation(libs.core.ktx)

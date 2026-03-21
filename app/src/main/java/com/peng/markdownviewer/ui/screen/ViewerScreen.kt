@@ -50,9 +50,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.peng.markdownviewer.data.FontSize
 import com.peng.markdownviewer.data.ThemeMode
-import com.peng.markdownviewer.ui.component.MarkdownView
+import com.peng.markdownviewer.ui.component.MarkdownContent
 import com.peng.markdownviewer.ui.component.PdfView
 import com.peng.markdownviewer.viewmodel.MarkdownUiState
 import com.peng.markdownviewer.viewmodel.MarkdownViewModel
@@ -85,7 +84,7 @@ fun ViewerScreen(
     var menuExpanded by remember { mutableStateOf(false) }
 
     // Hold reference to the rendered markdown View for screenshot capture
-    var markdownView by remember { mutableStateOf<View?>(null) }
+    var plainTextView by remember { mutableStateOf<View?>(null) }
 
     // Permission launcher for API 26-28 save to gallery
     var pendingSaveAfterPermission by remember { mutableStateOf(false) }
@@ -94,7 +93,7 @@ fun ViewerScreen(
     ) { granted ->
         if (granted && pendingSaveAfterPermission) {
             pendingSaveAfterPermission = false
-            markdownView?.let { markdownViewModel.saveAsImage(it, backgroundColor) }
+            plainTextView?.let { markdownViewModel.saveAsImage(it, backgroundColor) }
         } else if (!granted) {
             pendingSaveAfterPermission = false
             markdownViewModel.onPermissionDenied()
@@ -175,12 +174,12 @@ fun ViewerScreen(
                                 expanded = menuExpanded,
                                 onDismissRequest = { menuExpanded = false }
                             ) {
-                                if (uiState is MarkdownUiState.Success || uiState is MarkdownUiState.PlainText) {
+                                if (uiState is MarkdownUiState.PlainText) {
                                     DropdownMenuItem(
                                         text = { Text("保存为图片") },
                                         onClick = {
                                             menuExpanded = false
-                                            val view = markdownView ?: return@DropdownMenuItem
+                                            val view = plainTextView ?: return@DropdownMenuItem
                                             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
                                                 pendingSaveAfterPermission = true
                                                 permissionLauncher.launch(
@@ -201,7 +200,7 @@ fun ViewerScreen(
                                         text = { Text("分享图片") },
                                         onClick = {
                                             menuExpanded = false
-                                            val view = markdownView ?: return@DropdownMenuItem
+                                            val view = plainTextView ?: return@DropdownMenuItem
                                             markdownViewModel.shareAsImage(view, backgroundColor)
                                         },
                                         leadingIcon = {
@@ -250,11 +249,16 @@ fun ViewerScreen(
                 }
 
                 is MarkdownUiState.Success -> {
-                    MarkdownView(
-                        markdown = state.content,
-                        modifier = Modifier.fillMaxSize(),
-                        onViewCreated = { view -> markdownView = view }
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        MarkdownContent(
+                            markdown = state.content,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
 
                 is MarkdownUiState.PlainText -> {
@@ -272,7 +276,7 @@ fun ViewerScreen(
                                     setTextColor(textColor)
                                     val padding = (16 * ctx.resources.displayMetrics.density).toInt()
                                     setPadding(padding, padding, padding, padding)
-                                    markdownView = this
+                                    plainTextView = this
                                 }
                             },
                             update = { textView ->

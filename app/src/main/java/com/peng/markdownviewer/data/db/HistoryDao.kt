@@ -27,6 +27,9 @@ interface HistoryDao {
     @Delete
     suspend fun delete(entity: HistoryEntity)
 
+    @Query("SELECT * FROM history WHERE uri = :uri LIMIT 1")
+    suspend fun findByUri(uri: String): HistoryEntity?
+
     @Query("DELETE FROM history WHERE uri = :uri")
     suspend fun deleteByUri(uri: String)
 

@@ -56,7 +56,13 @@ class HistoryRepository(context: Context) {
     }
 
     suspend fun deleteByUri(uri: String) {
+        val entity = dao.findByUri(uri)
         dao.deleteByUri(uri)
+        entity?.localCachePath?.let { path ->
+            withContext(Dispatchers.IO) {
+                File(path).delete()
+            }
+        }
         releasePermission(uri)
     }
 

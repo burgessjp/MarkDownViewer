@@ -24,12 +24,15 @@
 **HistoryEntity**:
 
 ```kotlin
-@Entity(tableName = "history", indices = [Index("contentMd5")])
+@Entity(
+    tableName = "history",
+    indices = [Index(value = ["contentMd5"], unique = true)]
+)
 data class HistoryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val uri: String,            // 原始 URI
     val fileName: String,       // 显示用文件名
-    val contentMd5: String,     // 文件内容 MD5 哈希
+    val contentMd5: String,     // 文件内容 MD5 哈希（UNIQUE 约束，天然防并发重复）
     val localCachePath: String?,// 本地缓存路径（外部文件才有）
     val fileSize: Long = 0,     // 文件大小（字节）
     val timestamp: Long         // 最后打开时间
@@ -47,8 +50,11 @@ interface HistoryDao {
     @Query("SELECT * FROM history WHERE contentMd5 = :md5 LIMIT 1")
     suspend fun findByMd5(md5: String): HistoryEntity?
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(entity: HistoryEntity): Long
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(entity: HistoryEntity): Long
+
+    @Query("UPDATE history SET timestamp = :timestamp, uri = :uri WHERE contentMd5 = :md5")
+    suspend fun updateTimestamp(md5: String, uri: String, timestamp: Long)
 
     @Delete
     suspend fun delete(entity: HistoryEntity)
@@ -67,7 +73,7 @@ abstract class AppDatabase : RoomDatabase() {
 }
 ```
 
-- `contentMd5` 列加索引，加速去重查询
+- `contentMd5` 列加 UNIQUE 索引，加速去重查询且防止并发插入重复
 - `localCachePath` 可空，file picker 有持久权限时不需要本地缓存
 
 ### 2. 去重与文件缓存逻辑
@@ -93,18 +99,25 @@ history_cache/
   article.md
 ```
 
-检查目标路径是否存在，存在则递增序号直到找到可用名。
+检查目标路径是否存在，存在则递增序号直到找到可用名（上限 1000，超过则回退到 UUID 命名）。
 
-**MD5 计算**: 在 `FileRepository.readContent()` 读取文件时使用 `DigestInputStream` 顺便计算，零额外 IO。引入 `ReadResult(content: String, md5: String, fileSize: Long)` data class。
+**MD5 计算**:
+- **文本文件** (Markdown/PlainText): 在 `FileRepository.readContent()` 读取文件时使用 `DigestInputStream` 顺便计算，零额外 IO。引入 `ReadResult(content: String, md5: String, fileSize: Long)` data class。
+- **PDF 文件**: 在 `FileRepository` 中新增 `computeMd5(uri: Uri): Pair<String, Long>` 方法，流式读取原始字节计算 MD5 和文件大小，不需要解析 PDF 内容。
+
+**MD5 在各层的传播**:
+- `FileRepository.readContent()` 返回 `ReadResult`（含 md5, fileSize）
+- `MarkdownViewModel.loadFile()` 中获取到 md5 后，调用 `HistoryRepository.addOrUpdateRecord()` 记录历史。历史记录的添加从 `AppNavigation` 移入 `ViewModel`，因为 ViewModel 拥有完整的文件信息。
+- `MarkdownUiState` 不需要携带 md5/fileSize — 这些是内部数据，不影响 UI 展示。
 
 ### 3. Repository 层改造
 
 **HistoryRepository**:
 - 构造函数注入 `HistoryDao`（替代 DataStore）
 - `getHistory(): Flow<List<HistoryEntity>>` — 代理 DAO 的 Flow
-- `addOrUpdateRecord(uri, fileName, contentMd5, localCachePath, fileSize)` — 先 findByMd5，存在则更新 timestamp，不存在则 insert
-- `deleteRecord(entity)` — 删 Room 记录 + 删 localCachePath 对应的缓存文件
-- `deleteAll()` — 清空记录 + 清空 history_cache 目录
+- `addOrUpdateRecord(uri, fileName, contentMd5, localCachePath, fileSize)` — 先 findByMd5，存在则调用 updateTimestamp 更新时间戳和 URI，不存在则 insert
+- `deleteRecord(entity)` — 删 Room 记录 + 删 localCachePath 对应的缓存文件 + 释放 persistable URI permission（如有）
+- `deleteAll()` — 清空记录 + 清空 history_cache 目录 + 释放所有 persistable URI permissions
 - 移除所有 DataStore 历史记录相关代码和 JSON 序列化
 
 **FileRepository**:
@@ -112,6 +125,10 @@ history_cache/
 - `copyToLocal()` 去掉时间戳前缀，改为原名 + 冲突序号命名
 
 ### 4. ViewModel 层改造
+
+**MarkdownViewModel**:
+- `loadFile()` 中获取 ReadResult 后直接调用 `HistoryRepository.addOrUpdateRecord()`，历史记录添加从 AppNavigation 移入 ViewModel
+- PDF 文件: `loadFile()` 中调用 `FileRepository.computeMd5()` 获取哈希后同样记录历史
 
 **HistoryViewModel**:
 - `historyRecords` 类型改为 `Flow<List<HistoryEntity>>`
@@ -132,17 +149,22 @@ history_cache/
 ```toml
 [versions]
 room = "2.7.1"
+ksp = "2.1.10-1.0.31"  # 必须与 Kotlin 版本匹配
 
 [libraries]
 room-runtime = { group = "androidx.room", name = "room-runtime", version.ref = "room" }
 room-compiler = { group = "androidx.room", name = "room-compiler", version.ref = "room" }
 room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
+
+[plugins]
+ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 ```
 
 **build.gradle.kts**:
-- 添加 KSP 插件（如 AGP 9.1.0 未内置）
+- 添加 `alias(libs.plugins.ksp)` 插件
 - 添加 `room-runtime`、`room-ktx` 依赖
 - 添加 `ksp(libs.room.compiler)` 注解处理
+- Room 2.7.x 自带 ProGuard consumer rules，release 构建无需额外配置
 
 ### 7. 数据迁移
 
@@ -165,7 +187,8 @@ room-ktx = { group = "androidx.room", name = "room-ktx", version.ref = "room" }
 | `data/db/HistoryDao.kt` | 新增 |
 | `data/FileRepository.kt` | readContent 返回 ReadResult，copyToLocal 改命名 |
 | `data/HistoryRepository.kt` | 重写，DataStore → Room |
-| `viewmodel/HistoryViewModel.kt` | 适配新 Repository |
+| `viewmodel/MarkdownViewModel.kt` | 历史记录添加移入此处 |
+| `viewmodel/HistoryViewModel.kt` | 适配新 Repository，新增删除方法 |
 | `ui/screen/HistoryScreen.kt` | 清空按钮、去掉条数限制 |
 | `ui/AppNavigation.kt` | 适配新的历史记录添加逻辑 |
 | `MainActivity.kt` | 提供 AppDatabase 单例 |

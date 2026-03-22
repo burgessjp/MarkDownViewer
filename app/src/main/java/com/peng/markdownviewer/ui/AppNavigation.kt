@@ -17,7 +17,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import com.peng.markdownviewer.data.FileRepository
 import com.peng.markdownviewer.ui.screen.HistoryScreen
 import com.peng.markdownviewer.ui.screen.HomeScreen
 import com.peng.markdownviewer.ui.screen.SettingsScreen
@@ -49,64 +48,19 @@ fun AppNavigation(
     // 是否从历史记录打开（用于错误处理）
     var openedFromHistory by remember { mutableStateOf(false) }
 
-    val fileRepository = remember { FileRepository(context.applicationContext) }
-
-    // 监听文件加载状态，currentUri 和 uriPersisted 由 MarkdownViewModel 管理
+    // 监听文件加载状态，currentUri 由 MarkdownViewModel 管理
     val uiState by markdownViewModel.uiState.collectAsState()
     val currentUri by markdownViewModel.currentUri.collectAsState()
-    val uriPersisted by markdownViewModel.uriPersisted.collectAsState()
     LaunchedEffect(uiState) {
         val uri = currentUri
-        when {
-            uiState is MarkdownUiState.Success && uri != null -> {
-                val success = uiState as MarkdownUiState.Success
-                val historyUri = if (uriPersisted) {
-                    uri.toString()
-                } else {
-                    // 权限无法持久化，复制文件到本地
-                    try {
-                        fileRepository.copyToLocal(uri, success.fileName).toString()
-                    } catch (_: Exception) {
-                        uri.toString() // 复制失败则保存原 URI
-                    }
-                }
-                historyViewModel.addRecord(success.fileName, historyUri)
-                openedFromHistory = false
-            }
-            uiState is MarkdownUiState.PlainText && uri != null -> {
-                val plainText = uiState as MarkdownUiState.PlainText
-                val historyUri = if (uriPersisted) {
-                    uri.toString()
-                } else {
-                    try {
-                        fileRepository.copyToLocal(uri, plainText.fileName).toString()
-                    } catch (_: Exception) {
-                        uri.toString()
-                    }
-                }
-                historyViewModel.addRecord(plainText.fileName, historyUri)
-                openedFromHistory = false
-            }
-            uiState is MarkdownUiState.PdfReady && uri != null -> {
-                val pdfReady = uiState as MarkdownUiState.PdfReady
-                val historyUri = if (uriPersisted) {
-                    uri.toString()
-                } else {
-                    try {
-                        fileRepository.copyToLocal(uri, pdfReady.fileName).toString()
-                    } catch (_: Exception) {
-                        uri.toString()
-                    }
-                }
-                historyViewModel.addRecord(pdfReady.fileName, historyUri)
-                openedFromHistory = false
-            }
-            uiState is MarkdownUiState.Error && openedFromHistory && uri != null -> {
-                Toast.makeText(context, "文件不可访问，已从历史记录中移除", Toast.LENGTH_SHORT).show()
-                historyViewModel.removeRecord(uri.toString())
-                openedFromHistory = false
-                navController.popBackStack()
-            }
+        if (uiState is MarkdownUiState.Error && openedFromHistory && uri != null) {
+            Toast.makeText(context, "文件不可访问，已从历史记录中移除", Toast.LENGTH_SHORT).show()
+            historyViewModel.deleteByUri(uri.toString())
+            openedFromHistory = false
+            navController.popBackStack()
+        }
+        if (uiState is MarkdownUiState.Success || uiState is MarkdownUiState.PlainText || uiState is MarkdownUiState.PdfReady) {
+            openedFromHistory = false
         }
     }
 
@@ -183,21 +137,16 @@ fun AppNavigation(
                 onOpenRecord = { record ->
                     val uri = Uri.parse(record.uri)
                     openedFromHistory = true
-                    markdownViewModel.loadFile(uri, persisted = true) // 历史记录已保存可用 URI
+                    markdownViewModel.loadFile(uri, persisted = true)
                     navController.navigate(Routes.VIEWER) {
                         popUpTo(Routes.HOME)
                     }
                 },
-                onDeleteRecord = { uri ->
-                    try {
-                        context.contentResolver.releasePersistableUriPermission(
-                            Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION
-                        )
-                    } catch (_: SecurityException) { }
-                    historyViewModel.removeRecord(uri)
+                onDeleteRecord = { entity ->
+                    historyViewModel.deleteRecord(entity)
                 },
                 onClearAll = {
-                    historyViewModel.clearAll()
+                    historyViewModel.deleteAll()
                 },
                 onNavigateBack = {
                     navController.popBackStack()

@@ -8,6 +8,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.peng.markdownviewer.data.FileRepository
 import com.peng.markdownviewer.data.FileType
+import com.peng.markdownviewer.data.HistoryRepository
 import com.peng.markdownviewer.data.ShareRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,6 +38,7 @@ class MarkdownViewModel(application: Application) : AndroidViewModel(application
 
     private val fileRepository = FileRepository(application)
     private val shareRepository = ShareRepository(application)
+    private val historyRepository = HistoryRepository(application)
 
     private val _uiState = MutableStateFlow<MarkdownUiState>(MarkdownUiState.Idle)
     val uiState: StateFlow<MarkdownUiState> = _uiState.asStateFlow()
@@ -61,30 +63,55 @@ class MarkdownViewModel(application: Application) : AndroidViewModel(application
                 FileType.PDF -> {
                     val fileName = fileRepository.getFileDisplayName(uri)
                     _uiState.value = MarkdownUiState.PdfReady(fileName, uri)
+                    try {
+                        val (md5, fileSize) = fileRepository.computeMd5(uri)
+                        val (historyUri, localCachePath) = resolveHistoryUri(uri, fileName, persisted, md5)
+                        historyRepository.addOrUpdateRecord(historyUri, fileName, md5, localCachePath, fileSize)
+                    } catch (_: Exception) { }
                 }
                 FileType.PLAIN_TEXT -> {
-                    fileRepository.readMarkdownFile(uri)
-                        .onSuccess { file ->
-                            _uiState.value = MarkdownUiState.PlainText(file.fileName, file.content)
-                        }
-                        .onFailure { error ->
-                            _uiState.value = MarkdownUiState.Error(
-                                error.message ?: "读取文件失败"
-                            )
-                        }
+                    try {
+                        val readResult = fileRepository.readContent(uri)
+                        val fileName = fileRepository.getFileDisplayName(uri)
+                        _uiState.value = MarkdownUiState.PlainText(fileName, readResult.content)
+                        try {
+                            val (historyUri, localCachePath) = resolveHistoryUri(uri, fileName, persisted, readResult.md5)
+                            historyRepository.addOrUpdateRecord(historyUri, fileName, readResult.md5, localCachePath, readResult.fileSize)
+                        } catch (_: Exception) { }
+                    } catch (e: Exception) {
+                        _uiState.value = MarkdownUiState.Error(e.message ?: "读取文件失败")
+                    }
                 }
                 FileType.MARKDOWN -> {
-                    fileRepository.readMarkdownFile(uri)
-                        .onSuccess { file ->
-                            _uiState.value = MarkdownUiState.Success(file.fileName, file.content)
-                        }
-                        .onFailure { error ->
-                            _uiState.value = MarkdownUiState.Error(
-                                error.message ?: "读取文件失败"
-                            )
-                        }
+                    try {
+                        val readResult = fileRepository.readContent(uri)
+                        val fileName = fileRepository.getFileDisplayName(uri)
+                        _uiState.value = MarkdownUiState.Success(fileName, readResult.content)
+                        try {
+                            val (historyUri, localCachePath) = resolveHistoryUri(uri, fileName, persisted, readResult.md5)
+                            historyRepository.addOrUpdateRecord(historyUri, fileName, readResult.md5, localCachePath, readResult.fileSize)
+                        } catch (_: Exception) { }
+                    } catch (e: Exception) {
+                        _uiState.value = MarkdownUiState.Error(e.message ?: "读取文件失败")
+                    }
                 }
             }
+        }
+    }
+
+    private suspend fun resolveHistoryUri(
+        uri: Uri, fileName: String, persisted: Boolean, md5: String
+    ): Pair<String, String?> {
+        if (persisted) return Pair(uri.toString(), null)
+
+        val existing = historyRepository.findByMd5(md5)
+        if (existing != null) return Pair(existing.uri, existing.localCachePath)
+
+        return try {
+            val localUri = fileRepository.copyToLocal(uri, fileName)
+            Pair(localUri.toString(), localUri.path)
+        } catch (_: Exception) {
+            Pair(uri.toString(), null)
         }
     }
 

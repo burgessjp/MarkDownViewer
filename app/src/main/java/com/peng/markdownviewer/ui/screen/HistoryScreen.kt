@@ -95,7 +95,7 @@ private fun DeleteBackground(
 private fun SwipeableHistoryItem(
     record: HistoryEntity,
     onClick: () -> Unit,
-    onDelete: (String) -> Unit,
+    onDelete: (HistoryEntity) -> Unit,
     expandedUri: String?,
     onExpandedChange: (String?) -> Unit
 ) {
@@ -149,7 +149,7 @@ private fun SwipeableHistoryItem(
                         visible = false
                         scope.launch {
                             delay(300)
-                            onDelete(record.uri)
+                            onDelete(record)
                         }
                     },
                     modifier = Modifier
@@ -186,7 +186,7 @@ private fun SwipeableHistoryItem(
 fun HistoryScreen(
     historyRecords: List<HistoryEntity>,
     onOpenRecord: (HistoryEntity) -> Unit,
-    onDeleteRecord: (String) -> Unit,
+    onDeleteRecord: (HistoryEntity) -> Unit,
     onClearAll: () -> Unit,
     onNavigateBack: () -> Unit
 ) {

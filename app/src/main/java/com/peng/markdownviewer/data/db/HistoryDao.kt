@@ -1,0 +1,35 @@
+package com.peng.markdownviewer.data.db
+
+import androidx.room.Dao
+import androidx.room.Delete
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface HistoryDao {
+    @Query("SELECT * FROM history ORDER BY timestamp DESC")
+    fun getAll(): Flow<List<HistoryEntity>>
+
+    @Query("SELECT * FROM history")
+    suspend fun getAllOnce(): List<HistoryEntity>
+
+    @Query("SELECT * FROM history WHERE contentMd5 = :md5 LIMIT 1")
+    suspend fun findByMd5(md5: String): HistoryEntity?
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun insert(entity: HistoryEntity): Long
+
+    @Query("UPDATE history SET timestamp = :timestamp, uri = :uri WHERE contentMd5 = :md5")
+    suspend fun updateTimestamp(md5: String, uri: String, timestamp: Long)
+
+    @Delete
+    suspend fun delete(entity: HistoryEntity)
+
+    @Query("DELETE FROM history WHERE uri = :uri")
+    suspend fun deleteByUri(uri: String)
+
+    @Query("DELETE FROM history")
+    suspend fun deleteAll()
+}

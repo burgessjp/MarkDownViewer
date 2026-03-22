@@ -10,6 +10,7 @@ import com.peng.markdownviewer.data.FileRepository
 import com.peng.markdownviewer.data.FileType
 import com.peng.markdownviewer.data.HistoryRepository
 import com.peng.markdownviewer.data.ShareRepository
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,11 +35,20 @@ sealed class ShareState {
     data class Error(val message: String) : ShareState()
 }
 
-class MarkdownViewModel(application: Application) : AndroidViewModel(application) {
+class MarkdownViewModel(
+    application: Application,
+    val fileRepository: FileRepository,
+    private val shareRepository: ShareRepository,
+    val historyRepository: HistoryRepository,
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO
+) : AndroidViewModel(application) {
 
-    private val fileRepository = FileRepository(application)
-    private val shareRepository = ShareRepository(application)
-    private val historyRepository = HistoryRepository(application)
+    constructor(application: Application) : this(
+        application,
+        FileRepository(application),
+        ShareRepository(application),
+        HistoryRepository(application)
+    )
 
     private val _uiState = MutableStateFlow<MarkdownUiState>(MarkdownUiState.Idle)
     val uiState: StateFlow<MarkdownUiState> = _uiState.asStateFlow()
@@ -56,7 +66,7 @@ class MarkdownViewModel(application: Application) : AndroidViewModel(application
     fun loadFile(uri: Uri, persisted: Boolean = false) {
         _currentUri.value = uri
         _uriPersisted.value = persisted
-        viewModelScope.launch(Dispatchers.IO) {
+        viewModelScope.launch(ioDispatcher) {
             _uiState.value = MarkdownUiState.Loading
 
             when (fileRepository.getFileType(uri)) {

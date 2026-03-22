@@ -4,16 +4,22 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import com.peng.markdownviewer.data.db.AppDatabase
+import com.peng.markdownviewer.data.db.HistoryDao
 import com.peng.markdownviewer.data.db.HistoryEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import java.io.File
 
-class HistoryRepository(context: Context) {
+class HistoryRepository(
+    private val dao: HistoryDao,
+    private val appContext: Context
+) {
 
-    private val appContext = context.applicationContext
-    private val dao = AppDatabase.getInstance(appContext).historyDao()
+    constructor(context: Context) : this(
+        AppDatabase.getInstance(context.applicationContext).historyDao(),
+        context.applicationContext
+    )
 
     val historyRecords: Flow<List<HistoryEntity>> = dao.getAll()
 

@@ -9,9 +9,15 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-class HistoryViewModel(application: Application) : AndroidViewModel(application) {
+class HistoryViewModel(
+    application: Application,
+    private val repository: HistoryRepository
+) : AndroidViewModel(application) {
 
-    private val repository = HistoryRepository(application)
+    constructor(application: Application) : this(
+        application,
+        HistoryRepository(application)
+    )
 
     val historyRecords = repository.historyRecords.stateIn(
         scope = viewModelScope,

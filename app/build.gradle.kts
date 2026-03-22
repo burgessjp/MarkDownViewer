@@ -1,6 +1,7 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ksp)
 }
 
 fun localProp(key: String, default: String = ""): String {
@@ -82,6 +83,11 @@ dependencies {
 
     // DataStore
     implementation(libs.datastore.preferences)
+
+    // Room
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    ksp(libs.room.compiler)
 
     // Markdown rendering (MMR)
     implementation(libs.mmr.m3)

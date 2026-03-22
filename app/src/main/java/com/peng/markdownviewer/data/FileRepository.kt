@@ -1,6 +1,5 @@
 package com.peng.markdownviewer.data
 
-import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
@@ -8,6 +7,9 @@ import androidx.core.net.toUri
 import java.io.BufferedReader
 import java.io.File
 import java.io.InputStreamReader
+import java.security.DigestInputStream
+import java.security.MessageDigest
+import java.util.UUID
 
 enum class FileType {
     MARKDOWN, PDF, PLAIN_TEXT
@@ -16,6 +18,12 @@ enum class FileType {
 data class MarkdownFile(
     val fileName: String,
     val content: String
+)
+
+data class ReadResult(
+    val content: String,
+    val md5: String,
+    val fileSize: Long
 )
 
 class FileRepository(private val context: Context) {
@@ -35,11 +43,42 @@ class FileRepository(private val context: Context) {
     fun readMarkdownFile(uri: Uri): Result<MarkdownFile> {
         return try {
             val fileName = getFileName(uri)
-            val content = readContent(uri)
-            Result.success(MarkdownFile(fileName, content))
+            val readResult = readContent(uri)
+            Result.success(MarkdownFile(fileName, readResult.content))
         } catch (e: Exception) {
             Result.failure(e)
         }
+    }
+
+    fun readContent(uri: Uri): ReadResult {
+        val digest = MessageDigest.getInstance("MD5")
+
+        val content = context.contentResolver.openInputStream(uri)?.use { inputStream ->
+            DigestInputStream(inputStream, digest).use { dis ->
+                BufferedReader(InputStreamReader(dis, Charsets.UTF_8)).use { reader ->
+                    reader.readText()
+                }
+            }
+        } ?: throw IllegalStateException("无法打开文件")
+
+        val md5 = digest.digest().joinToString("") { "%02x".format(it) }
+        return ReadResult(content, md5, content.toByteArray(Charsets.UTF_8).size.toLong())
+    }
+
+    fun computeMd5(uri: Uri): Pair<String, Long> {
+        val digest = MessageDigest.getInstance("MD5")
+        var size = 0L
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            DigestInputStream(input, digest).use { dis ->
+                val buffer = ByteArray(8192)
+                var bytesRead: Int
+                while (dis.read(buffer).also { bytesRead = it } != -1) {
+                    size += bytesRead
+                }
+            }
+        } ?: throw IllegalStateException("无法打开文件")
+        val md5 = digest.digest().joinToString("") { "%02x".format(it) }
+        return Pair(md5, size)
     }
 
     fun isPdf(uri: Uri): Boolean {
@@ -51,16 +90,11 @@ class FileRepository(private val context: Context) {
 
     fun getFileDisplayName(uri: Uri): String = getFileName(uri)
 
-    /**
-     * 将 URI 指向的文件复制到 App 私有目录，返回本地文件 URI。
-     * 用于不支持持久化权限的外部 URI（如微信分享）。
-     */
     fun copyToLocal(uri: Uri, fileName: String): Uri {
         val cacheDir = File(context.filesDir, "history_cache")
         if (!cacheDir.exists()) cacheDir.mkdirs()
 
-        // 用时间戳避免文件名冲突
-        val localFile = File(cacheDir, "${System.currentTimeMillis()}_$fileName")
+        val localFile = findAvailableFile(cacheDir, fileName)
         context.contentResolver.openInputStream(uri)?.use { input ->
             localFile.outputStream().use { output ->
                 input.copyTo(output)
@@ -70,13 +104,19 @@ class FileRepository(private val context: Context) {
         return localFile.toUri()
     }
 
-    private fun readContent(uri: Uri): String {
-        val contentResolver: ContentResolver = context.contentResolver
-        return contentResolver.openInputStream(uri)?.use { inputStream ->
-            BufferedReader(InputStreamReader(inputStream, Charsets.UTF_8)).use { reader ->
-                reader.readText()
-            }
-        } ?: throw IllegalStateException("无法打开文件")
+    private fun findAvailableFile(dir: File, fileName: String): File {
+        val base = fileName.substringBeforeLast(".", fileName)
+        val ext = if (fileName.contains(".")) ".${fileName.substringAfterLast(".")}" else ""
+
+        val candidate = File(dir, fileName)
+        if (!candidate.exists()) return candidate
+
+        for (i in 1..1000) {
+            val numbered = File(dir, "${base}_$i$ext")
+            if (!numbered.exists()) return numbered
+        }
+
+        return File(dir, "${UUID.randomUUID()}$ext")
     }
 
     private fun getFileName(uri: Uri): String {

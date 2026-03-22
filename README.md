@@ -4,11 +4,11 @@
 
 ## 功能
 
-- **Markdown 渲染** — 基于 Markwon，原生 Spannable 渲染，支持表格、代码高亮、引用块等
+- **Markdown 渲染** — 基于 multiplatform-markdown-renderer (MMR)，纯 Compose 原生渲染，支持表格、代码高亮、引用块等
 - **多格式支持** — Markdown (.md)、PDF、TXT、HTML 文件查看
-- **代码高亮** — Prism4j 语法高亮，带行号和背景色
+- **代码高亮** — dev.snipme:highlights 语法高亮（Atom 主题）
 - **文件打开** — 系统文件选择器 + 外部应用分享（支持微信等）
-- **历史记录** — 自动记录已查看文件，支持重新打开
+- **历史记录** — Room 数据库存储，MD5 内容去重，无条数限制，支持滑动删除和清空
 - **图片分享** — 将渲染内容保存为图片或分享给其他应用
 - **文字复制** — 长按选择复制文字内容
 - **主题切换** — 浅色 / 深色 / 跟随系统
@@ -22,8 +22,8 @@
 | Kotlin | 2.1.10 |
 | Jetpack Compose | BOM 2026.03.00 |
 | Material 3 | — |
-| Markwon | 4.6.2 |
-| Prism4j | 2.0.0 |
+| multiplatform-markdown-renderer | 0.39.2 |
+| Room | 2.7.1 |
 | AGP | 9.1.0 |
 | minSdk | 26 (Android 8.0) |
 | targetSdk | 36 |
@@ -45,12 +45,12 @@ APK 输出路径：`app/build/outputs/apk/debug/app-debug.apk`
 单模块 MVVM 架构，包名 `com.peng.markdownviewer`：
 
 ```
-data/          — Repository 层（文件读取、主题偏好、历史记录、图片分享）
+data/          — Repository 层（文件读取、主题偏好、图片分享）
+data/db/       — Room 数据库（历史记录，MD5 内容去重）
 viewmodel/     — ViewModel（MarkdownViewModel、ThemeViewModel、HistoryViewModel）
 ui/screen/     — 页面（首页、查看、设置、历史）
-ui/component/  — 组件（MarkdownView、PdfView）
-ui/theme/      — 主题配置
-markdown/      — Markwon 插件（代码块、引用块、表格）
+ui/component/  — 组件（MarkdownContent、PdfView）
+ui/theme/      — 主题配置（Telegram 风格，MMR 自定义主题）
 ```
 
 ## License

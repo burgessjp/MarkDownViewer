@@ -54,7 +54,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.peng.markdownviewer.data.HistoryRecord
+import com.peng.markdownviewer.data.db.HistoryEntity
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -93,7 +93,7 @@ private fun DeleteBackground(
 
 @Composable
 private fun SwipeableHistoryItem(
-    record: HistoryRecord,
+    record: HistoryEntity,
     onClick: () -> Unit,
     onDelete: (String) -> Unit,
     expandedUri: String?,
@@ -184,8 +184,8 @@ private fun SwipeableHistoryItem(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HistoryScreen(
-    historyRecords: List<HistoryRecord>,
-    onOpenRecord: (HistoryRecord) -> Unit,
+    historyRecords: List<HistoryEntity>,
+    onOpenRecord: (HistoryEntity) -> Unit,
     onDeleteRecord: (String) -> Unit,
     onClearAll: () -> Unit,
     onNavigateBack: () -> Unit
@@ -262,7 +262,7 @@ fun HistoryScreen(
                     .fillMaxSize()
                     .padding(paddingValues)
             ) {
-                items(historyRecords, key = { it.uri }) { record ->
+                items(historyRecords, key = { it.id }) { record ->
                     SwipeableHistoryItem(
                         record = record,
                         onClick = { onOpenRecord(record) },
@@ -278,7 +278,7 @@ fun HistoryScreen(
 
 @Composable
 private fun HistoryItem(
-    record: HistoryRecord
+    record: HistoryEntity
 ) {
     Row(
         modifier = Modifier

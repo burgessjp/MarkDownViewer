@@ -197,15 +197,7 @@ fun AppNavigation(
                     historyViewModel.removeRecord(uri)
                 },
                 onClearAll = {
-                    historyViewModel.clearAll { uris ->
-                        uris.forEach { uri ->
-                            try {
-                                context.contentResolver.releasePersistableUriPermission(
-                                    Uri.parse(uri), Intent.FLAG_GRANT_READ_URI_PERMISSION
-                                )
-                            } catch (_: SecurityException) { }
-                        }
-                    }
+                    historyViewModel.clearAll()
                 },
                 onNavigateBack = {
                     navController.popBackStack()

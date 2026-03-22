@@ -1,92 +1,84 @@
 package com.peng.markdownviewer.data
 
 import android.content.Context
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.stringPreferencesKey
+import android.content.Intent
+import android.net.Uri
+import com.peng.markdownviewer.data.db.AppDatabase
+import com.peng.markdownviewer.data.db.HistoryEntity
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
-import org.json.JSONArray
-import org.json.JSONObject
+import kotlinx.coroutines.withContext
+import java.io.File
 
-data class HistoryRecord(
-    val uri: String,
-    val fileName: String,
-    val timestamp: Long
-)
+class HistoryRepository(context: Context) {
 
-class HistoryRepository(private val context: Context) {
+    private val appContext = context.applicationContext
+    private val dao = AppDatabase.getInstance(appContext).historyDao()
 
-    companion object {
-        private const val MAX_RECORDS = 20
-        private val historyKey = stringPreferencesKey("history_records")
-    }
+    val historyRecords: Flow<List<HistoryEntity>> = dao.getAll()
 
-    val historyRecords: Flow<List<HistoryRecord>> = context.dataStore.data.map { prefs ->
-        val json = prefs[historyKey] ?: "[]"
-        parseRecords(json)
-    }
-
-    suspend fun addRecord(fileName: String, uri: String) {
-        context.dataStore.edit { prefs ->
-            val json = prefs[historyKey] ?: "[]"
-            val records = parseRecords(json).toMutableList()
-
-            // 移除已存在的相同 URI 记录
-            records.removeAll { it.uri == uri }
-
-            // 插入到顶部
-            records.add(0, HistoryRecord(uri, fileName, System.currentTimeMillis()))
-
-            // 保留最多 MAX_RECORDS 条
-            val trimmed = records.take(MAX_RECORDS)
-
-            prefs[historyKey] = serializeRecords(trimmed)
-        }
-    }
-
-    suspend fun removeRecord(uri: String) {
-        context.dataStore.edit { prefs ->
-            val json = prefs[historyKey] ?: "[]"
-            val records = parseRecords(json).filterNot { it.uri == uri }
-            prefs[historyKey] = serializeRecords(records)
-        }
-    }
-
-    suspend fun clearAll(): List<String> {
-        var uris = emptyList<String>()
-        context.dataStore.edit { prefs ->
-            val json = prefs[historyKey] ?: "[]"
-            uris = parseRecords(json).map { it.uri }
-            prefs[historyKey] = "[]"
-        }
-        return uris
-    }
-
-    private fun parseRecords(json: String): List<HistoryRecord> {
-        return try {
-            val array = JSONArray(json)
-            (0 until array.length()).map { i ->
-                val obj = array.getJSONObject(i)
-                HistoryRecord(
-                    uri = obj.getString("uri"),
-                    fileName = obj.getString("fileName"),
-                    timestamp = obj.getLong("timestamp")
+    suspend fun addOrUpdateRecord(
+        uri: String,
+        fileName: String,
+        contentMd5: String,
+        localCachePath: String?,
+        fileSize: Long
+    ) {
+        val existing = dao.findByMd5(contentMd5)
+        if (existing != null) {
+            dao.updateTimestamp(contentMd5, uri, System.currentTimeMillis())
+        } else {
+            dao.insert(
+                HistoryEntity(
+                    uri = uri,
+                    fileName = fileName,
+                    contentMd5 = contentMd5,
+                    localCachePath = localCachePath,
+                    fileSize = fileSize,
+                    timestamp = System.currentTimeMillis()
                 )
-            }
-        } catch (_: Exception) {
-            emptyList()
+            )
         }
     }
 
-    private fun serializeRecords(records: List<HistoryRecord>): String {
-        val array = JSONArray()
-        records.forEach { record ->
-            array.put(JSONObject().apply {
-                put("uri", record.uri)
-                put("fileName", record.fileName)
-                put("timestamp", record.timestamp)
-            })
+    suspend fun findByMd5(contentMd5: String): HistoryEntity? {
+        return dao.findByMd5(contentMd5)
+    }
+
+    suspend fun deleteRecord(entity: HistoryEntity) {
+        dao.delete(entity)
+        entity.localCachePath?.let { path ->
+            withContext(Dispatchers.IO) {
+                File(path).delete()
+            }
         }
-        return array.toString()
+        releasePermission(entity.uri)
+    }
+
+    suspend fun deleteByUri(uri: String) {
+        dao.deleteByUri(uri)
+        releasePermission(uri)
+    }
+
+    suspend fun deleteAll() {
+        val records = dao.getAllOnce()
+        dao.deleteAll()
+
+        withContext(Dispatchers.IO) {
+            val cacheDir = File(appContext.filesDir, "history_cache")
+            if (cacheDir.exists()) {
+                cacheDir.listFiles()?.forEach { it.delete() }
+            }
+        }
+
+        records.forEach { releasePermission(it.uri) }
+    }
+
+    private fun releasePermission(uriString: String) {
+        try {
+            appContext.contentResolver.releasePersistableUriPermission(
+                Uri.parse(uriString), Intent.FLAG_GRANT_READ_URI_PERMISSION
+            )
+        } catch (_: SecurityException) { }
     }
 }

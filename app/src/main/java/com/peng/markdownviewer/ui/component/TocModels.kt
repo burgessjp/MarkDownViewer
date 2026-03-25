@@ -53,8 +53,9 @@ fun extractHeadings(markdown: String): List<TocHeading> {
 
 fun stripInlineMarkup(text: String): String {
     var result = text
-    result = result.replace(Regex("\\[([^]]+)]\\([^)]+\\)"), "$1")
+    // Images must come before links (![alt](url) before [text](url))
     result = result.replace(Regex("!\\[([^]]*)]\\([^)]+\\)"), "$1")
+    result = result.replace(Regex("\\[([^]]+)]\\([^)]+\\)"), "$1")
     result = result.replace(Regex("\\*\\*(.+?)\\*\\*"), "$1")
     result = result.replace(Regex("__(.+?)__"), "$1")
     result = result.replace(Regex("\\*(.+?)\\*"), "$1")

@@ -7,8 +7,8 @@ class TocModelsTest {
 
     @Test
     fun `extractHeadings returns empty list for content without headings`() {
-        val result = extractHeadings("Hello world\nNo headings here")
-        assertEquals(emptyList<TocHeading>(), result)
+        assertEquals(emptyList<TocHeading>(), extractHeadings(""))
+        assertEquals(emptyList<TocHeading>(), extractHeadings("Hello world\nNo headings here"))
     }
 
     @Test
@@ -101,6 +101,11 @@ class TocModelsTest {
     @Test
     fun `stripInlineMarkup handles mixed formatting`() {
         assertEquals("bold and code", stripInlineMarkup("**bold** and `code`"))
+    }
+
+    @Test
+    fun `stripInlineMarkup removes image syntax`() {
+        assertEquals("alt text", stripInlineMarkup("![alt text](image.png)"))
     }
 
     @Test

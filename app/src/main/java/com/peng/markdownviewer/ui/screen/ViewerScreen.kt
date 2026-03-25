@@ -11,15 +11,26 @@ import android.widget.TextView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.automirrored.filled.Article
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.material.icons.Icons
@@ -33,9 +44,11 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -45,13 +58,19 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.text.font.FontWeight
 import android.content.ClipData
 import android.content.ClipDescription
 import androidx.compose.ui.platform.LocalClipboard
@@ -66,6 +85,8 @@ import com.peng.markdownviewer.data.ThemeMode
 import kotlinx.coroutines.launch
 import com.peng.markdownviewer.ui.component.MarkdownContent
 import com.peng.markdownviewer.ui.component.PdfView
+import com.peng.markdownviewer.ui.component.TocHeading
+import com.peng.markdownviewer.ui.component.extractHeadings
 import com.peng.markdownviewer.viewmodel.MarkdownUiState
 import com.peng.markdownviewer.viewmodel.MarkdownViewModel
 import com.peng.markdownviewer.viewmodel.ShareState
@@ -98,6 +119,15 @@ fun ViewerScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var menuExpanded by remember { mutableStateOf(false) }
     var showRawSource by remember { mutableStateOf(false) }
+    val markdownScrollState = rememberScrollState()
+    var showTocSheet by remember { mutableStateOf(false) }
+    val headingPositions = remember { mutableStateMapOf<Int, Int>() }
+    var scrollContainerRootY by remember { mutableIntStateOf(0) }
+
+    val headings = remember(uiState) {
+        val state = uiState
+        if (state is MarkdownUiState.Success) extractHeadings(state.content) else emptyList()
+    }
 
     // Hold reference to the rendered markdown View for screenshot capture
     var plainTextView by remember { mutableStateOf<View?>(null) }
@@ -183,6 +213,14 @@ fun ViewerScreen(
                             Icon(
                                 imageVector = if (showRawSource) Icons.AutoMirrored.Filled.Article else Icons.Default.Code,
                                 contentDescription = if (showRawSource) "查看渲染" else "查看原文"
+                            )
+                        }
+                    }
+                    if (uiState is MarkdownUiState.Success && !showRawSource && headings.isNotEmpty()) {
+                        IconButton(onClick = { showTocSheet = true }) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.List,
+                                contentDescription = "目录"
                             )
                         }
                     }
@@ -284,6 +322,10 @@ fun ViewerScreen(
             )
         }
     ) { paddingValues ->
+        LaunchedEffect(uiState) {
+            headingPositions.clear()
+        }
+
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -318,11 +360,18 @@ fun ViewerScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .verticalScroll(rememberScrollState())
+                                .onGloballyPositioned { coords ->
+                                    scrollContainerRootY = coords.positionInRoot().y.toInt()
+                                }
+                                .verticalScroll(markdownScrollState)
                         ) {
                             MarkdownContent(
                                 markdown = state.content,
                                 modifier = Modifier.fillMaxSize(),
+                                headings = headings,
+                                onHeadingPositioned = { index, y ->
+                                    headingPositions[index] = y - scrollContainerRootY + markdownScrollState.value
+                                },
                             )
                         }
                     }
@@ -386,6 +435,87 @@ fun ViewerScreen(
                     CircularProgressIndicator(
                         color = MaterialTheme.colorScheme.primary
                     )
+                }
+            }
+        }
+
+        if (showTocSheet && headings.isNotEmpty()) {
+            ModalBottomSheet(
+                onDismissRequest = { showTocSheet = false },
+            ) {
+                Text(
+                    text = "目录",
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+                HorizontalDivider()
+
+                val currentHeadingIndex by remember {
+                    derivedStateOf {
+                        val scrollY = markdownScrollState.value
+                        headingPositions.entries
+                            .filter { it.value <= scrollY + 1 }
+                            .maxByOrNull { it.value }
+                            ?.key ?: headings.firstOrNull()?.index ?: -1
+                    }
+                }
+
+                val tocListState = rememberLazyListState()
+
+                LaunchedEffect(currentHeadingIndex) {
+                    if (currentHeadingIndex >= 0) {
+                        tocListState.animateScrollToItem(currentHeadingIndex)
+                    }
+                }
+
+                LazyColumn(
+                    state = tocListState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 400.dp),
+                ) {
+                    items(headings.size) { i ->
+                        val heading = headings[i]
+                        val isActive = heading.index == currentHeadingIndex
+                        val indent = ((heading.level - 1) * 16).dp
+
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    showTocSheet = false
+                                    val targetY = headingPositions[heading.index]
+                                    if (targetY != null) {
+                                        scope.launch {
+                                            markdownScrollState.animateScrollTo(targetY)
+                                        }
+                                    }
+                                }
+                                .padding(start = 16.dp + indent, end = 16.dp, top = 10.dp, bottom = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(if (heading.level <= 2) 6.dp else 4.dp)
+                                    .background(
+                                        color = if (isActive) MaterialTheme.colorScheme.primary
+                                               else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                                        shape = CircleShape,
+                                    )
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = heading.title,
+                                style = if (heading.level <= 2) MaterialTheme.typography.bodyMedium
+                                       else MaterialTheme.typography.bodySmall,
+                                color = if (isActive) MaterialTheme.colorScheme.primary
+                                       else MaterialTheme.colorScheme.onSurface,
+                                fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
                 }
             }
         }

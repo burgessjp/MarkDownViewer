@@ -17,6 +17,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.material.icons.automirrored.filled.Article
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ContentCopy
@@ -92,6 +97,7 @@ fun ViewerScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     var menuExpanded by remember { mutableStateOf(false) }
+    var showRawSource by remember { mutableStateOf(false) }
 
     // Hold reference to the rendered markdown View for screenshot capture
     var plainTextView by remember { mutableStateOf<View?>(null) }
@@ -172,6 +178,14 @@ fun ViewerScreen(
                     }
                 },
                 actions = {
+                    if (uiState is MarkdownUiState.Success) {
+                        IconButton(onClick = { showRawSource = !showRawSource }) {
+                            Icon(
+                                imageVector = if (showRawSource) Icons.AutoMirrored.Filled.Article else Icons.Default.Code,
+                                contentDescription = if (showRawSource) "查看渲染" else "查看原文"
+                            )
+                        }
+                    }
                     if (uiState is MarkdownUiState.Success || uiState is MarkdownUiState.PlainText || uiState is MarkdownUiState.PdfReady) {
                         Box {
                             IconButton(onClick = { menuExpanded = true }) {
@@ -284,15 +298,33 @@ fun ViewerScreen(
                 }
 
                 is MarkdownUiState.Success -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .verticalScroll(rememberScrollState())
-                    ) {
-                        MarkdownContent(
-                            markdown = state.content,
-                            modifier = Modifier.fillMaxSize(),
-                        )
+                    if (showRawSource) {
+                        SelectionContainer {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(16.dp)
+                            ) {
+                                Text(
+                                    text = state.content,
+                                    fontFamily = FontFamily.Monospace,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    modifier = Modifier.horizontalScroll(rememberScrollState())
+                                )
+                            }
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .verticalScroll(rememberScrollState())
+                        ) {
+                            MarkdownContent(
+                                markdown = state.content,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
                     }
                 }
 

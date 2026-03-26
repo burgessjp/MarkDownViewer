@@ -35,11 +35,11 @@
 ### 打开记录的行为
 
 `onOpenRecord` 回调必须复用 `Routes.HISTORY` 中打开记录的完整逻辑：
-- 设置 `openedFromHistory = true`
+- 设置 `openedFromHistory = true`（这是 `AppNavigation` 作用域中的已有共享变量，无需额外 reset 逻辑，现有的 Success/PlainText/PdfReady 分支已负责 reset）
 - 调用 `markdownViewModel.loadFile(uri, persisted = true)`
-- 导航到 `Routes.VIEWER`，`popUpTo(Routes.HOME)`
+- 导航到 `Routes.VIEWER`，`popUpTo(Routes.HOME) { inclusive = false }`（默认值，显式写出避免歧义）
 
-从 HOME 直接调用时，`popUpTo(Routes.HOME)` 不会 pop 任何页面（HOME 已是当前页），仅在其上 push VIEWER。这是预期行为，与从 HISTORY 调用时的效果一致（pop 掉 HISTORY，保留 HOME）。
+`popUpTo(Routes.HOME) { inclusive = false }` 会移除 HOME 之上的所有 destination 后再 push VIEWER。从 HOME 调用时 HOME 之上无内容，效果等同于直接 push VIEWER。
 
 这样当文件不可访问时，已有的错误处理（Toast 提示 + 从历史记录中移除 + popBackStack）能正常触发。
 
@@ -48,8 +48,8 @@
 使用两个独立的布局分支，根据 `recentRecords` 是否为空切换：
 
 **有历史记录时：**
-- `Column` 使用 `Arrangement.Top` + `verticalScroll` modifier 防止小屏溢出
-- 顶部留 ~60dp 间距
+- `Column`（非 `LazyColumn`，因为固定 ≤3 项）使用 `Arrangement.Top` + `verticalScroll` modifier 防止小屏溢出
+- Spacer ~60dp（在 Scaffold paddingValues 之外额外添加）
 - MD Logo（缩小到 48sp）+ 副标题
 - 间距
 - "打开文件"按钮

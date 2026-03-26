@@ -13,6 +13,7 @@
 | Logo 保留 | 保留 MD Logo + 副标题（紧凑型） | 维持品牌识别 |
 | 空状态处理 | 隐藏整个"最近打开"区域 | 首次使用体验与现有一致 |
 | 滑动删除 | 不支持，仅点击打开 | 简化首页交互 |
+| TopAppBar 历史图标 | 保留 | 无论是否有最近记录，图标始终可见，提供一致的导航入口 |
 
 ## 实现方案：HomeScreen 内嵌最近列表
 
@@ -38,36 +39,41 @@
 - 调用 `markdownViewModel.loadFile(uri, persisted = true)`
 - 导航到 `Routes.VIEWER`，`popUpTo(Routes.HOME)`
 
+从 HOME 直接调用时，`popUpTo(Routes.HOME)` 不会 pop 任何页面（HOME 已是当前页），仅在其上 push VIEWER。这是预期行为，与从 HISTORY 调用时的效果一致（pop 掉 HISTORY，保留 HOME）。
+
 这样当文件不可访问时，已有的错误处理（Toast 提示 + 从历史记录中移除 + popBackStack）能正常触发。
 
 ### UI 布局
 
+使用两个独立的布局分支，根据 `recentRecords` 是否为空切换：
+
 **有历史记录时：**
-- `Column` 从 `Arrangement.Center` 改为 `Arrangement.Top`，外层添加 `verticalScroll` modifier 防止小屏溢出
+- `Column` 使用 `Arrangement.Top` + `verticalScroll` modifier 防止小屏溢出
 - 顶部留 ~60dp 间距
 - MD Logo（缩小到 48sp）+ 副标题
 - 间距
 - "打开文件"按钮
 - 24dp 间距
-- "最近打开"标题行：左侧标题文字 + 右侧"查看全部" `TextButton`
-- 3 条列表项（复用 `HistoryItem`，不复用 `SwipeableHistoryItem`）
+- "最近打开"标题行（`Row`）：左侧标题文字 + 右侧"查看全部" `TextButton`
+- 3 条列表项，每条用 `HistoryItem` 包裹在 `clickable` modifier 中处理点击
+- 列表项之间添加 `HorizontalDivider`，与 HistoryScreen 保持一致
 
 **无历史记录时：**
-- 保持现有布局不变（居中 Logo + 按钮）
+- 保持现有布局不变（`Arrangement.Center`，居中 Logo + 按钮）
 - "最近打开"区域完全不渲染
 
 ### 组件复用
 
-- `HistoryScreen.kt` 中 `HistoryItem` 去掉 `private` 修饰符（变为包级可见）—— 两个文件在同一个 package `com.peng.markdownviewer.ui.screen`，包级可见即可
-- `HomeScreen` 直接 import 复用，保证两个页面视觉一致
+- `HistoryScreen.kt` 中 `HistoryItem` 去掉 `private` 修饰符（Kotlin 默认为 `public`）
+- `HomeScreen` 在调用处用 `clickable` modifier 包裹 `HistoryItem` 处理点击事件（`HistoryItem` 本身是纯展示组件，无 `onClick` 参数）
 - 只复用纯展示的 `HistoryItem`，不复用带滑动删除的 `SwipeableHistoryItem`
 
 ### 涉及文件
 
 | 文件 | 变更 |
 |------|------|
-| `HomeScreen.kt` | 新增参数、条件布局、嵌入最近列表 |
-| `HistoryScreen.kt` | `HistoryItem` 可见性从 `private` 改为包级可见 |
+| `HomeScreen.kt` | 新增参数、两分支条件布局、嵌入最近列表（clickable + HorizontalDivider） |
+| `HistoryScreen.kt` | `HistoryItem` 可见性从 `private` 改为 `public`（去掉 `private` 修饰符） |
 | `AppNavigation.kt` | 在 `Routes.HOME` composable 块中 collect historyRecords，取前 3 条传入 HomeScreen；onOpenRecord 回调复用打开历史记录逻辑 |
 
 ### 不涉及的变更

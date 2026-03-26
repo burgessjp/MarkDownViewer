@@ -149,7 +149,7 @@ fun AppNavigation(
                     openedFromHistory = true
                     markdownViewModel.loadFile(uri, persisted = true)
                     navController.navigate(Routes.VIEWER) {
-                        popUpTo(Routes.HOME)
+                        popUpTo(Routes.HOME) { inclusive = false }
                     }
                 },
                 onDeleteRecord = { entity ->

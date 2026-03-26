@@ -277,7 +277,7 @@ fun HistoryScreen(
 }
 
 @Composable
-private fun HistoryItem(
+fun HistoryItem(
     record: HistoryEntity
 ) {
     Row(

@@ -27,19 +27,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Delete
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.draw.clip
+import com.peng.markdownviewer.ui.component.GlassTopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -78,7 +78,7 @@ private fun DeleteBackground(
             verticalArrangement = Arrangement.Center
         ) {
             Icon(
-                imageVector = Icons.Default.Delete,
+                imageVector = Icons.Rounded.DeleteOutline,
                 contentDescription = "删除",
                 tint = Color.White
             )
@@ -137,46 +137,43 @@ private fun SwipeableHistoryItem(
         visible = visible,
         exit = shrinkVertically(animationSpec = tween(300))
     ) {
-        Column {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
+        ) {
+            // Background: delete button, right-aligned
+            DeleteBackground(
+                onClick = {
+                    visible = false
+                    scope.launch {
+                        delay(300)
+                        onDelete(record)
+                    }
+                },
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .width(72.dp)
+                    .fillMaxHeight()
+            )
+
+            // Foreground: history item
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(IntrinsicSize.Min)
+                    .offset { IntOffset(anchoredDraggableState.requireOffset().roundToInt(), 0) }
+                    .anchoredDraggable(anchoredDraggableState, Orientation.Horizontal)
+                    .background(MaterialTheme.colorScheme.surface)
+                    .clickable {
+                        if (anchoredDraggableState.currentValue == DragAnchors.End) {
+                            scope.launch { anchoredDraggableState.animateTo(DragAnchors.Start) }
+                        } else {
+                            onClick()
+                        }
+                    }
             ) {
-                // Background: delete button, right-aligned
-                DeleteBackground(
-                    onClick = {
-                        visible = false
-                        scope.launch {
-                            delay(300)
-                            onDelete(record)
-                        }
-                    },
-                    modifier = Modifier
-                        .align(Alignment.CenterEnd)
-                        .width(72.dp)
-                        .fillMaxHeight()
-                )
-
-                // Foreground: history item
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .offset { IntOffset(anchoredDraggableState.requireOffset().roundToInt(), 0) }
-                        .anchoredDraggable(anchoredDraggableState, Orientation.Horizontal)
-                        .background(MaterialTheme.colorScheme.surface)
-                        .clickable {
-                            if (anchoredDraggableState.currentValue == DragAnchors.End) {
-                                scope.launch { anchoredDraggableState.animateTo(DragAnchors.Start) }
-                            } else {
-                                onClick()
-                            }
-                        }
-                ) {
-                    HistoryItem(record = record)
-                }
+                HistoryItem(record = record)
             }
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         }
     }
 }
@@ -216,12 +213,12 @@ fun HistoryScreen(
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            GlassTopAppBar(
                 title = { Text("历史记录") },
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = "返回"
                         )
                     }
@@ -230,16 +227,12 @@ fun HistoryScreen(
                     if (historyRecords.isNotEmpty()) {
                         IconButton(onClick = { showClearDialog = true }) {
                             Icon(
-                                imageVector = Icons.Default.Delete,
+                                imageVector = Icons.Rounded.DeleteOutline,
                                 contentDescription = "清空全部"
                             )
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface
-                )
             )
         }
     ) { paddingValues ->
@@ -263,13 +256,20 @@ fun HistoryScreen(
                     .padding(paddingValues)
             ) {
                 items(historyRecords, key = { it.id }) { record ->
-                    SwipeableHistoryItem(
-                        record = record,
-                        onClick = { onOpenRecord(record) },
-                        onDelete = onDeleteRecord,
-                        expandedUri = expandedUri,
-                        onExpandedChange = { expandedUri = it }
-                    )
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 12.dp, vertical = 3.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+                    ) {
+                        SwipeableHistoryItem(
+                            record = record,
+                            onClick = { onOpenRecord(record) },
+                            onDelete = onDeleteRecord,
+                            expandedUri = expandedUri,
+                            onExpandedChange = { expandedUri = it }
+                        )
+                    }
                 }
             }
         }

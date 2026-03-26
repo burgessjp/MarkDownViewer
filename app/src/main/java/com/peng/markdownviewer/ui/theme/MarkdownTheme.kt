@@ -52,7 +52,7 @@ fun appMarkdownTypography(baseFontSize: TextUnit = 16.sp): MarkdownTypography {
 
 @Composable
 fun appMarkdownPadding(): MarkdownPadding = markdownPadding(
-    block = 16.dp,
+    block = 4.dp,
     list = 4.dp,
     listItemTop = 4.dp,
     listItemBottom = 4.dp,

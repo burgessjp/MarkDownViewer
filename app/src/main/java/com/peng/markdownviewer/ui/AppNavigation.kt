@@ -98,6 +98,7 @@ fun AppNavigation(
         startDestination = startDestination
     ) {
         composable(Routes.HOME) {
+            val historyRecords by historyViewModel.historyRecords.collectAsState()
             HomeScreen(
                 onOpenFile = {
                     filePickerLauncher.launch(arrayOf("text/*", "application/octet-stream", "application/pdf"))
@@ -107,6 +108,15 @@ fun AppNavigation(
                 },
                 onNavigateToHistory = {
                     navController.navigate(Routes.HISTORY)
+                },
+                recentRecords = historyRecords.take(3),
+                onOpenRecord = { record ->
+                    val uri = Uri.parse(record.uri)
+                    openedFromHistory = true
+                    markdownViewModel.loadFile(uri, persisted = true)
+                    navController.navigate(Routes.VIEWER) {
+                        popUpTo(Routes.HOME) { inclusive = false }
+                    }
                 }
             )
         }

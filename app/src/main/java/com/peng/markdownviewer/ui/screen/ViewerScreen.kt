@@ -29,17 +29,17 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material.icons.automirrored.filled.Article
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.automirrored.rounded.Article
+import androidx.compose.material.icons.automirrored.rounded.List
+import androidx.compose.material.icons.rounded.Code
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Save
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -53,8 +53,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -83,6 +81,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.peng.markdownviewer.data.ThemeMode
 import kotlinx.coroutines.launch
+import com.peng.markdownviewer.ui.component.GlassTopAppBar
 import com.peng.markdownviewer.ui.component.MarkdownContent
 import com.peng.markdownviewer.ui.component.PdfView
 import com.peng.markdownviewer.ui.component.TocHeading
@@ -110,8 +109,8 @@ fun ViewerScreen(
         ThemeMode.SYSTEM -> systemDark
     }
 
-    val backgroundColor = if (isDark) Color.parseColor("#1A1A1A") else Color.WHITE
-    val textColor = if (isDark) Color.parseColor("#E0E0E0") else Color.parseColor("#1A1A1A")
+    val backgroundColor = if (isDark) Color.parseColor("#0E0E0E") else Color.parseColor("#FAFAFA")
+    val textColor = if (isDark) Color.parseColor("#E8E6E3") else Color.parseColor("#1A1A1A")
 
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
@@ -191,7 +190,7 @@ fun ViewerScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            TopAppBar(
+            GlassTopAppBar(
                 title = {
                     Text(
                         text = title,
@@ -202,7 +201,7 @@ fun ViewerScreen(
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = "返回"
                         )
                     }
@@ -211,7 +210,7 @@ fun ViewerScreen(
                     if (uiState is MarkdownUiState.Success) {
                         IconButton(onClick = { showRawSource = !showRawSource }) {
                             Icon(
-                                imageVector = if (showRawSource) Icons.AutoMirrored.Filled.Article else Icons.Default.Code,
+                                imageVector = if (showRawSource) Icons.AutoMirrored.Rounded.Article else Icons.Rounded.Code,
                                 contentDescription = if (showRawSource) "查看渲染" else "查看原文"
                             )
                         }
@@ -219,7 +218,7 @@ fun ViewerScreen(
                     if (uiState is MarkdownUiState.Success && !showRawSource && headings.isNotEmpty()) {
                         IconButton(onClick = { showTocSheet = true }) {
                             Icon(
-                                imageVector = Icons.AutoMirrored.Filled.List,
+                                imageVector = Icons.AutoMirrored.Rounded.List,
                                 contentDescription = "目录"
                             )
                         }
@@ -228,7 +227,7 @@ fun ViewerScreen(
                         Box {
                             IconButton(onClick = { menuExpanded = true }) {
                                 Icon(
-                                    imageVector = Icons.Default.MoreVert,
+                                    imageVector = Icons.Rounded.MoreVert,
                                     contentDescription = "更多选项"
                                 )
                             }
@@ -255,7 +254,7 @@ fun ViewerScreen(
                                         },
                                         leadingIcon = {
                                             Icon(
-                                                imageVector = Icons.Default.ContentCopy,
+                                                imageVector = Icons.Rounded.ContentCopy,
                                                 contentDescription = null
                                             )
                                         }
@@ -278,7 +277,7 @@ fun ViewerScreen(
                                         },
                                         leadingIcon = {
                                             Icon(
-                                                imageVector = Icons.Default.Save,
+                                                imageVector = Icons.Rounded.Save,
                                                 contentDescription = null
                                             )
                                         }
@@ -292,7 +291,7 @@ fun ViewerScreen(
                                         },
                                         leadingIcon = {
                                             Icon(
-                                                imageVector = Icons.Default.Share,
+                                                imageVector = Icons.Rounded.Share,
                                                 contentDescription = null
                                             )
                                         }
@@ -306,7 +305,7 @@ fun ViewerScreen(
                                     },
                                     leadingIcon = {
                                         Icon(
-                                            imageVector = Icons.AutoMirrored.Filled.Send,
+                                            imageVector = Icons.AutoMirrored.Rounded.Send,
                                             contentDescription = null
                                         )
                                     }
@@ -315,10 +314,6 @@ fun ViewerScreen(
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface,
-                    titleContentColor = MaterialTheme.colorScheme.onSurface
-                )
             )
         }
     ) { paddingValues ->

@@ -8,46 +8,59 @@
 
 ### AppFont 枚举
 
-在 `ThemePreferenceRepository.kt` 中新增：
+在 `ThemePreferenceRepository.kt` 中新增，与现有 `ThemeMode`/`FontSize` 风格一致，只携带基本值和显示名：
 
 ```kotlin
-enum class AppFont(val fontFamily: FontFamily, val typeface: Typeface, val displayName: String) {
-    SERIF(FontFamily.Serif, Typeface.SERIF, "衬线"),
-    SANS_SERIF(FontFamily.SansSerif, Typeface.SANS_SERIF, "无衬线"),
-    MONOSPACE(FontFamily.Monospace, Typeface.MONOSPACE, "等宽")
+enum class AppFont(val displayName: String) {
+    SERIF("衬线"),
+    SANS_SERIF("无衬线"),
+    MONOSPACE("等宽")
 }
 ```
 
-每个枚举值携带：
-- `fontFamily` — Compose 使用
-- `typeface` — AndroidView（PlainText）使用
-- `displayName` — SettingsScreen 展示用
+UI 层类型映射放在 `Type.kt` 中通过扩展属性提供：
+
+```kotlin
+val AppFont.fontFamily: FontFamily get() = when (this) {
+    AppFont.SERIF -> FontFamily.Serif
+    AppFont.SANS_SERIF -> FontFamily.SansSerif
+    AppFont.MONOSPACE -> FontFamily.Monospace
+}
+
+val AppFont.typeface: Typeface get() = when (this) {
+    AppFont.SERIF -> Typeface.SERIF
+    AppFont.SANS_SERIF -> Typeface.SANS_SERIF
+    AppFont.MONOSPACE -> Typeface.MONOSPACE
+}
+```
 
 ### DataStore 持久化
 
 新增 preference key `font_family`，存储枚举 name（`"SERIF"` / `"SANS_SERIF"` / `"MONOSPACE"`）。默认值 `SERIF`，与当前行为一致。
 
 在 `ThemePreferenceRepository` 中新增：
-- `val appFontFlow: Flow<AppFont>` — 读取
+- `val appFontFlow: Flow<AppFont>` — 读取，使用 try-catch 包裹 `AppFont.valueOf()` 并 fallback 到 `SERIF`（与现有 fontSize 的防御性解析一致）
 - `suspend fun setAppFont(font: AppFont)` — 写入
 
 ## ViewModel 层
 
 `ThemeViewModel` 新增：
-- `val appFont: StateFlow<AppFont>` — 从 repository 读取，WhileSubscribed 共享策略（与现有 themeMode/fontSize 一致）
+- `val appFont: StateFlow<AppFont>` — 从 repository 读取，WhileSubscribed 共享策略，`initialValue = AppFont.SERIF`
 - `fun setAppFont(font: AppFont)` — 写入 repository
 
 ## UI 层
 
 ### Type.kt
 
-将 `AppTypography` 从固定值改为函数：
+- 移除 `SerifFontFamily` val（不再需要）
+- 将 `AppTypography` 从固定值改为函数：
 
 ```kotlin
 fun appTypography(fontFamily: FontFamily = FontFamily.Serif): Typography
 ```
 
 内部所有 TextStyle 的 `fontFamily` 改为参数传入。
+- 新增 `AppFont.fontFamily` 和 `AppFont.typeface` 扩展属性（见数据层）。
 
 ### Theme.kt
 
@@ -55,11 +68,15 @@ fun appTypography(fontFamily: FontFamily = FontFamily.Serif): Typography
 
 ### MarkdownTheme.kt
 
-`appMarkdownTypography()` 新增 `fontFamily` 参数（默认 `FontFamily.Serif`），正文相关样式使用该参数。代码块（code / inlineCode）保持 `FontFamily.Monospace` 不变。
+`appMarkdownTypography()` 新增 `fontFamily` 参数（默认 `FontFamily.Serif`）。所有当前引用 `SerifFontFamily` 的正文样式（h1-h6、text、paragraph、quote、list 等）改为使用该参数。代码块（code / inlineCode）保持 `FontFamily.Monospace` 不变。
+
+调用方（ViewerScreen 中的 Markdown 渲染）需传入当前 `appFont.fontFamily`。
 
 ### ViewerScreen.kt
 
-PlainText 渲染区的 `Typeface.MONOSPACE` 改为根据 `appFont.typeface` 动态选择。
+- PlainText 的 AndroidView：在 `factory` 和 `update` lambda 中都设置 `textView.typeface = appFont.typeface`，确保运行时切换生效。
+- Markdown 渲染：将 `appFont.fontFamily` 传入 `appMarkdownTypography()`。
+- 原始源码视图（Raw Source）保持 `FontFamily.Monospace` 不变。
 
 ### SettingsScreen.kt
 
@@ -68,6 +85,7 @@ PlainText 渲染区的 `Typeface.MONOSPACE` 改为根据 `appFont.typeface` 动�
 ## 不变的部分
 
 - 代码块（code fence / inline code）始终 Monospace
+- 原始源码视图始终 Monospace
 - 默认字体保持 Serif
 - 字号设置不受影响
 
@@ -77,8 +95,8 @@ PlainText 渲染区的 `Typeface.MONOSPACE` 改为根据 `appFont.typeface` 动�
 |------|------|
 | `ThemePreferenceRepository.kt` | 新增 AppFont 枚举、appFontFlow、setAppFont |
 | `ThemeViewModel.kt` | 新增 appFont StateFlow、setAppFont 方法 |
-| `Type.kt` | AppTypography 改为函数，接受 fontFamily 参数 |
+| `Type.kt` | 移除 SerifFontFamily，AppTypography 改为函数，新增 AppFont 扩展属性 |
 | `Theme.kt` | AppTheme 读取 appFont 并传入 typography |
-| `MarkdownTheme.kt` | appMarkdownTypography 新增 fontFamily 参数 |
-| `ViewerScreen.kt` | PlainText typeface 动态化 |
+| `MarkdownTheme.kt` | appMarkdownTypography 新增 fontFamily 参数，替换所有 SerifFontFamily 引用 |
+| `ViewerScreen.kt` | PlainText typeface 动态化（factory + update），Markdown 传入 fontFamily |
 | `SettingsScreen.kt` | 新增字体选择 UI |

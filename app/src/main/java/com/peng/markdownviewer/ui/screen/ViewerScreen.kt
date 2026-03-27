@@ -79,7 +79,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.peng.markdownviewer.data.AppFont
 import com.peng.markdownviewer.data.ThemeMode
+import com.peng.markdownviewer.ui.theme.typeface
 import kotlinx.coroutines.launch
 import com.peng.markdownviewer.ui.component.GlassTopAppBar
 import com.peng.markdownviewer.ui.component.MarkdownContent
@@ -102,6 +104,7 @@ fun ViewerScreen(
     val shareState by markdownViewModel.shareState.collectAsState()
     val themeMode by themeViewModel.themeMode.collectAsState()
     val fontSize by themeViewModel.fontSize.collectAsState()
+    val appFont by themeViewModel.appFont.collectAsState()
     val systemDark = isSystemInDarkTheme()
     val isDark = when (themeMode) {
         ThemeMode.LIGHT -> false
@@ -381,7 +384,7 @@ fun ViewerScreen(
                         AndroidView(
                             factory = { ctx ->
                                 TextView(ctx).apply {
-                                    typeface = Typeface.MONOSPACE
+                                    typeface = appFont.typeface
                                     setTextIsSelectable(true)
                                     setTextSize(TypedValue.COMPLEX_UNIT_SP, fontSize.plainTextSp)
                                     setTextColor(textColor)
@@ -393,6 +396,7 @@ fun ViewerScreen(
                             update = { textView ->
                                 textView.setTextColor(textColor)
                                 textView.setTextSize(TypedValue.COMPLEX_UNIT_SP, fontSize.plainTextSp)
+                                textView.typeface = appFont.typeface
                                 textView.text = state.content
                             },
                             modifier = Modifier.fillMaxSize()

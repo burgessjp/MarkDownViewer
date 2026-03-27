@@ -22,8 +22,10 @@ import com.mikepenz.markdown.compose.elements.MarkdownHeader
 import com.mikepenz.markdown.compose.elements.MarkdownHighlightedCodeBlock
 import com.mikepenz.markdown.compose.elements.MarkdownHighlightedCodeFence
 import com.mikepenz.markdown.m3.Markdown
+import com.peng.markdownviewer.data.AppFont
 import com.peng.markdownviewer.data.ThemeMode
 import com.peng.markdownviewer.ui.theme.appMarkdownColor
+import com.peng.markdownviewer.ui.theme.fontFamily
 import com.peng.markdownviewer.ui.theme.appMarkdownDimens
 import com.peng.markdownviewer.ui.theme.appMarkdownPadding
 import com.peng.markdownviewer.ui.theme.appMarkdownTypography
@@ -66,6 +68,7 @@ fun MarkdownContent(
 ) {
     val themeMode by themeViewModel.themeMode.collectAsState()
     val fontSize by themeViewModel.fontSize.collectAsState()
+    val appFont by themeViewModel.appFont.collectAsState()
     val systemDark = isSystemInDarkTheme()
     val isDark = when (themeMode) {
         ThemeMode.LIGHT -> false
@@ -82,7 +85,7 @@ fun MarkdownContent(
             content = markdown,
             modifier = modifier.padding(horizontal = 16.dp),
             colors = appMarkdownColor(isDark),
-            typography = appMarkdownTypography(baseFontSize = fontSize.markdownSp.sp),
+            typography = appMarkdownTypography(baseFontSize = fontSize.markdownSp.sp, fontFamily = appFont.fontFamily),
             padding = appMarkdownPadding(),
             dimens = appMarkdownDimens(),
             components = markdownComponents(

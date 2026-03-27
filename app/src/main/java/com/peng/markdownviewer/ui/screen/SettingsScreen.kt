@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.peng.markdownviewer.data.AppFont
 import com.peng.markdownviewer.data.FontSize
 import com.peng.markdownviewer.ui.component.GlassTopAppBar
 import com.peng.markdownviewer.data.ThemeMode
@@ -44,6 +45,7 @@ fun SettingsScreen(
 ) {
     val themeMode by themeViewModel.themeMode.collectAsState()
     val fontSize by themeViewModel.fontSize.collectAsState()
+    val appFont by themeViewModel.appFont.collectAsState()
 
     Scaffold(
         topBar = {
@@ -108,6 +110,27 @@ fun SettingsScreen(
                         )
                     ) {
                         Text(size.label)
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            SectionHeader("字体")
+
+            SingleChoiceSegmentedButtonRow(
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                AppFont.entries.forEachIndexed { index, font ->
+                    SegmentedButton(
+                        selected = appFont == font,
+                        onClick = { themeViewModel.setAppFont(font) },
+                        shape = SegmentedButtonDefaults.itemShape(
+                            index = index,
+                            count = AppFont.entries.size
+                        )
+                    ) {
+                        Text(font.displayName)
                     }
                 }
             }

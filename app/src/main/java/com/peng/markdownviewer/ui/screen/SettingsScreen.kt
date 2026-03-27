@@ -174,7 +174,7 @@ private fun ThemeOptionCard(
     onClick: () -> Unit
 ) {
     val border = if (selected) {
-        BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+        BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary)
     } else {
         null
     }
@@ -239,7 +239,7 @@ private fun FontSelectionRow(
         fonts.forEach { (font, icon, label) ->
             val selected = appFont == font
             val border = if (selected) {
-                BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary)
             } else {
                 null
             }

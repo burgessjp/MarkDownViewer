@@ -6,6 +6,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.peng.markdownviewer.data.AppFont
 import com.peng.markdownviewer.data.ThemeMode
 import com.peng.markdownviewer.viewmodel.ThemeViewModel
 
@@ -15,6 +16,7 @@ fun AppTheme(
     content: @Composable () -> Unit
 ) {
     val themeMode by themeViewModel.themeMode.collectAsState()
+    val appFont by themeViewModel.appFont.collectAsState()
 
     val isDark = when (themeMode) {
         ThemeMode.LIGHT -> false
@@ -26,7 +28,7 @@ fun AppTheme(
 
     MaterialTheme(
         colorScheme = colorScheme,
-        typography = AppTypography,
+        typography = appTypography(appFont.fontFamily),
         content = content
     )
 }

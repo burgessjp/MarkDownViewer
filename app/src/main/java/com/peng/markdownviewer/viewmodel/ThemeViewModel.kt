@@ -3,6 +3,7 @@ package com.peng.markdownviewer.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.peng.markdownviewer.data.AppFont
 import com.peng.markdownviewer.data.FontSize
 import com.peng.markdownviewer.data.ThemeMode
 import com.peng.markdownviewer.data.ThemePreferenceRepository
@@ -26,6 +27,12 @@ class ThemeViewModel(application: Application) : AndroidViewModel(application) {
         initialValue = FontSize.DEFAULT
     )
 
+    val appFont = repository.appFont.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = AppFont.SERIF
+    )
+
     fun setThemeMode(mode: ThemeMode) {
         viewModelScope.launch {
             repository.setThemeMode(mode)
@@ -35,6 +42,12 @@ class ThemeViewModel(application: Application) : AndroidViewModel(application) {
     fun setFontSize(size: FontSize) {
         viewModelScope.launch {
             repository.setFontSize(size)
+        }
+    }
+
+    fun setAppFont(font: AppFont) {
+        viewModelScope.launch {
+            repository.setAppFont(font)
         }
     }
 }

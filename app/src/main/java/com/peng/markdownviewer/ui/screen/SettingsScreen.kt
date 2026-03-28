@@ -44,7 +44,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.peng.markdownviewer.data.AppFont
 import com.peng.markdownviewer.data.FontSize
-import com.peng.markdownviewer.ui.theme.fontFamily
 import com.peng.markdownviewer.data.ThemeMode
 import com.peng.markdownviewer.ui.theme.fontFamily
 import com.peng.markdownviewer.viewmodel.ThemeViewModel
@@ -66,60 +65,60 @@ fun SettingsScreen(
     ) {
         Spacer(modifier = Modifier.height(16.dp))
 
-            // === Appearance Section ===
-            SectionTitle("外观")
-            SectionSubtitle("自定义编辑器在你设备上的外观。")
-            Spacer(modifier = Modifier.height(12.dp))
+        // === Appearance Section ===
+        SectionTitle("外观")
+        SectionSubtitle("自定义编辑器在你设备上的外观。")
+        Spacer(modifier = Modifier.height(12.dp))
 
-            ThemeOptionCard(
-                icon = Icons.Rounded.PhoneAndroid,
-                label = "跟随系统",
-                selected = themeMode == ThemeMode.SYSTEM,
-                onClick = { themeViewModel.setThemeMode(ThemeMode.SYSTEM) }
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            ThemeOptionCard(
-                icon = Icons.Rounded.LightMode,
-                label = "浅色模式",
-                selected = themeMode == ThemeMode.LIGHT,
-                onClick = { themeViewModel.setThemeMode(ThemeMode.LIGHT) }
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            ThemeOptionCard(
-                icon = Icons.Rounded.DarkMode,
-                label = "深色模式",
-                selected = themeMode == ThemeMode.DARK,
-                onClick = { themeViewModel.setThemeMode(ThemeMode.DARK) }
-            )
+        ThemeOptionCard(
+            icon = Icons.Rounded.PhoneAndroid,
+            label = "跟随系统",
+            selected = themeMode == ThemeMode.SYSTEM,
+            onClick = { themeViewModel.setThemeMode(ThemeMode.SYSTEM) }
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        ThemeOptionCard(
+            icon = Icons.Rounded.LightMode,
+            label = "浅色模式",
+            selected = themeMode == ThemeMode.LIGHT,
+            onClick = { themeViewModel.setThemeMode(ThemeMode.LIGHT) }
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        ThemeOptionCard(
+            icon = Icons.Rounded.DarkMode,
+            label = "深色模式",
+            selected = themeMode == ThemeMode.DARK,
+            onClick = { themeViewModel.setThemeMode(ThemeMode.DARK) }
+        )
 
-            Spacer(modifier = Modifier.height(32.dp))
+        Spacer(modifier = Modifier.height(32.dp))
 
-            // === Typography Section ===
-            SectionTitle("排版")
-            SectionSubtitle("调整阅读体验，让你更舒适。")
-            Spacer(modifier = Modifier.height(12.dp))
+        // === Typography Section ===
+        SectionTitle("排版")
+        SectionSubtitle("调整阅读体验，让你更舒适。")
+        Spacer(modifier = Modifier.height(12.dp))
 
-            // Font preview
-            FontPreviewCard(appFont = appFont, fontSize = fontSize)
+        // Font preview
+        FontPreviewCard(appFont = appFont, fontSize = fontSize)
 
-            Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
-            // Font size slider
-            FontSizeSlider(
-                fontSize = fontSize,
-                onFontSizeChange = { themeViewModel.setFontSize(it) }
-            )
+        // Font size slider
+        FontSizeSlider(
+            fontSize = fontSize,
+            onFontSizeChange = { themeViewModel.setFontSize(it) }
+        )
 
-            Spacer(modifier = Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
-            // Font selection — compact row of 3 cards
-            FontSelectionRow(
-                appFont = appFont,
-                onFontChange = { themeViewModel.setAppFont(it) }
-            )
+        // Font selection — compact row of 3 cards
+        FontSelectionRow(
+            appFont = appFont,
+            onFontChange = { themeViewModel.setAppFont(it) }
+        )
 
-            Spacer(modifier = Modifier.height(24.dp))
-        }
+        Spacer(modifier = Modifier.height(24.dp))
+    }
 }
 
 @Composable

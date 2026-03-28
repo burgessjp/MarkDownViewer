@@ -15,5 +15,6 @@ data class HistoryEntity(
     val contentMd5: String,
     val localCachePath: String? = null,
     val fileSize: Long = 0,
-    val timestamp: Long
+    val timestamp: Long,
+    val isFavorited: Boolean = false
 )

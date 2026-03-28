@@ -35,4 +35,10 @@ interface HistoryDao {
 
     @Query("DELETE FROM history")
     suspend fun deleteAll()
+
+    @Query("UPDATE history SET isFavorited = NOT isFavorited WHERE id = :id")
+    suspend fun toggleFavorite(id: Long)
+
+    @Query("SELECT * FROM history WHERE isFavorited = 1 ORDER BY timestamp DESC")
+    fun getFavorites(): Flow<List<HistoryEntity>>
 }

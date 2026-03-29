@@ -56,8 +56,10 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -85,6 +87,7 @@ import com.peng.markdownviewer.data.db.TagEntity
 import com.peng.markdownviewer.viewmodel.DocumentWithTags
 import com.peng.markdownviewer.viewmodel.LibraryViewModel
 import com.peng.markdownviewer.viewmodel.SortMode
+import com.peng.markdownviewer.ui.component.GlassTopAppBar
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -143,84 +146,80 @@ fun LibraryScreen(
         )
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        // 1. Header row
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 4.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onNavigateBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "返回"
-                    )
-                }
-                Text(
-                    text = "文档库",
-                    style = MaterialTheme.typography.headlineSmall.copy(
-                        fontWeight = FontWeight.Bold
-                    )
-                )
-            }
-            Row {
-                Box {
-                    IconButton(onClick = { showSortMenu = true }) {
+    Scaffold(
+        topBar = {
+            GlassTopAppBar(
+                title = { Text("文档库") },
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
                         Icon(
-                            imageVector = Icons.Rounded.SortByAlpha,
-                            contentDescription = "排序"
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "返回"
                         )
                     }
-                    DropdownMenu(
-                        expanded = showSortMenu,
-                        onDismissRequest = { showSortMenu = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text("按时间") },
-                            onClick = {
-                                libraryViewModel.setSortMode(SortMode.TIME)
-                                showSortMenu = false
-                            },
-                            leadingIcon = if (sortMode == SortMode.TIME) {
-                                { Text("✓", style = MaterialTheme.typography.bodyMedium) }
-                            } else null
-                        )
-                        DropdownMenuItem(
-                            text = { Text("按名称") },
-                            onClick = {
-                                libraryViewModel.setSortMode(SortMode.NAME)
-                                showSortMenu = false
-                            },
-                            leadingIcon = if (sortMode == SortMode.NAME) {
-                                { Text("✓", style = MaterialTheme.typography.bodyMedium) }
-                            } else null
-                        )
-                        DropdownMenuItem(
-                            text = { Text("按大小") },
-                            onClick = {
-                                libraryViewModel.setSortMode(SortMode.SIZE)
-                                showSortMenu = false
-                            },
-                            leadingIcon = if (sortMode == SortMode.SIZE) {
-                                { Text("✓", style = MaterialTheme.typography.bodyMedium) }
-                            } else null
-                        )
+                },
+                actions = {
+                    Box {
+                        IconButton(onClick = { showSortMenu = true }) {
+                            Icon(
+                                imageVector = Icons.Rounded.SortByAlpha,
+                                contentDescription = "排序"
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = showSortMenu,
+                            onDismissRequest = { showSortMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text("按时间") },
+                                onClick = {
+                                    libraryViewModel.setSortMode(SortMode.TIME)
+                                    showSortMenu = false
+                                },
+                                leadingIcon = if (sortMode == SortMode.TIME) {
+                                    { Text("✓", style = MaterialTheme.typography.bodyMedium) }
+                                } else null
+                            )
+                            DropdownMenuItem(
+                                text = { Text("按名称") },
+                                onClick = {
+                                    libraryViewModel.setSortMode(SortMode.NAME)
+                                    showSortMenu = false
+                                },
+                                leadingIcon = if (sortMode == SortMode.NAME) {
+                                    { Text("✓", style = MaterialTheme.typography.bodyMedium) }
+                                } else null
+                            )
+                            DropdownMenuItem(
+                                text = { Text("按大小") },
+                                onClick = {
+                                    libraryViewModel.setSortMode(SortMode.SIZE)
+                                    showSortMenu = false
+                                },
+                                leadingIcon = if (sortMode == SortMode.SIZE) {
+                                    { Text("✓", style = MaterialTheme.typography.bodyMedium) }
+                                } else null
+                            )
+                        }
+                    }
+                    if (documents.isNotEmpty()) {
+                        IconButton(onClick = { showClearDialog = true }) {
+                            Icon(
+                                imageVector = Icons.Rounded.DeleteOutline,
+                                contentDescription = "清空全部",
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
                     }
                 }
-                if (documents.isNotEmpty()) {
-                    IconButton(onClick = { showClearDialog = true }) {
-                        Icon(
-                            imageVector = Icons.Rounded.DeleteOutline,
-                            contentDescription = "清空全部",
-                            tint = MaterialTheme.colorScheme.error
-                        )
-                    }
-                }
-            }
+            )
         }
+    ) { paddingValues ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(paddingValues)
+        ) {
 
         // 2. Search bar
         OutlinedTextField(
@@ -228,7 +227,7 @@ fun LibraryScreen(
             onValueChange = { libraryViewModel.setSearchQuery(it) },
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             placeholder = { Text("搜索文档...") },
             leadingIcon = {
                 Icon(
@@ -247,7 +246,11 @@ fun LibraryScreen(
                 }
             },
             singleLine = true,
-            shape = RoundedCornerShape(12.dp)
+            shape = RoundedCornerShape(12.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+            )
         )
 
         Spacer(modifier = Modifier.height(8.dp))
@@ -343,6 +346,7 @@ fun LibraryScreen(
                     )
                 }
             }
+        }
         }
     }
 }

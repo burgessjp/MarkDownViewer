@@ -37,6 +37,7 @@ import com.peng.markdownviewer.ui.screen.LibraryScreen
 import com.peng.markdownviewer.ui.screen.SettingsScreen
 import com.peng.markdownviewer.ui.screen.ViewerScreen
 import com.peng.markdownviewer.viewmodel.HistoryViewModel
+import com.peng.markdownviewer.viewmodel.LibraryViewModel
 import com.peng.markdownviewer.viewmodel.MarkdownUiState
 import com.peng.markdownviewer.viewmodel.MarkdownViewModel
 import com.peng.markdownviewer.viewmodel.ThemeViewModel
@@ -69,7 +70,8 @@ fun AppNavigation(
     initialUri: Uri? = null,
     themeViewModel: ThemeViewModel = viewModel(),
     markdownViewModel: MarkdownViewModel = viewModel(),
-    historyViewModel: HistoryViewModel = viewModel()
+    historyViewModel: HistoryViewModel = viewModel(),
+    libraryViewModel: LibraryViewModel = viewModel()
 ) {
     val rootNavController = rememberNavController()
     val context = LocalContext.current
@@ -143,6 +145,7 @@ fun AppNavigation(
             MainScreen(
                 markdownViewModel = markdownViewModel,
                 historyViewModel = historyViewModel,
+                libraryViewModel = libraryViewModel,
                 themeViewModel = themeViewModel,
                 onOpenFile = openFilePicker,
                 onOpenRecord = openRecord
@@ -172,6 +175,7 @@ fun AppNavigation(
 private fun MainScreen(
     markdownViewModel: MarkdownViewModel,
     historyViewModel: HistoryViewModel,
+    libraryViewModel: LibraryViewModel,
     themeViewModel: ThemeViewModel,
     onOpenFile: () -> Unit,
     onOpenRecord: (HistoryEntity) -> Unit
@@ -220,10 +224,8 @@ private fun MainScreen(
             }
             composable(Routes.LIBRARY) {
                 LibraryScreen(
-                    historyRecords = historyRecords,
-                    onOpenRecord = onOpenRecord,
-                    onDeleteRecord = { historyViewModel.deleteRecord(it) },
-                    onClearAll = { historyViewModel.deleteAll() }
+                    libraryViewModel = libraryViewModel,
+                    onOpenRecord = onOpenRecord
                 )
             }
             composable(Routes.SETTINGS) {

@@ -34,6 +34,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.TextSnippet
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Close
@@ -92,7 +93,8 @@ import kotlin.math.roundToInt
 @Composable
 fun LibraryScreen(
     libraryViewModel: LibraryViewModel,
-    onOpenRecord: (HistoryEntity) -> Unit
+    onOpenRecord: (HistoryEntity) -> Unit,
+    onNavigateBack: () -> Unit = {}
 ) {
     val documents by libraryViewModel.documents.collectAsState()
     val allTags by libraryViewModel.allTags.collectAsState()
@@ -146,16 +148,24 @@ fun LibraryScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+                .padding(start = 4.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "文档库",
-                style = MaterialTheme.typography.headlineSmall.copy(
-                    fontWeight = FontWeight.Bold
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onNavigateBack) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "返回"
+                    )
+                }
+                Text(
+                    text = "文档库",
+                    style = MaterialTheme.typography.headlineSmall.copy(
+                        fontWeight = FontWeight.Bold
+                    )
                 )
-            )
+            }
             Row {
                 Box {
                     IconButton(onClick = { showSortMenu = true }) {

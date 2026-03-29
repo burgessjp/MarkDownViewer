@@ -5,16 +5,6 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -22,14 +12,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.peng.markdownviewer.data.db.HistoryEntity
 import com.peng.markdownviewer.ui.screen.HomeScreen
@@ -49,22 +35,6 @@ object Routes {
     const val LIBRARY = "library"
 }
 
-private sealed class BottomNavItem(
-    val route: String,
-    val icon: ImageVector,
-    val label: String
-) {
-    data object Home : BottomNavItem(Routes.HOME, Icons.Rounded.Home, "首页")
-    data object Library : BottomNavItem(Routes.LIBRARY, Icons.Rounded.FolderOpen, "文档库")
-    data object Settings : BottomNavItem(Routes.SETTINGS, Icons.Rounded.Settings, "设置")
-}
-
-private val bottomNavItems = listOf(
-    BottomNavItem.Home,
-    BottomNavItem.Library,
-    BottomNavItem.Settings
-)
-
 @Composable
 fun AppNavigation(
     initialUri: Uri? = null,
@@ -73,10 +43,11 @@ fun AppNavigation(
     historyViewModel: HistoryViewModel = viewModel(),
     libraryViewModel: LibraryViewModel = viewModel()
 ) {
-    val rootNavController = rememberNavController()
+    val navController = rememberNavController()
     val context = LocalContext.current
 
     val uiState by markdownViewModel.uiState.collectAsState()
+    val historyRecords by historyViewModel.historyRecords.collectAsState()
     var openedFromHistory by remember { mutableStateOf(false) }
 
     // Handle file access errors from history
@@ -87,7 +58,7 @@ fun AppNavigation(
             if (uri != null) historyViewModel.deleteByUri(uri.toString())
             openedFromHistory = false
             markdownViewModel.reset()
-            rootNavController.popBackStack("main", false)
+            navController.popBackStack(Routes.HOME, false)
         }
     }
 
@@ -117,7 +88,7 @@ fun AppNavigation(
             } catch (_: SecurityException) { false }
             openedFromHistory = false
             markdownViewModel.loadFile(it, persisted)
-            rootNavController.navigate(Routes.VIEWER) {
+            navController.navigate(Routes.VIEWER) {
                 launchSingleTop = true
             }
         }
@@ -131,108 +102,54 @@ fun AppNavigation(
         openedFromHistory = true
         val recordUri = Uri.parse(record.uri)
         markdownViewModel.loadFile(recordUri, persisted = false)
-        rootNavController.navigate(Routes.VIEWER) {
+        navController.navigate(Routes.VIEWER) {
             launchSingleTop = true
         }
     }
 
+    val startDestination = if (initialUri != null) Routes.VIEWER else Routes.HOME
+
     NavHost(
-        navController = rootNavController,
-        startDestination = if (initialUri != null) Routes.VIEWER else "main"
+        navController = navController,
+        startDestination = startDestination
     ) {
-        // Main screen with bottom nav
-        composable("main") {
-            MainScreen(
-                markdownViewModel = markdownViewModel,
-                historyViewModel = historyViewModel,
-                libraryViewModel = libraryViewModel,
-                themeViewModel = themeViewModel,
+        composable(Routes.HOME) {
+            HomeScreen(
                 onOpenFile = openFilePicker,
+                onNavigateToLibrary = { navController.navigate(Routes.LIBRARY) },
+                onNavigateToSettings = { navController.navigate(Routes.SETTINGS) },
+                recentRecords = historyRecords.take(3),
                 onOpenRecord = openRecord
             )
         }
 
-        // Full-screen viewer (no bottom nav)
         composable(Routes.VIEWER) {
             ViewerScreen(
                 markdownViewModel = markdownViewModel,
                 onNavigateBack = {
                     markdownViewModel.reset()
-                    if (!rootNavController.popBackStack()) {
-                        rootNavController.navigate("main") {
-                            popUpTo(rootNavController.graph.findStartDestination().id) {
-                                inclusive = true
-                            }
+                    if (!navController.popBackStack()) {
+                        navController.navigate(Routes.HOME) {
+                            popUpTo(Routes.HOME) { inclusive = true }
                         }
                     }
                 }
             )
         }
-    }
-}
 
-@Composable
-private fun MainScreen(
-    markdownViewModel: MarkdownViewModel,
-    historyViewModel: HistoryViewModel,
-    libraryViewModel: LibraryViewModel,
-    themeViewModel: ThemeViewModel,
-    onOpenFile: () -> Unit,
-    onOpenRecord: (HistoryEntity) -> Unit
-) {
-    val tabNavController = rememberNavController()
-    val navBackStackEntry by tabNavController.currentBackStackEntryAsState()
-    val currentRoute = navBackStackEntry?.destination?.route
-
-    val historyRecords by historyViewModel.historyRecords.collectAsState()
-
-    Scaffold(
-        bottomBar = {
-            NavigationBar {
-                bottomNavItems.forEach { item ->
-                    NavigationBarItem(
-                        icon = { Icon(item.icon, contentDescription = item.label) },
-                        label = { Text(item.label) },
-                        selected = currentRoute == item.route,
-                        onClick = {
-                            if (currentRoute != item.route) {
-                                tabNavController.navigate(item.route) {
-                                    popUpTo(tabNavController.graph.findStartDestination().id) {
-                                        saveState = true
-                                    }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            }
-                        }
-                    )
-                }
-            }
+        composable(Routes.LIBRARY) {
+            LibraryScreen(
+                libraryViewModel = libraryViewModel,
+                onOpenRecord = openRecord,
+                onNavigateBack = { navController.popBackStack() }
+            )
         }
-    ) { innerPadding ->
-        NavHost(
-            navController = tabNavController,
-            startDestination = Routes.HOME,
-            modifier = Modifier.padding(innerPadding)
-        ) {
-            composable(Routes.HOME) {
-                HomeScreen(
-                    onOpenFile = onOpenFile,
-                    recentRecords = historyRecords.take(3),
-                    onOpenRecord = onOpenRecord
-                )
-            }
-            composable(Routes.LIBRARY) {
-                LibraryScreen(
-                    libraryViewModel = libraryViewModel,
-                    onOpenRecord = onOpenRecord
-                )
-            }
-            composable(Routes.SETTINGS) {
-                SettingsScreen(
-                    themeViewModel = themeViewModel
-                )
-            }
+
+        composable(Routes.SETTINGS) {
+            SettingsScreen(
+                themeViewModel = themeViewModel,
+                onNavigateBack = { navController.popBackStack() }
+            )
         }
     }
 }

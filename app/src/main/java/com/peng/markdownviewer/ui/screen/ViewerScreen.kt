@@ -2,7 +2,7 @@ package com.peng.markdownviewer.ui.screen
 
 import android.Manifest
 import android.content.Intent
-import android.graphics.Color
+import android.graphics.Color as AndroidColor
 import android.os.Build
 import android.graphics.Typeface
 import android.util.TypedValue
@@ -39,6 +39,9 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Save
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -102,6 +105,7 @@ fun ViewerScreen(
 ) {
     val uiState by markdownViewModel.uiState.collectAsState()
     val shareState by markdownViewModel.shareState.collectAsState()
+    val isFavorited by markdownViewModel.isFavorited.collectAsState()
     val themeMode by themeViewModel.themeMode.collectAsState()
     val fontSize by themeViewModel.fontSize.collectAsState()
     val appFont by themeViewModel.appFont.collectAsState()
@@ -112,8 +116,8 @@ fun ViewerScreen(
         ThemeMode.SYSTEM -> systemDark
     }
 
-    val backgroundColor = if (isDark) Color.parseColor("#0E0E0E") else Color.parseColor("#FAFAFA")
-    val textColor = if (isDark) Color.parseColor("#E8E6E3") else Color.parseColor("#1A1A1A")
+    val backgroundColor = if (isDark) AndroidColor.parseColor("#0E0E0E") else AndroidColor.parseColor("#FAFAFA")
+    val textColor = if (isDark) AndroidColor.parseColor("#E8E6E3") else AndroidColor.parseColor("#1A1A1A")
 
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
@@ -210,6 +214,15 @@ fun ViewerScreen(
                     }
                 },
                 actions = {
+                    if (uiState is MarkdownUiState.Success || uiState is MarkdownUiState.PlainText || uiState is MarkdownUiState.PdfReady) {
+                        IconButton(onClick = { markdownViewModel.toggleFavorite() }) {
+                            Icon(
+                                imageVector = if (isFavorited) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                contentDescription = if (isFavorited) "取消收藏" else "收藏",
+                                tint = if (isFavorited) Color(0xFFFFB300) else MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                     if (uiState is MarkdownUiState.Success) {
                         IconButton(onClick = { showRawSource = !showRawSource }) {
                             Icon(

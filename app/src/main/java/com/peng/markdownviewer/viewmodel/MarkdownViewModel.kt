@@ -10,6 +10,7 @@ import com.peng.markdownviewer.data.FileRepository
 import com.peng.markdownviewer.data.FileType
 import com.peng.markdownviewer.data.HistoryRepository
 import com.peng.markdownviewer.data.ShareRepository
+import com.peng.markdownviewer.data.db.AppDatabase
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -50,6 +51,8 @@ class MarkdownViewModel(
         HistoryRepository(application)
     )
 
+    private val historyDao = AppDatabase.getInstance(application).historyDao()
+
     private val _uiState = MutableStateFlow<MarkdownUiState>(MarkdownUiState.Idle)
     val uiState: StateFlow<MarkdownUiState> = _uiState.asStateFlow()
 
@@ -58,6 +61,9 @@ class MarkdownViewModel(
 
     private val _currentUri = MutableStateFlow<Uri?>(null)
     val currentUri: StateFlow<Uri?> = _currentUri.asStateFlow()
+
+    private val _isFavorited = MutableStateFlow(false)
+    val isFavorited: StateFlow<Boolean> = _isFavorited.asStateFlow()
 
     // 当前 URI 是否已持久化权限（false 表示需要复制到本地）
     private val _uriPersisted = MutableStateFlow(false)
@@ -77,6 +83,8 @@ class MarkdownViewModel(
                         val (md5, fileSize) = fileRepository.computeMd5(uri)
                         val (historyUri, localCachePath) = resolveHistoryUri(uri, fileName, persisted, md5)
                         historyRepository.addOrUpdateRecord(historyUri, fileName, md5, localCachePath, fileSize)
+                        val record = historyDao.findByUri(historyUri)
+                        _isFavorited.value = record?.isFavorited ?: false
                     } catch (_: Exception) { }
                 }
                 FileType.PLAIN_TEXT -> {
@@ -87,6 +95,8 @@ class MarkdownViewModel(
                         try {
                             val (historyUri, localCachePath) = resolveHistoryUri(uri, fileName, persisted, readResult.md5)
                             historyRepository.addOrUpdateRecord(historyUri, fileName, readResult.md5, localCachePath, readResult.fileSize)
+                            val record = historyDao.findByUri(historyUri)
+                            _isFavorited.value = record?.isFavorited ?: false
                         } catch (_: Exception) { }
                     } catch (e: Exception) {
                         _uiState.value = MarkdownUiState.Error(e.message ?: "读取文件失败")
@@ -100,6 +110,8 @@ class MarkdownViewModel(
                         try {
                             val (historyUri, localCachePath) = resolveHistoryUri(uri, fileName, persisted, readResult.md5)
                             historyRepository.addOrUpdateRecord(historyUri, fileName, readResult.md5, localCachePath, readResult.fileSize)
+                            val record = historyDao.findByUri(historyUri)
+                            _isFavorited.value = record?.isFavorited ?: false
                         } catch (_: Exception) { }
                     } catch (e: Exception) {
                         _uiState.value = MarkdownUiState.Error(e.message ?: "读取文件失败")
@@ -129,6 +141,16 @@ class MarkdownViewModel(
         _uiState.value = MarkdownUiState.Idle
         _currentUri.value = null
         _uriPersisted.value = false
+        _isFavorited.value = false
+    }
+
+    fun toggleFavorite() {
+        viewModelScope.launch {
+            val uri = _currentUri.value ?: return@launch
+            val record = historyDao.findByUri(uri.toString()) ?: return@launch
+            historyDao.toggleFavorite(record.id)
+            _isFavorited.value = !_isFavorited.value
+        }
     }
 
     fun saveAsImage(view: View, backgroundColor: Int) {

@@ -1,16 +1,23 @@
 package com.peng.markdownviewer.ui.component
 
+import android.content.ActivityNotFoundException
+import android.net.Uri
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -80,38 +87,56 @@ fun MarkdownContent(
         Highlights.Builder().theme(SyntaxThemes.atom(darkMode = isDark))
     }
 
-    SelectionContainer {
-        Markdown(
-            content = markdown,
-            modifier = modifier.padding(horizontal = 16.dp),
-            colors = appMarkdownColor(isDark),
-            typography = appMarkdownTypography(baseFontSize = fontSize.markdownSp.sp, fontFamily = appFont.fontFamily),
-            padding = appMarkdownPadding(),
-            dimens = appMarkdownDimens(),
-            components = markdownComponents(
-                codeFence = {
-                    MarkdownHighlightedCodeFence(
-                        content = it.content,
-                        node = it.node,
-                        highlightsBuilder = highlightsBuilder,
-                        showHeader = true,
-                    )
-                },
-                codeBlock = {
-                    MarkdownHighlightedCodeBlock(
-                        content = it.content,
-                        node = it.node,
-                        highlightsBuilder = highlightsBuilder,
-                        showHeader = true,
-                    )
-                },
-                heading1 = trackedHeading(headings, onHeadingPositioned) { it.typography.h1 },
-                heading2 = trackedHeading(headings, onHeadingPositioned) { it.typography.h2 },
-                heading3 = trackedHeading(headings, onHeadingPositioned) { it.typography.h3 },
-                heading4 = trackedHeading(headings, onHeadingPositioned) { it.typography.h4 },
-                heading5 = trackedHeading(headings, onHeadingPositioned) { it.typography.h5 },
-                heading6 = trackedHeading(headings, onHeadingPositioned) { it.typography.h6 },
-            ),
-        )
+    val context = LocalContext.current
+    val customTabsUriHandler = remember {
+        object : UriHandler {
+            override fun openUri(uri: String) {
+                try {
+                    CustomTabsIntent.Builder()
+                        .setShowTitle(true)
+                        .build()
+                        .launchUrl(context, Uri.parse(uri))
+                } catch (_: ActivityNotFoundException) {
+                    // No browser available
+                }
+            }
+        }
+    }
+
+    CompositionLocalProvider(LocalUriHandler provides customTabsUriHandler) {
+        SelectionContainer {
+            Markdown(
+                content = markdown,
+                modifier = modifier.padding(horizontal = 16.dp),
+                colors = appMarkdownColor(isDark),
+                typography = appMarkdownTypography(baseFontSize = fontSize.markdownSp.sp, fontFamily = appFont.fontFamily),
+                padding = appMarkdownPadding(),
+                dimens = appMarkdownDimens(),
+                components = markdownComponents(
+                    codeFence = {
+                        MarkdownHighlightedCodeFence(
+                            content = it.content,
+                            node = it.node,
+                            highlightsBuilder = highlightsBuilder,
+                            showHeader = true,
+                        )
+                    },
+                    codeBlock = {
+                        MarkdownHighlightedCodeBlock(
+                            content = it.content,
+                            node = it.node,
+                            highlightsBuilder = highlightsBuilder,
+                            showHeader = true,
+                        )
+                    },
+                    heading1 = trackedHeading(headings, onHeadingPositioned) { it.typography.h1 },
+                    heading2 = trackedHeading(headings, onHeadingPositioned) { it.typography.h2 },
+                    heading3 = trackedHeading(headings, onHeadingPositioned) { it.typography.h3 },
+                    heading4 = trackedHeading(headings, onHeadingPositioned) { it.typography.h4 },
+                    heading5 = trackedHeading(headings, onHeadingPositioned) { it.typography.h5 },
+                    heading6 = trackedHeading(headings, onHeadingPositioned) { it.typography.h6 },
+                ),
+            )
+        }
     }
 }

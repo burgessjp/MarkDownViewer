@@ -27,7 +27,7 @@ Add to version catalog (`gradle/libs.versions.toml`):
 
 ```toml
 [versions]
-browser = "1.8.0"
+browser = "1.9.0"
 
 [libraries]
 androidx-browser = { group = "androidx.browser", name = "browser", version.ref = "browser" }
@@ -53,6 +53,8 @@ val customTabsUriHandler = remember {
                 .setShowTitle(true)
                 .build()
             customTabsIntent.launchUrl(context, Uri.parse(uri))
+        } catch (e: android.content.ActivityNotFoundException) {
+            // No browser available — silently ignore
         }
     }
 }

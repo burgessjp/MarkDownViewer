@@ -96,6 +96,9 @@ dependencies {
     // Core KTX
     implementation(libs.core.ktx)
 
+    // Chrome Custom Tabs
+    implementation(libs.androidx.browser)
+
     // Testing
     testImplementation(libs.junit)
     testImplementation(libs.mockk)

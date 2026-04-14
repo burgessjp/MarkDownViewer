@@ -104,7 +104,7 @@ openspec schemas
 `/l4` 命令通过以下方式创建 change：
 
 ```bash
-openspec change new "<change-name>" --schema l4-pipeline
+openspec new change "<change-name>" --schema l4-pipeline
 ```
 
 - `<change-name>`：从用户的需求描述中提取，使用 kebab-case 格式（如 `add-batch-discount`）
@@ -308,7 +308,7 @@ L4 的 apply 阶段**不使用** `/opsx:apply` 技能，而是由 `/l4` 命令�
 - 不适合 → 告知用户建议用旧模式，停止
 
 **Step 2：Planning** — 使用 OpenSpec CLI 创建 change 并生成所有 artifact
-- `openspec change new "<change-name>" --schema l4-pipeline` 创建 change
+- `openspec new change "<change-name>" --schema l4-pipeline` 创建 change
 - 连续生成所有 artifact（proposal → specs → review → design → tasks → test-plan），通过 `openspec instructions <artifact-id>` 获取每个 artifact 的生成指令
 - review.md 门控：PASS → Step 3，FAIL → 停止列问题，等用户修复后重新运行 `/l4`
 
@@ -936,7 +936,7 @@ Execute the full L4 pipeline for: $ARGUMENTS
 1. 从 $ARGUMENTS 提取 change-name（kebab-case 格式）
 2. 创建 change：
    ```bash
-   openspec change new "<change-name>" --schema l4-pipeline
+   openspec new change "<change-name>" --schema l4-pipeline
    ```
 3. 连续生成所有 artifact，使用 `openspec instructions <artifact-id> --change "<change-name>"` 获取每个 artifact 的生成指令：
    - proposal.md（WHY + Impact）

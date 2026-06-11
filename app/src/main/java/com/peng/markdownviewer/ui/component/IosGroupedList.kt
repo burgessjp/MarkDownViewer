@@ -101,6 +101,6 @@ fun IosSectionHeader(
         style = MaterialTheme.typography.labelMedium,
         fontWeight = FontWeight.SemiBold,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = modifier.padding(start = 32.dp, bottom = 6.dp),
+        modifier = modifier.padding(bottom = 6.dp),
     )
 }

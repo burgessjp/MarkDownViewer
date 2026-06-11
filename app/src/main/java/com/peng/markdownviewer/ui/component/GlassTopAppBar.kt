@@ -22,9 +22,10 @@ fun IosLargeTitleAppBar(
     sectionLabel: String,
     title: String,
     modifier: Modifier = Modifier,
+    applyStatusBarPadding: Boolean = true,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
-    Column(modifier = modifier.fillMaxWidth().statusBarsPadding()) {
+    Column(modifier = modifier.fillMaxWidth().then(if (applyStatusBarPadding) Modifier.statusBarsPadding() else Modifier)) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()

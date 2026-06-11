@@ -433,7 +433,6 @@ fun ViewerScreen(
                                     imageVector = if (isFavorited) Icons.Rounded.Star else Icons.Rounded.StarBorder,
                                     contentDescription = if (isFavorited) "取消收藏" else "收藏",
                                     tint = if (isFavorited) Color(0xFFFFB300) else MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(18.dp),
                                 )
                             },
                             label = "收藏",
@@ -445,7 +444,6 @@ fun ViewerScreen(
                                     Icon(
                                         imageVector = if (showRawSource) Icons.AutoMirrored.Rounded.Article else Icons.Rounded.Code,
                                         contentDescription = if (showRawSource) "查看渲染" else "查看原文",
-                                        modifier = Modifier.size(18.dp),
                                     )
                                 },
                                 label = "源码",
@@ -458,7 +456,6 @@ fun ViewerScreen(
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Rounded.List,
                                         contentDescription = "目录",
-                                        modifier = Modifier.size(18.dp),
                                     )
                                 },
                                 label = "目录",
@@ -470,7 +467,6 @@ fun ViewerScreen(
                                 Icon(
                                     imageVector = Icons.Rounded.Share,
                                     contentDescription = "分享",
-                                    modifier = Modifier.size(18.dp),
                                 )
                             },
                             label = "分享",

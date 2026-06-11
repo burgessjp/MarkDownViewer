@@ -39,6 +39,7 @@ import com.peng.markdownviewer.ui.component.IosGroupedItem
 import com.peng.markdownviewer.ui.component.IosChevron
 import com.peng.markdownviewer.ui.component.IosFileIcon
 import com.peng.markdownviewer.ui.component.IosSectionHeader
+import com.peng.markdownviewer.ui.component.IosInlineAppBar
 import com.peng.markdownviewer.ui.component.IosLargeTitleAppBar
 
 @Composable
@@ -54,6 +55,7 @@ fun HomeScreen(
             IosLargeTitleAppBar(
                 sectionLabel = "",
                 title = "MD Viewer",
+                applyStatusBarPadding = false,
                 actions = {
                     IconButton(onClick = onNavigateToLibrary) {
                         Icon(
@@ -142,7 +144,9 @@ fun HomeScreen(
                 // "最近打开" section — iOS grouped list style
                 IosSectionHeader(
                     title = "最近打开",
-                    modifier = Modifier.padding(horizontal = 16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp),
                 )
 
                 IosGroupedCard(

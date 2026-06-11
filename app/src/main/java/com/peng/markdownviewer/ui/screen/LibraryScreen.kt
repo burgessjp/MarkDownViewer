@@ -84,6 +84,7 @@ import com.peng.markdownviewer.data.db.HistoryEntity
 import com.peng.markdownviewer.data.db.TagEntity
 import com.peng.markdownviewer.viewmodel.DocumentWithTags
 import com.peng.markdownviewer.viewmodel.LibraryViewModel
+import com.peng.markdownviewer.ui.component.IosInlineAppBar
 import com.peng.markdownviewer.ui.component.IosLargeTitleAppBar
 import com.peng.markdownviewer.ui.component.IosGroupedCard
 import com.peng.markdownviewer.ui.component.IosGroupedItem
@@ -146,9 +147,17 @@ fun LibraryScreen(
 
     Scaffold(
         topBar = {
-            IosLargeTitleAppBar(
-                sectionLabel = "文档库",
-                title = "文库",
+            IosInlineAppBar(
+                title = "文档库",
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "返回",
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                },
             )
         }
     ) { paddingValues ->

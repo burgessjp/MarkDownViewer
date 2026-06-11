@@ -1,5 +1,6 @@
 package com.peng.markdownviewer.ui.screen
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.LightMode
@@ -25,6 +27,7 @@ import androidx.compose.material.icons.rounded.Title
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -45,7 +48,7 @@ import com.peng.markdownviewer.data.FontSize
 import com.peng.markdownviewer.data.ThemeMode
 import com.peng.markdownviewer.ui.component.IosGroupedCard
 import com.peng.markdownviewer.ui.component.IosGroupedItem
-import com.peng.markdownviewer.ui.component.IosLargeTitleAppBar
+import com.peng.markdownviewer.ui.component.IosInlineAppBar
 import com.peng.markdownviewer.ui.theme.fontFamily
 import com.peng.markdownviewer.viewmodel.ThemeViewModel
 import kotlin.math.roundToInt
@@ -60,11 +63,21 @@ fun SettingsScreen(
     val appFont by themeViewModel.appFont.collectAsState()
 
     Column(
-        modifier = Modifier.fillMaxSize()
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
     ) {
-        IosLargeTitleAppBar(
-            sectionLabel = "",
+        IosInlineAppBar(
             title = "设置",
+            navigationIcon = {
+                IconButton(onClick = onNavigateBack) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "返回",
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            },
         )
 
         Column(

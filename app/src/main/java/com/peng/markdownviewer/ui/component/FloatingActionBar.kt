@@ -37,9 +37,9 @@ fun FloatingActionBar(
     val isSurfaceDark = surfaceColor.red + surfaceColor.green + surfaceColor.blue < 1.5f
 
     val barBackgroundColor = if (isSurfaceDark) {
-        Color(0xFF1C1C1E).copy(alpha = 0.65f)
+        Color(0xFF1C1C1E).copy(alpha = 0.85f)
     } else {
-        Color.White.copy(alpha = 0.65f)
+        Color.White.copy(alpha = 0.85f)
     }
     val dividerColor = if (isSurfaceDark) {
         Color.White.copy(alpha = 0.1f)
@@ -83,8 +83,15 @@ fun FloatingActionBar(
                         verticalArrangement = Arrangement.Center,
                         modifier = Modifier.fillMaxSize(),
                     ) {
-                        Box(modifier = Modifier.size(20.dp), contentAlignment = Alignment.Center) {
-                            action.icon()
+                        Box(
+                            modifier = Modifier
+                                .size(20.dp)
+                                .clip(RoundedCornerShape(4.dp)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Box(modifier = Modifier.size(18.dp)) {
+                                action.icon()
+                            }
                         }
                         Text(
                             text = action.label,

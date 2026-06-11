@@ -86,7 +86,9 @@ import com.peng.markdownviewer.data.AppFont
 import com.peng.markdownviewer.data.ThemeMode
 import com.peng.markdownviewer.ui.theme.typeface
 import kotlinx.coroutines.launch
-import com.peng.markdownviewer.ui.component.GlassTopAppBar
+import com.peng.markdownviewer.ui.component.FloatingActionBar
+import com.peng.markdownviewer.ui.component.FloatingAction
+import com.peng.markdownviewer.ui.component.IosInlineAppBar
 import com.peng.markdownviewer.ui.component.MarkdownContent
 import com.peng.markdownviewer.ui.component.PdfView
 import com.peng.markdownviewer.ui.component.TocHeading
@@ -197,54 +199,25 @@ fun ViewerScreen(
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            GlassTopAppBar(
-                title = {
-                    Text(
-                        text = title,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
+            IosInlineAppBar(
+                title = title,
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "返回"
+                            contentDescription = "返回",
+                            tint = MaterialTheme.colorScheme.primary,
                         )
                     }
                 },
                 actions = {
                     if (uiState is MarkdownUiState.Success || uiState is MarkdownUiState.PlainText || uiState is MarkdownUiState.PdfReady) {
-                        IconButton(onClick = { markdownViewModel.toggleFavorite() }) {
-                            Icon(
-                                imageVector = if (isFavorited) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                                contentDescription = if (isFavorited) "取消收藏" else "收藏",
-                                tint = if (isFavorited) Color(0xFFFFB300) else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    if (uiState is MarkdownUiState.Success) {
-                        IconButton(onClick = { showRawSource = !showRawSource }) {
-                            Icon(
-                                imageVector = if (showRawSource) Icons.AutoMirrored.Rounded.Article else Icons.Rounded.Code,
-                                contentDescription = if (showRawSource) "查看渲染" else "查看原文"
-                            )
-                        }
-                    }
-                    if (uiState is MarkdownUiState.Success && !showRawSource && headings.isNotEmpty()) {
-                        IconButton(onClick = { showTocSheet = true }) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.List,
-                                contentDescription = "目录"
-                            )
-                        }
-                    }
-                    if (uiState is MarkdownUiState.Success || uiState is MarkdownUiState.PlainText || uiState is MarkdownUiState.PdfReady) {
                         Box {
                             IconButton(onClick = { menuExpanded = true }) {
                                 Icon(
                                     imageVector = Icons.Rounded.MoreVert,
-                                    contentDescription = "更多选项"
+                                    contentDescription = "更多选项",
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                             DropdownMenu(
@@ -448,6 +421,73 @@ fun ViewerScreen(
                         color = MaterialTheme.colorScheme.primary
                     )
                 }
+            }
+
+            // Floating action bar
+            if (uiState is MarkdownUiState.Success || uiState is MarkdownUiState.PlainText || uiState is MarkdownUiState.PdfReady) {
+                FloatingActionBar(
+                    actions = buildList {
+                        add(FloatingAction(
+                            icon = {
+                                Icon(
+                                    imageVector = if (isFavorited) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                    contentDescription = if (isFavorited) "取消收藏" else "收藏",
+                                    tint = if (isFavorited) Color(0xFFFFB300) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            },
+                            label = "收藏",
+                            onClick = { markdownViewModel.toggleFavorite() },
+                        ))
+                        if (uiState is MarkdownUiState.Success) {
+                            add(FloatingAction(
+                                icon = {
+                                    Icon(
+                                        imageVector = if (showRawSource) Icons.AutoMirrored.Rounded.Article else Icons.Rounded.Code,
+                                        contentDescription = if (showRawSource) "查看渲染" else "查看原文",
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                },
+                                label = "源码",
+                                onClick = { showRawSource = !showRawSource },
+                            ))
+                        }
+                        if (uiState is MarkdownUiState.Success && !showRawSource && headings.isNotEmpty()) {
+                            add(FloatingAction(
+                                icon = {
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.List,
+                                        contentDescription = "目录",
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                },
+                                label = "目录",
+                                onClick = { showTocSheet = true },
+                            ))
+                        }
+                        add(FloatingAction(
+                            icon = {
+                                Icon(
+                                    imageVector = Icons.Rounded.Share,
+                                    contentDescription = "分享",
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            },
+                            label = "分享",
+                            onClick = {
+                                if (uiState is MarkdownUiState.PlainText) {
+                                    val view = plainTextView
+                                    if (view != null) markdownViewModel.shareAsImage(view, backgroundColor)
+                                } else {
+                                    markdownViewModel.shareFile()
+                                }
+                            },
+                        ))
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 36.dp),
+                )
             }
         }
 

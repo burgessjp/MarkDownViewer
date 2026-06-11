@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -67,26 +68,31 @@ fun FloatingActionBar(
                     Box(
                         modifier = Modifier
                             .width(0.5.dp)
-                            .size(0.5.dp, 20.dp)
                             .background(dividerColor)
                     )
                 }
-                Column(
+                Box(
                     modifier = Modifier
-                        .size(48.dp, 40.dp)
+                        .size(48.dp, 44.dp)
                         .clip(RoundedCornerShape(20.dp))
                         .clickable(onClick = action.onClick),
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                    contentAlignment = Alignment.Center,
                 ) {
-                    Box(modifier = Modifier.size(18.dp)) {
-                        action.icon()
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        Box(modifier = Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+                            action.icon()
+                        }
+                        Text(
+                            text = action.label,
+                            fontSize = 8.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            lineHeight = 10.sp,
+                        )
                     }
-                    Text(
-                        text = action.label,
-                        fontSize = 8.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        lineHeight = 10.sp,
-                    )
                 }
             }
         }

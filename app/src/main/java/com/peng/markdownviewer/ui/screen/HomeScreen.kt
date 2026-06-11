@@ -18,7 +18,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -29,14 +28,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.peng.markdownviewer.data.db.HistoryEntity
-import com.peng.markdownviewer.ui.component.GlassCenterAlignedTopAppBar
 import com.peng.markdownviewer.ui.component.GradientButton
+import com.peng.markdownviewer.ui.component.IosGroupedCard
+import com.peng.markdownviewer.ui.component.IosGroupedItem
+import com.peng.markdownviewer.ui.component.IosChevron
+import com.peng.markdownviewer.ui.component.IosFileIcon
+import com.peng.markdownviewer.ui.component.IosSectionHeader
+import com.peng.markdownviewer.ui.component.IosLargeTitleAppBar
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     onOpenFile: () -> Unit,
@@ -47,19 +51,22 @@ fun HomeScreen(
 ) {
     Scaffold(
         topBar = {
-            GlassCenterAlignedTopAppBar(
-                title = { },
+            IosLargeTitleAppBar(
+                sectionLabel = "",
+                title = "MD Viewer",
                 actions = {
                     IconButton(onClick = onNavigateToLibrary) {
                         Icon(
                             imageVector = Icons.Rounded.FolderOpen,
-                            contentDescription = "文档库"
+                            contentDescription = "文档库",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     IconButton(onClick = onNavigateToSettings) {
                         Icon(
                             imageVector = Icons.Rounded.Settings,
-                            contentDescription = "设置"
+                            contentDescription = "设置",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
@@ -132,35 +139,65 @@ fun HomeScreen(
 
                 Spacer(modifier = Modifier.height(24.dp))
 
-                // "最近打开" section header
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                // "最近打开" section — iOS grouped list style
+                IosSectionHeader(
+                    title = "最近打开",
+                    modifier = Modifier.padding(horizontal = 16.dp),
+                )
+
+                IosGroupedCard(
+                    modifier = Modifier.padding(horizontal = 16.dp),
                 ) {
-                    Text(
-                        text = "最近打开",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    TextButton(onClick = onNavigateToLibrary) {
-                        Text("查看全部")
+                    recentRecords.forEachIndexed { index, record ->
+                        IosGroupedItem(
+                            showDivider = index > 0,
+                            onClick = { onOpenRecord(record) },
+                        ) {
+                            val ext = record.fileName.substringAfterLast('.', "").lowercase()
+                            val bgColor = when (ext) {
+                                "pdf" -> Color(0xFFFF3B30).copy(alpha = 0.1f)
+                                "md", "markdown", "txt" -> MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+                                else -> Color(0xFF8E8E93).copy(alpha = 0.1f)
+                            }
+                            IosFileIcon(
+                                icon = {
+                                    Text(
+                                        text = when (ext) {
+                                            "pdf" -> "📑"
+                                            else -> "📄"
+                                        },
+                                        fontSize = 14.sp,
+                                    )
+                                },
+                                backgroundColor = bgColor,
+                            )
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(start = 12.dp)
+                            ) {
+                                Text(
+                                    text = record.fileName,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    maxLines = 1,
+                                )
+                                Text(
+                                    text = record.openedAt.toString(),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            IosChevron()
+                        }
                     }
                 }
 
-                // Recent file list items
-                recentRecords.forEach { record ->
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 3.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-                            .clickable { onOpenRecord(record) }
+                if (recentRecords.size >= 3) {
+                    TextButton(
+                        onClick = onNavigateToLibrary,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
                     ) {
-                        HistoryItem(record = record)
+                        Text("查看全部")
                     }
                 }
             }

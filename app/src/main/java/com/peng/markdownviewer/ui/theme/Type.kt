@@ -26,7 +26,7 @@ fun appTypography(fontFamily: FontFamily = FontFamily.Serif) = Typography(
         fontWeight = FontWeight.Bold,
         fontSize = 32.sp,
         lineHeight = 40.sp,
-        letterSpacing = (-0.25).sp,
+        letterSpacing = (-0.3).sp,
     ),
     displayMedium = TextStyle(
         fontFamily = fontFamily,
@@ -43,8 +43,9 @@ fun appTypography(fontFamily: FontFamily = FontFamily.Serif) = Typography(
     headlineLarge = TextStyle(
         fontFamily = fontFamily,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
+        fontSize = 24.sp,
+        lineHeight = 32.sp,
+        letterSpacing = (-0.3).sp,
     ),
     headlineMedium = TextStyle(
         fontFamily = fontFamily,

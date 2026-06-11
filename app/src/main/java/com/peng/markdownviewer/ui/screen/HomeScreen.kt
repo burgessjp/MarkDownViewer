@@ -182,7 +182,7 @@ fun HomeScreen(
                                     maxLines = 1,
                                 )
                                 Text(
-                                    text = record.openedAt.toString(),
+                                    text = record.timestamp.toString(),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )

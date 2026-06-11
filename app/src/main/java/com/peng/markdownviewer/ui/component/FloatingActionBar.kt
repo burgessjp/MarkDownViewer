@@ -77,7 +77,6 @@ fun FloatingActionBar(
                         .clip(RoundedCornerShape(20.dp))
                         .clickable(onClick = action.onClick),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Box(modifier = Modifier.size(18.dp)) {
                         action.icon()

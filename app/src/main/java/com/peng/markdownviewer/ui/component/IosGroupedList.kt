@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -41,7 +42,7 @@ fun IosGroupedItem(
     showDivider: Boolean = true,
     dividerIndent: Float = 44f,
     onClick: (() -> Unit)? = null,
-    content: @Composable () -> Unit,
+    content: @Composable RowScope.() -> Unit,
 ) {
     if (showDivider) {
         HorizontalDivider(
@@ -60,9 +61,8 @@ fun IosGroupedItem(
             .fillMaxWidth()
             .padding(horizontal = 16.dp, vertical = 11.dp),
         verticalAlignment = Alignment.CenterVertically,
-    ) {
-        content()
-    }
+        content = content,
+    )
 }
 
 @Composable

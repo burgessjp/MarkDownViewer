@@ -18,14 +18,14 @@ import com.mikepenz.markdown.model.MarkdownTypography
 import com.mikepenz.markdown.model.markdownDimens
 import com.mikepenz.markdown.model.markdownPadding
 
-val BlockQuoteColorLight = Color(0xFF2A8FCC)
-val BlockQuoteColorDark = Color(0xFF5FB6EF)
+val BlockQuoteColorLight = Color(0xFF007AFF)
+val BlockQuoteColorDark = Color(0xFF0A84FF)
 
 @Composable
 fun appMarkdownColor(isDark: Boolean): MarkdownColors = markdownColor(
     text = MaterialTheme.colorScheme.onBackground,
-    codeBackground = if (isDark) Color.Black else Color(0xFFF0F0F0),
-    inlineCodeBackground = if (isDark) Color.Black else Color(0xFFF0F0F0),
+    codeBackground = Color(0xFF1C1C1E),
+    inlineCodeBackground = Color(0xFF1C1C1E),
     dividerColor = MaterialTheme.colorScheme.outlineVariant,
 )
 
@@ -62,6 +62,6 @@ fun appMarkdownPadding(): MarkdownPadding = markdownPadding(
 @Composable
 fun appMarkdownDimens(): MarkdownDimens = markdownDimens(
     dividerThickness = 1.dp,
-    codeBackgroundCornerSize = 12.dp,
+    codeBackgroundCornerSize = 10.dp,
     blockQuoteThickness = 3.dp,
 )

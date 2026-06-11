@@ -6,6 +6,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.exponentialDecay
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -28,8 +29,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,13 +41,10 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.SortByAlpha
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -82,12 +78,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.peng.markdownviewer.data.db.HistoryEntity
 import com.peng.markdownviewer.data.db.TagEntity
 import com.peng.markdownviewer.viewmodel.DocumentWithTags
 import com.peng.markdownviewer.viewmodel.LibraryViewModel
-import com.peng.markdownviewer.viewmodel.SortMode
-import com.peng.markdownviewer.ui.component.GlassTopAppBar
+import com.peng.markdownviewer.ui.component.IosLargeTitleAppBar
+import com.peng.markdownviewer.ui.component.IosGroupedCard
+import com.peng.markdownviewer.ui.component.IosGroupedItem
+import com.peng.markdownviewer.ui.component.IosFileIcon
+import com.peng.markdownviewer.ui.component.IosChevron
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
@@ -104,11 +104,8 @@ fun LibraryScreen(
     val selectedTagIds by libraryViewModel.selectedTagIds.collectAsState()
     val searchQuery by libraryViewModel.searchQuery.collectAsState()
     val showFavoritesOnly by libraryViewModel.showFavoritesOnly.collectAsState()
-    val sortMode by libraryViewModel.sortMode.collectAsState()
 
     var showClearDialog by remember { mutableStateOf(false) }
-    var showSortMenu by remember { mutableStateOf(false) }
-    var expandedUri by remember { mutableStateOf<String?>(null) }
     var tagSheetDocument by remember { mutableStateOf<DocumentWithTags?>(null) }
 
     if (showClearDialog) {
@@ -148,70 +145,9 @@ fun LibraryScreen(
 
     Scaffold(
         topBar = {
-            GlassTopAppBar(
-                title = { Text("文档库") },
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "返回"
-                        )
-                    }
-                },
-                actions = {
-                    Box {
-                        IconButton(onClick = { showSortMenu = true }) {
-                            Icon(
-                                imageVector = Icons.Rounded.SortByAlpha,
-                                contentDescription = "排序"
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = showSortMenu,
-                            onDismissRequest = { showSortMenu = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("按时间") },
-                                onClick = {
-                                    libraryViewModel.setSortMode(SortMode.TIME)
-                                    showSortMenu = false
-                                },
-                                leadingIcon = if (sortMode == SortMode.TIME) {
-                                    { Text("✓", style = MaterialTheme.typography.bodyMedium) }
-                                } else null
-                            )
-                            DropdownMenuItem(
-                                text = { Text("按名称") },
-                                onClick = {
-                                    libraryViewModel.setSortMode(SortMode.NAME)
-                                    showSortMenu = false
-                                },
-                                leadingIcon = if (sortMode == SortMode.NAME) {
-                                    { Text("✓", style = MaterialTheme.typography.bodyMedium) }
-                                } else null
-                            )
-                            DropdownMenuItem(
-                                text = { Text("按大小") },
-                                onClick = {
-                                    libraryViewModel.setSortMode(SortMode.SIZE)
-                                    showSortMenu = false
-                                },
-                                leadingIcon = if (sortMode == SortMode.SIZE) {
-                                    { Text("✓", style = MaterialTheme.typography.bodyMedium) }
-                                } else null
-                            )
-                        }
-                    }
-                    if (documents.isNotEmpty()) {
-                        IconButton(onClick = { showClearDialog = true }) {
-                            Icon(
-                                imageVector = Icons.Rounded.DeleteOutline,
-                                contentDescription = "清空全部",
-                                tint = MaterialTheme.colorScheme.error
-                            )
-                        }
-                    }
-                }
+            IosLargeTitleAppBar(
+                sectionLabel = "文档库",
+                title = "文库",
             )
         }
     ) { paddingValues ->
@@ -246,10 +182,13 @@ fun LibraryScreen(
                 }
             },
             singleLine = true,
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(10.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
+                focusedContainerColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.12f),
+                unfocusedContainerColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.12f),
+                focusedBorderColor = Color.Transparent,
+                unfocusedBorderColor = Color.Transparent,
+                cursorColor = MaterialTheme.colorScheme.primary,
             )
         )
 
@@ -267,7 +206,9 @@ fun LibraryScreen(
                 onClick = {
                     if (showFavoritesOnly) libraryViewModel.toggleFavoritesFilter()
                 },
-                label = { Text("全部") }
+                label = { Text("全部") },
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(0.dp, Color.Transparent),
             )
             FilterChip(
                 selected = showFavoritesOnly,
@@ -281,7 +222,9 @@ fun LibraryScreen(
                         contentDescription = null,
                         modifier = Modifier.size(FilterChipDefaults.IconSize)
                     )
-                }
+                },
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(0.dp, Color.Transparent),
             )
         }
 
@@ -309,7 +252,9 @@ fun LibraryScreen(
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(tag.name)
                             }
-                        }
+                        },
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(0.dp, Color.Transparent),
                     )
                 }
             }
@@ -320,30 +265,69 @@ fun LibraryScreen(
         // 5. Document list or empty state
         if (documents.isEmpty()) {
             Box(
-                modifier = Modifier.fillMaxSize(),
-                contentAlignment = Alignment.Center
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = 80.dp),
+                contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = "暂无文档记录",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = "暂无文档",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         } else {
-            LazyColumn(modifier = Modifier.fillMaxSize()) {
-                items(
-                    items = documents,
-                    key = { it.document.uri }
-                ) { docWithTags ->
-                    SwipeableLibraryItem(
-                        docWithTags = docWithTags,
+            IosGroupedCard(
+                modifier = Modifier.padding(horizontal = 16.dp),
+            ) {
+                documents.forEachIndexed { index, docWithTags ->
+                    val context = LocalContext.current
+                    IosGroupedItem(
+                        showDivider = index > 0,
                         onClick = { onOpenRecord(docWithTags.document) },
-                        onDelete = { libraryViewModel.deleteDocument(docWithTags.document) },
-                        onToggleFavorite = { libraryViewModel.toggleFavorite(docWithTags.document.id) },
-                        onLongPress = { tagSheetDocument = docWithTags },
-                        expandedUri = expandedUri,
-                        onExpandedChange = { expandedUri = it }
-                    )
+                    ) {
+                        val record = docWithTags.document
+                        val ext = record.fileName.substringAfterLast('.', "").lowercase()
+                        val bgColor = when (ext) {
+                            "pdf" -> Color(0xFFFF3B30).copy(alpha = 0.1f)
+                            "md", "markdown", "txt" -> MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
+                            else -> Color(0xFF8E8E93).copy(alpha = 0.1f)
+                        }
+                        IosFileIcon(
+                            icon = {
+                                Text(
+                                    text = when (ext) { "pdf" -> "📑" else -> "📄" },
+                                    fontSize = 14.sp,
+                                )
+                            },
+                            backgroundColor = bgColor,
+                        )
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 12.dp)
+                        ) {
+                            Text(
+                                text = record.fileName,
+                                style = MaterialTheme.typography.bodyLarge,
+                                maxLines = 1,
+                            )
+                            val sizeStr = if (record.fileSize > 0) {
+                                Formatter.formatShortFileSize(context, record.fileSize)
+                            } else ""
+                            val timeStr = DateUtils.getRelativeTimeSpanString(
+                                record.timestamp,
+                                System.currentTimeMillis(),
+                                DateUtils.MINUTE_IN_MILLIS
+                            ).toString()
+                            Text(
+                                text = if (sizeStr.isNotEmpty()) "$sizeStr · $timeStr" else timeStr,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        IosChevron()
+                    }
                 }
             }
         }
@@ -360,7 +344,7 @@ private fun DeleteBackground(onClick: () -> Unit, modifier: Modifier = Modifier)
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFFE53935))
+            .background(Color(0xFFFF3B30))
             .clickable(onClick = onClick)
             .padding(horizontal = 20.dp),
         contentAlignment = Alignment.CenterEnd
@@ -468,7 +452,7 @@ private fun LibraryItem(
     val ext = record.fileName.substringAfterLast('.', "").lowercase()
     val (icon, iconTint) = when (ext) {
         "md", "markdown", "mdown", "mkd" -> Icons.Rounded.Description to MaterialTheme.colorScheme.primary
-        "pdf" -> Icons.Rounded.PictureAsPdf to Color(0xFFE53935)
+        "pdf" -> Icons.Rounded.PictureAsPdf to Color(0xFFFF3B30)
         else -> Icons.AutoMirrored.Rounded.TextSnippet to MaterialTheme.colorScheme.onSurfaceVariant
     }
 
@@ -573,7 +557,7 @@ private fun LibraryItem(
 // --- Tag management bottom sheet ---
 
 private val TAG_COLORS = listOf(
-    0xFFE53935.toInt(), // Red
+    0xFFFF3B30.toInt(), // Red
     0xFFFB8C00.toInt(), // Orange
     0xFFFDD835.toInt(), // Yellow
     0xFF43A047.toInt(), // Green

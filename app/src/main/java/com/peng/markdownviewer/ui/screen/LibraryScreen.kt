@@ -308,7 +308,7 @@ fun LibraryScreen(
                             icon = {
                                 Text(
                                     text = when (ext) { "pdf" -> "📑" else -> "📄" },
-                                    fontSize = 14.sp,
+                                    style = MaterialTheme.typography.labelMedium,
                                 )
                             },
                             backgroundColor = bgColor,

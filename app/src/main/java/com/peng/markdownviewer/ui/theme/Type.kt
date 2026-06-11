@@ -21,11 +21,12 @@ val AppFont.typeface: Typeface get() = when (this) {
 }
 
 fun appTypography(fontFamily: FontFamily = FontFamily.Serif) = Typography(
+    // === Display: 品牌 / 大标题 (iOS Large Title ~34sp) ===
     displayLarge = TextStyle(
         fontFamily = fontFamily,
         fontWeight = FontWeight.Bold,
-        fontSize = 32.sp,
-        lineHeight = 40.sp,
+        fontSize = 34.sp,
+        lineHeight = 42.sp,
         letterSpacing = (-0.3).sp,
     ),
     displayMedium = TextStyle(
@@ -40,12 +41,14 @@ fun appTypography(fontFamily: FontFamily = FontFamily.Serif) = Typography(
         fontSize = 24.sp,
         lineHeight = 32.sp,
     ),
+
+    // === Headline: 页面标题 / 分区标题 ===
     headlineLarge = TextStyle(
         fontFamily = fontFamily,
-        fontWeight = FontWeight.SemiBold,
-        fontSize = 24.sp,
-        lineHeight = 32.sp,
-        letterSpacing = (-0.3).sp,
+        fontWeight = FontWeight.Bold,
+        fontSize = 22.sp,
+        lineHeight = 28.sp,
+        letterSpacing = (-0.2).sp,
     ),
     headlineMedium = TextStyle(
         fontFamily = fontFamily,
@@ -59,52 +62,58 @@ fun appTypography(fontFamily: FontFamily = FontFamily.Serif) = Typography(
         fontSize = 18.sp,
         lineHeight = 24.sp,
     ),
+
+    // === Title: 卡片标题 / 内联标题 ===
     titleLarge = TextStyle(
         fontFamily = fontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 18.sp,
-        lineHeight = 24.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 17.sp,
+        lineHeight = 22.sp,
     ),
     titleMedium = TextStyle(
         fontFamily = fontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 16.sp,
-        lineHeight = 22.sp,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 15.sp,
+        lineHeight = 20.sp,
         letterSpacing = 0.15.sp,
     ),
     titleSmall = TextStyle(
         fontFamily = fontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 14.sp,
-        lineHeight = 20.sp,
+        lineHeight = 19.sp,
         letterSpacing = 0.1.sp,
     ),
+
+    // === Body: 正文 / 列表主文字 (iOS Body ~17sp) ===
     bodyLarge = TextStyle(
         fontFamily = fontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
+        fontSize = 17.sp,
         lineHeight = 24.sp,
-        letterSpacing = 0.5.sp,
+        letterSpacing = 0.3.sp,
     ),
     bodyMedium = TextStyle(
         fontFamily = fontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.25.sp,
+        fontSize = 15.sp,
+        lineHeight = 21.sp,
+        letterSpacing = 0.2.sp,
     ),
     bodySmall = TextStyle(
         fontFamily = fontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.4.sp,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+        letterSpacing = 0.3.sp,
     ),
+
+    // === Label: 辅助标签 / 按钮文字 ===
     labelLarge = TextStyle(
         fontFamily = fontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 14.sp,
-        lineHeight = 20.sp,
+        lineHeight = 19.sp,
         letterSpacing = 0.1.sp,
     ),
     labelMedium = TextStyle(
@@ -112,13 +121,13 @@ fun appTypography(fontFamily: FontFamily = FontFamily.Serif) = Typography(
         fontWeight = FontWeight.Medium,
         fontSize = 12.sp,
         lineHeight = 16.sp,
-        letterSpacing = 0.5.sp,
+        letterSpacing = 0.4.sp,
     ),
     labelSmall = TextStyle(
         fontFamily = fontFamily,
         fontWeight = FontWeight.Medium,
         fontSize = 11.sp,
-        lineHeight = 16.sp,
+        lineHeight = 15.sp,
         letterSpacing = 0.5.sp,
     ),
 )

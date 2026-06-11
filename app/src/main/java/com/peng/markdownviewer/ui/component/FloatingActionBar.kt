@@ -20,7 +20,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 data class FloatingAction(
     val icon: @Composable () -> Unit,
@@ -95,9 +94,8 @@ fun FloatingActionBar(
                         }
                         Text(
                             text = action.label,
-                            fontSize = 8.sp,
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            lineHeight = 10.sp,
                         )
                     }
                 }

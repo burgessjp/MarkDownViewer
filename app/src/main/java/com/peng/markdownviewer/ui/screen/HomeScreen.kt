@@ -170,7 +170,7 @@ fun HomeScreen(
                                             "pdf" -> "📑"
                                             else -> "📄"
                                         },
-                                        fontSize = 14.sp,
+                                        style = MaterialTheme.typography.labelMedium,
                                     )
                                 },
                                 backgroundColor = bgColor,

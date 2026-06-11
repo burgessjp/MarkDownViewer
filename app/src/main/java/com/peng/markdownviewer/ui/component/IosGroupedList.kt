@@ -19,9 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 
 @Composable
 fun IosGroupedCard(
@@ -86,7 +84,7 @@ fun IosFileIcon(
 fun IosChevron() {
     Text(
         text = "›",
-        fontSize = 18.sp,
+        style = MaterialTheme.typography.titleLarge,
         color = Color(0xFFC7C7CC),
     )
 }
@@ -98,8 +96,7 @@ fun IosSectionHeader(
 ) {
     Text(
         text = title,
-        style = MaterialTheme.typography.labelMedium,
-        fontWeight = FontWeight.SemiBold,
+        style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = modifier.padding(bottom = 6.dp),
     )

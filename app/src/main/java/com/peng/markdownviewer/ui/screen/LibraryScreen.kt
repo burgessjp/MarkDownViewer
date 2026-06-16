@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -196,57 +197,43 @@ fun LibraryScreen(
                     }
                     val bucketTimestamps = group.timestamps.toSet()
                     val bucketDocs = documents.filter { it.document.timestamp in bucketTimestamps }
-                    item(key = "card_${group.bucket}") {
-                        IosGroupedCard(modifier = Modifier.padding(horizontal = 16.dp)) {
-                            bucketDocs.forEachIndexed { index, docWithTags ->
-                                if (index > 0) {
-                                    HorizontalDivider(
-                                        modifier = Modifier.padding(start = 56.dp),
-                                        thickness = 0.5.dp,
-                                        color = MaterialTheme.colorScheme.outlineVariant,
-                                    )
-                                }
-                                DocumentRow(
-                                    docWithTags = docWithTags,
-                                    onClick = { onOpenRecord(docWithTags.document) },
-                                    onLongClick = {
-                                        menuDoc = docWithTags
-                                        menuOpened = true
-                                    },
-                                    onToggleFavorite = {
-                                        libraryViewModel.toggleFavorite(docWithTags.document.id)
-                                    },
-                                    onSwipeDelete = { deleteTarget = docWithTags.document },
-                                )
-                            }
-                        }
+                    itemsIndexed(
+                        items = bucketDocs,
+                        key = { _, d -> "doc_${d.document.id}" },
+                    ) { index, docWithTags ->
+                        DocumentCardItem(
+                            docWithTags = docWithTags,
+                            showDivider = index > 0,
+                            onClick = { onOpenRecord(docWithTags.document) },
+                            onLongClick = {
+                                menuDoc = docWithTags
+                                menuOpened = true
+                            },
+                            onToggleFavorite = {
+                                libraryViewModel.toggleFavorite(docWithTags.document.id)
+                            },
+                            onSwipeDelete = { deleteTarget = docWithTags.document },
+                        )
                     }
                 }
             } else {
-                item {
-                    IosGroupedCard(modifier = Modifier.padding(horizontal = 16.dp)) {
-                        documents.forEachIndexed { index, docWithTags ->
-                            if (index > 0) {
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(start = 56.dp),
-                                    thickness = 0.5.dp,
-                                    color = MaterialTheme.colorScheme.outlineVariant,
-                                )
-                            }
-                            DocumentRow(
-                                docWithTags = docWithTags,
-                                onClick = { onOpenRecord(docWithTags.document) },
-                                onLongClick = {
-                                    menuDoc = docWithTags
-                                    menuOpened = true
-                                },
-                                onToggleFavorite = {
-                                    libraryViewModel.toggleFavorite(docWithTags.document.id)
-                                },
-                                onSwipeDelete = { deleteTarget = docWithTags.document },
-                            )
-                        }
-                    }
+                itemsIndexed(
+                    items = documents,
+                    key = { _, d -> "doc_${d.document.id}" },
+                ) { index, docWithTags ->
+                    DocumentCardItem(
+                        docWithTags = docWithTags,
+                        showDivider = index > 0,
+                        onClick = { onOpenRecord(docWithTags.document) },
+                        onLongClick = {
+                            menuDoc = docWithTags
+                            menuOpened = true
+                        },
+                        onToggleFavorite = {
+                            libraryViewModel.toggleFavorite(docWithTags.document.id)
+                        },
+                        onSwipeDelete = { deleteTarget = docWithTags.document },
+                    )
                 }
             }
             if (documents.isEmpty()) {
@@ -457,6 +444,30 @@ private fun sortModeLabel(mode: SortMode): String = when (mode) {
     SortMode.TIME -> "时间"
     SortMode.NAME -> "名称"
     SortMode.SIZE -> "大小"
+}
+
+/**
+ * 单个文档作为独立的圆角卡片行。每个文档是 LazyColumn 的独立 item（带稳定 key），
+ * 避免筛选切换时整组重建导致的闪烁。每行独立圆角卡片，行间留白分隔。
+ */
+@Composable
+private fun DocumentCardItem(
+    docWithTags: DocumentWithTags,
+    showDivider: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onSwipeDelete: () -> Unit,
+) {
+    IosGroupedCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 3.dp)) {
+        DocumentRow(
+            docWithTags = docWithTags,
+            onClick = onClick,
+            onLongClick = onLongClick,
+            onToggleFavorite = onToggleFavorite,
+            onSwipeDelete = onSwipeDelete,
+        )
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)

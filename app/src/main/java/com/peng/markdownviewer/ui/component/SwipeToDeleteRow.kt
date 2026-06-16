@@ -1,7 +1,5 @@
 package com.peng.markdownviewer.ui.component
 
-import androidx.compose.animation.core.rememberSplineBasedDecay
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.AnchoredDraggableState
@@ -13,8 +11,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -41,16 +39,7 @@ fun SwipeToDeleteRow(
 ) {
     val density = LocalDensity.current
     val deleteWidthPx = with(density) { 80.dp.toPx() }
-    val decayAnimationSpec = rememberSplineBasedDecay<Float>()
-    val state = remember {
-        AnchoredDraggableState<SwipeAnchor>(
-            initialValue = SwipeAnchor.Closed,
-            positionalThreshold = { distance: Float -> distance * 0.5f },
-            velocityThreshold = { with(density) { 125.dp.toPx() } },
-            snapAnimationSpec = tween(),
-            decayAnimationSpec = decayAnimationSpec,
-        )
-    }
+    val state = remember { AnchoredDraggableState<SwipeAnchor>(SwipeAnchor.Closed) }
 
     Box(
         modifier = modifier

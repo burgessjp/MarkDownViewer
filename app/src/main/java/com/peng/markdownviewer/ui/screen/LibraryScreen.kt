@@ -321,7 +321,7 @@ private fun LibraryTopBar(
                 Icon(AppIcons.Plus, contentDescription = "打开文件", tint = MaterialTheme.colorScheme.primary)
             }
             IconButton(onClick = onNavigateToSettings) {
-                Icon(AppIcons.GearSix, contentDescription = "设置", tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                Icon(AppIcons.GearSix, contentDescription = "设置", tint = MaterialTheme.colorScheme.primary)
             }
         },
     )

@@ -87,9 +87,11 @@ fun SwipeToDeleteRow(
                 }
             }
         }
-        // 前景：跟随滑动
+        // 前景：跟随滑动。必须有不透明背景，否则关闭态会透出底层红色删除区。
         Box(
             modifier = Modifier
+                .fillMaxWidth()
+                .background(MaterialTheme.colorScheme.surface)
                 .offset { IntOffset(x = state.requireOffset().toInt(), y = 0) }
                 .anchoredDraggable(state, Orientation.Horizontal),
         ) {

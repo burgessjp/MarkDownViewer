@@ -885,5 +885,25 @@ object AppIcons {
                 close()
     } }
 
+    val Tag: ImageVector by lazy { buildIcon("Tag", autoMirror = false) {
+                moveTo(243.31f, 68.85f)
+                lineTo(187.15f, 12.69f)
+                arcTo(14.16f, 14.16f, 0f, false, false, 177.13f, 8.54f)
+                lineTo(38.93f, 8.14f)
+                arcTo(14.14f, 14.14f, 0f, false, false, 24.82f, 22.29f)
+                lineTo(24.48f, 160.52f)
+                arcTo(14f, 14f, 0f, false, false, 28.61f, 170.48f)
+                lineTo(172.23f, 314.1f)
+                arcTo(14.14f, 14.14f, 0f, false, false, 192.23f, 314.1f)
+                lineTo(288.5f, 217.83f)
+                arcTo(14.14f, 14.14f, 0f, false, false, 288.5f, 197.83f)
+                lineTo(150.56f, 59.89f)
+                close()
+                moveTo(82.5f, 82.5f)
+                arcTo(14f, 14f, 0f, true, true, 82.5f, 110.5f)
+                arcTo(14f, 14f, 0f, false, true, 82.5f, 82.5f)
+                close()
+    } }
+
 
 }

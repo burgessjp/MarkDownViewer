@@ -1,5 +1,7 @@
 package com.peng.markdownviewer.ui.screen
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,9 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.FolderOpen
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -28,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -37,7 +35,8 @@ import com.peng.markdownviewer.ui.component.GradientButton
 import com.peng.markdownviewer.ui.component.IosGroupedCard
 import com.peng.markdownviewer.ui.component.IosGroupedItem
 import com.peng.markdownviewer.ui.component.IosChevron
-import com.peng.markdownviewer.ui.component.IosFileIcon
+import com.peng.markdownviewer.ui.component.IosDocumentIcon
+import com.peng.markdownviewer.ui.icon.AppIcons
 import com.peng.markdownviewer.ui.component.IosSectionHeader
 import com.peng.markdownviewer.ui.component.IosInlineAppBar
 import com.peng.markdownviewer.ui.component.IosLargeTitleAppBar
@@ -59,14 +58,14 @@ fun HomeScreen(
                 actions = {
                     IconButton(onClick = onNavigateToLibrary) {
                         Icon(
-                            imageVector = Icons.Rounded.FolderOpen,
+                            imageVector = AppIcons.FolderOpen,
                             contentDescription = "文档库",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                     IconButton(onClick = onNavigateToSettings) {
                         Icon(
-                            imageVector = Icons.Rounded.Settings,
+                            imageVector = AppIcons.GearSix,
                             contentDescription = "设置",
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -75,17 +74,22 @@ fun HomeScreen(
             )
         }
     ) { paddingValues ->
-        if (recentRecords.isEmpty()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues),
-                verticalArrangement = Arrangement.Center,
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = "MD",
-                    fontSize = 64.sp,
+        Crossfade(
+            targetState = recentRecords.isEmpty(),
+            animationSpec = tween(durationMillis = 300),
+            modifier = Modifier.fillMaxSize(),
+        ) { isEmpty ->
+            if (isEmpty) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "MD",
+                        fontSize = 64.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.primary
                 )
@@ -157,24 +161,7 @@ fun HomeScreen(
                             showDivider = index > 0,
                             onClick = { onOpenRecord(record) },
                         ) {
-                            val ext = record.fileName.substringAfterLast('.', "").lowercase()
-                            val bgColor = when (ext) {
-                                "pdf" -> Color(0xFFFF3B30).copy(alpha = 0.1f)
-                                "md", "markdown", "txt" -> MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-                                else -> Color(0xFF8E8E93).copy(alpha = 0.1f)
-                            }
-                            IosFileIcon(
-                                icon = {
-                                    Text(
-                                        text = when (ext) {
-                                            "pdf" -> "📑"
-                                            else -> "📄"
-                                        },
-                                        style = MaterialTheme.typography.labelMedium,
-                                    )
-                                },
-                                backgroundColor = bgColor,
-                            )
+                            IosDocumentIcon(fileName = record.fileName)
                             Column(
                                 modifier = Modifier
                                     .weight(1f)
@@ -205,6 +192,7 @@ fun HomeScreen(
                     }
                 }
             }
+        }
         }
     }
 }

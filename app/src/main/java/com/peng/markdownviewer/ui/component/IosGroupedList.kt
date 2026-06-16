@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -20,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.peng.markdownviewer.ui.icon.AppIcons
 
 @Composable
 fun IosGroupedCard(
@@ -80,12 +82,42 @@ fun IosFileIcon(
     }
 }
 
+/**
+ * Standardized document icon: vector glyph + tinted rounded-square background,
+ * resolved from the file extension. Single source of truth for all list items —
+ * replaces the per-call-site emoji/vector divergence.
+ */
+@Composable
+fun IosDocumentIcon(
+    fileName: String,
+    modifier: Modifier = Modifier,
+) {
+    val ext = fileName.substringAfterLast('.', "").lowercase()
+    val (icon, tint) = when (ext) {
+        "pdf" -> AppIcons.FilePdf to MaterialTheme.colorScheme.error
+        "md", "markdown", "mdown", "mkd", "txt" -> AppIcons.FileText to MaterialTheme.colorScheme.primary
+        else -> AppIcons.FileText to MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    IosFileIcon(
+        icon = {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(18.dp),
+            )
+        },
+        backgroundColor = tint.copy(alpha = 0.1f),
+        modifier = modifier,
+    )
+}
+
 @Composable
 fun IosChevron() {
     Text(
         text = "›",
         style = MaterialTheme.typography.titleLarge,
-        color = Color(0xFFC7C7CC),
+        color = MaterialTheme.colorScheme.outlineVariant,
     )
 }
 

@@ -71,7 +71,6 @@ dependencies {
     implementation(libs.compose.ui)
     implementation(libs.compose.ui.tooling.preview)
     debugImplementation(libs.compose.ui.tooling)
-    implementation(libs.compose.material.icons)
 
     // Activity & Lifecycle
     implementation(libs.activity.compose)

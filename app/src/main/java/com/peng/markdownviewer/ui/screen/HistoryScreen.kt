@@ -12,11 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.TextSnippet
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,6 +32,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.peng.markdownviewer.data.db.HistoryEntity
 import com.peng.markdownviewer.ui.component.IosGroupedCard
+import com.peng.markdownviewer.ui.icon.AppIcons
 import com.peng.markdownviewer.ui.component.IosGroupedItem
 import com.peng.markdownviewer.ui.component.IosInlineAppBar
 
@@ -78,7 +74,7 @@ fun HistoryScreen(
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            imageVector = AppIcons.ArrowLeft,
                             contentDescription = "返回",
                             tint = MaterialTheme.colorScheme.primary,
                         )
@@ -137,9 +133,9 @@ fun HistoryItem(
     val context = LocalContext.current
     val extension = record.fileName.substringAfterLast('.', "").lowercase()
     val (icon, iconTint) = when (extension) {
-        "md", "markdown", "mdown", "mkd" -> Icons.Rounded.Description to MaterialTheme.colorScheme.primary
-        "pdf" -> Icons.Rounded.PictureAsPdf to Color(0xFFE53935)
-        else -> Icons.AutoMirrored.Rounded.TextSnippet to MaterialTheme.colorScheme.onSurfaceVariant
+        "md", "markdown", "mdown", "mkd" -> AppIcons.FileText to MaterialTheme.colorScheme.primary
+        "pdf" -> AppIcons.FilePdf to Color(0xFFE53935)
+        else -> AppIcons.FileText to MaterialTheme.colorScheme.onSurfaceVariant
     }
 
     Row(

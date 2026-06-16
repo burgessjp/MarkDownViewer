@@ -2,20 +2,10 @@ package com.peng.markdownviewer.ui.screen
 
 import android.text.format.DateUtils
 import android.text.format.Formatter
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.exponentialDecay
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.AnchoredDraggableState
-import androidx.compose.foundation.gestures.DraggableAnchors
-import androidx.compose.foundation.gestures.Orientation
-import androidx.compose.foundation.gestures.anchoredDraggable
-import androidx.compose.foundation.gestures.animateTo
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,7 +15,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -33,17 +22,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.automirrored.rounded.TextSnippet
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.PictureAsPdf
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -57,42 +35,33 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.peng.markdownviewer.data.db.HistoryEntity
 import com.peng.markdownviewer.data.db.TagEntity
 import com.peng.markdownviewer.viewmodel.DocumentWithTags
 import com.peng.markdownviewer.viewmodel.LibraryViewModel
 import com.peng.markdownviewer.ui.component.IosInlineAppBar
+import com.peng.markdownviewer.ui.icon.AppIcons
 import com.peng.markdownviewer.ui.component.IosLargeTitleAppBar
 import com.peng.markdownviewer.ui.component.IosGroupedCard
 import com.peng.markdownviewer.ui.component.IosGroupedItem
-import com.peng.markdownviewer.ui.component.IosFileIcon
+import com.peng.markdownviewer.ui.component.IosDocumentIcon
 import com.peng.markdownviewer.ui.component.IosChevron
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -152,7 +121,7 @@ fun LibraryScreen(
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            imageVector = AppIcons.ArrowLeft,
                             contentDescription = "返回",
                             tint = MaterialTheme.colorScheme.primary,
                         )
@@ -178,7 +147,7 @@ fun LibraryScreen(
             placeholder = { Text("搜索文档...") },
             leadingIcon = {
                 Icon(
-                    imageVector = Icons.Rounded.Search,
+                    imageVector = AppIcons.MagnifyingGlass,
                     contentDescription = null
                 )
             },
@@ -186,7 +155,7 @@ fun LibraryScreen(
                 if (searchQuery.isNotEmpty()) {
                     IconButton(onClick = { libraryViewModel.setSearchQuery("") }) {
                         Icon(
-                            imageVector = Icons.Rounded.Close,
+                            imageVector = AppIcons.X,
                             contentDescription = "清除搜索"
                         )
                     }
@@ -229,7 +198,7 @@ fun LibraryScreen(
                 label = { Text("收藏") },
                 leadingIcon = {
                     Icon(
-                        imageVector = Icons.Rounded.Star,
+                        imageVector = AppIcons.Star,
                         contentDescription = null,
                         modifier = Modifier.size(FilterChipDefaults.IconSize)
                     )
@@ -298,21 +267,7 @@ fun LibraryScreen(
                         onClick = { onOpenRecord(docWithTags.document) },
                     ) {
                         val record = docWithTags.document
-                        val ext = record.fileName.substringAfterLast('.', "").lowercase()
-                        val bgColor = when (ext) {
-                            "pdf" -> Color(0xFFFF3B30).copy(alpha = 0.1f)
-                            "md", "markdown", "txt" -> MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-                            else -> Color(0xFF8E8E93).copy(alpha = 0.1f)
-                        }
-                        IosFileIcon(
-                            icon = {
-                                Text(
-                                    text = when (ext) { "pdf" -> "📑" else -> "📄" },
-                                    style = MaterialTheme.typography.labelMedium,
-                                )
-                            },
-                            backgroundColor = bgColor,
-                        )
+                        IosDocumentIcon(fileName = record.fileName)
                         Column(
                             modifier = Modifier
                                 .weight(1f)
@@ -346,224 +301,6 @@ fun LibraryScreen(
     }
 }
 
-// --- Swipe-to-delete components ---
-
-private enum class LibraryDragAnchors { Start, End }
-
-@Composable
-private fun DeleteBackground(onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(Color(0xFFFF3B30))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp),
-        contentAlignment = Alignment.CenterEnd
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                imageVector = Icons.Rounded.DeleteOutline,
-                contentDescription = "删除",
-                tint = Color.White,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(modifier = Modifier.width(4.dp))
-            Text("删除", color = Color.White, style = MaterialTheme.typography.labelMedium)
-        }
-    }
-}
-
-@Composable
-private fun SwipeableLibraryItem(
-    docWithTags: DocumentWithTags,
-    onClick: () -> Unit,
-    onDelete: () -> Unit,
-    onToggleFavorite: () -> Unit,
-    onLongPress: () -> Unit,
-    expandedUri: String?,
-    onExpandedChange: (String?) -> Unit
-) {
-    val scope = rememberCoroutineScope()
-    val density = LocalDensity.current
-    val actionWidth = with(density) { 72.dp.toPx() }
-    var isRemoving by remember { mutableStateOf(false) }
-    val record = docWithTags.document
-
-    val state = remember(record.uri) {
-        AnchoredDraggableState(
-            initialValue = LibraryDragAnchors.Start,
-            positionalThreshold = { it * 0.5f },
-            velocityThreshold = { with(density) { 100.dp.toPx() } },
-            snapAnimationSpec = tween(),
-            decayAnimationSpec = exponentialDecay(),
-            anchors = DraggableAnchors {
-                LibraryDragAnchors.Start at 0f
-                LibraryDragAnchors.End at -actionWidth
-            }
-        )
-    }
-
-    LaunchedEffect(expandedUri) {
-        if (expandedUri != record.uri && state.currentValue == LibraryDragAnchors.End) {
-            state.animateTo(LibraryDragAnchors.Start)
-        }
-    }
-
-    LaunchedEffect(state.currentValue) {
-        if (state.currentValue == LibraryDragAnchors.End) {
-            onExpandedChange(record.uri)
-        }
-    }
-
-    AnimatedVisibility(
-        visible = !isRemoving,
-        exit = shrinkVertically(tween(300))
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-        ) {
-            DeleteBackground(
-                onClick = {
-                    isRemoving = true
-                    scope.launch {
-                        delay(300)
-                        onDelete()
-                    }
-                }
-            )
-            Box(
-                modifier = Modifier
-                    .offset { IntOffset(state.requireOffset().roundToInt(), 0) }
-                    .anchoredDraggable(state, Orientation.Horizontal)
-                    .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surface)
-                    .combinedClickable(
-                        onClick = onClick,
-                        onLongClick = onLongPress
-                    )
-            ) {
-                LibraryItem(
-                    docWithTags = docWithTags,
-                    onToggleFavorite = onToggleFavorite
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun LibraryItem(
-    docWithTags: DocumentWithTags,
-    onToggleFavorite: () -> Unit
-) {
-    val context = LocalContext.current
-    val record = docWithTags.document
-    val tags = docWithTags.tags
-    val ext = record.fileName.substringAfterLast('.', "").lowercase()
-    val (icon, iconTint) = when (ext) {
-        "md", "markdown", "mdown", "mkd" -> Icons.Rounded.Description to MaterialTheme.colorScheme.primary
-        "pdf" -> Icons.Rounded.PictureAsPdf to Color(0xFFFF3B30)
-        else -> Icons.AutoMirrored.Rounded.TextSnippet to MaterialTheme.colorScheme.onSurfaceVariant
-    }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // File type icon
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .background(iconTint.copy(alpha = 0.1f), RoundedCornerShape(8.dp)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = iconTint,
-                modifier = Modifier.size(22.dp)
-            )
-        }
-        Spacer(modifier = Modifier.width(12.dp))
-
-        // File name + metadata + tag chips
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = record.fileName,
-                style = MaterialTheme.typography.bodyLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Row {
-                if (record.fileSize > 0) {
-                    Text(
-                        text = Formatter.formatShortFileSize(context, record.fileSize),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = " · ",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Text(
-                    text = DateUtils.getRelativeTimeSpanString(
-                        record.timestamp,
-                        System.currentTimeMillis(),
-                        DateUtils.MINUTE_IN_MILLIS
-                    ).toString(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            // Tag chips
-            if (tags.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val displayTags = tags.take(2)
-                    val remaining = tags.size - displayTags.size
-                    displayTags.forEach { tag ->
-                        val tagColor = Color(tag.color)
-                        Surface(
-                            color = tagColor.copy(alpha = 0.15f),
-                            shape = RoundedCornerShape(4.dp)
-                        ) {
-                            Text(
-                                text = tag.name,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = tagColor,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                            )
-                        }
-                    }
-                    if (remaining > 0) {
-                        Text(
-                            text = "+$remaining",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-        }
-
-        // Favorite button
-        IconButton(onClick = onToggleFavorite) {
-            Icon(
-                imageVector = if (record.isFavorited) Icons.Rounded.Star else Icons.Rounded.StarBorder,
-                contentDescription = if (record.isFavorited) "取消收藏" else "收藏",
-                tint = if (record.isFavorited) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
 
 // --- Tag management bottom sheet ---
 
@@ -705,7 +442,7 @@ private fun TagManagementSheet(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(
-                        imageVector = Icons.Rounded.Add,
+                        imageVector = AppIcons.Plus,
                         contentDescription = null,
                         modifier = Modifier.size(18.dp)
                     )

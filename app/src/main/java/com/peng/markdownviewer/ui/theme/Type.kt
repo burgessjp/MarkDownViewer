@@ -66,9 +66,10 @@ fun appTypography(fontFamily: FontFamily = FontFamily.Serif) = Typography(
     // === Title: 卡片标题 / 内联标题 ===
     titleLarge = TextStyle(
         fontFamily = fontFamily,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         fontSize = 17.sp,
         lineHeight = 22.sp,
+        letterSpacing = (-0.2).sp,
     ),
     titleMedium = TextStyle(
         fontFamily = fontFamily,
@@ -85,12 +86,12 @@ fun appTypography(fontFamily: FontFamily = FontFamily.Serif) = Typography(
         letterSpacing = 0.1.sp,
     ),
 
-    // === Body: 正文 / 列表主文字 (iOS Body ~17sp) ===
+    // === Body: 正文 / 列表主文字 ===
     bodyLarge = TextStyle(
         fontFamily = fontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 17.sp,
-        lineHeight = 24.sp,
+        fontSize = 16.sp,
+        lineHeight = 22.sp,
         letterSpacing = 0.3.sp,
     ),
     bodyMedium = TextStyle(

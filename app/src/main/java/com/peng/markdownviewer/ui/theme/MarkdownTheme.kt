@@ -30,23 +30,23 @@ fun appMarkdownColor(isDark: Boolean): MarkdownColors = markdownColor(
 )
 
 @Composable
-fun appMarkdownTypography(baseFontSize: TextUnit = 16.sp, fontFamily: FontFamily = FontFamily.Serif): MarkdownTypography {
-    val scale = baseFontSize.value / 16f
+fun appMarkdownTypography(baseFontSize: TextUnit = 15.sp, fontFamily: FontFamily = FontFamily.Serif): MarkdownTypography {
+    val scale = baseFontSize.value / 15f
     return markdownTypography(
-        h1 = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 28.sp * scale, lineHeight = 36.sp * scale),
-        h2 = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 24.sp * scale, lineHeight = 32.sp * scale),
-        h3 = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.SemiBold, fontSize = 22.sp * scale, lineHeight = 28.sp * scale),
-        h4 = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.SemiBold, fontSize = 20.sp * scale, lineHeight = 26.sp * scale),
-        h5 = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.SemiBold, fontSize = 18.sp * scale, lineHeight = 24.sp * scale),
-        h6 = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp * scale, lineHeight = 22.sp * scale),
-        text = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Normal, fontSize = baseFontSize, lineHeight = baseFontSize * 1.5f),
-        code = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Normal, fontSize = 14.sp * scale, lineHeight = 20.sp * scale),
-        inlineCode = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Normal, fontSize = 14.sp * scale, lineHeight = 20.sp * scale),
-        paragraph = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Normal, fontSize = baseFontSize, lineHeight = baseFontSize * 1.5f),
-        quote = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Normal, fontSize = baseFontSize, lineHeight = baseFontSize * 1.5f),
-        ordered = TextStyle(fontFamily = fontFamily, fontSize = baseFontSize, lineHeight = baseFontSize * 1.5f),
-        bullet = TextStyle(fontFamily = fontFamily, fontSize = baseFontSize, lineHeight = baseFontSize * 1.5f),
-        list = TextStyle(fontFamily = fontFamily, fontSize = baseFontSize, lineHeight = baseFontSize * 1.5f),
+        h1 = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 24.sp * scale, lineHeight = 32.sp * scale),
+        h2 = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Bold, fontSize = 21.sp * scale, lineHeight = 29.sp * scale),
+        h3 = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.SemiBold, fontSize = 19.sp * scale, lineHeight = 26.sp * scale),
+        h4 = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.SemiBold, fontSize = 17.sp * scale, lineHeight = 24.sp * scale),
+        h5 = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.SemiBold, fontSize = 16.sp * scale, lineHeight = 22.sp * scale),
+        h6 = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.SemiBold, fontSize = 15.sp * scale, lineHeight = 21.sp * scale),
+        text = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Normal, fontSize = baseFontSize, lineHeight = baseFontSize * 1.45f),
+        code = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Normal, fontSize = 13.sp * scale, lineHeight = 19.sp * scale),
+        inlineCode = TextStyle(fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Normal, fontSize = 13.sp * scale, lineHeight = 19.sp * scale),
+        paragraph = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Normal, fontSize = baseFontSize, lineHeight = baseFontSize * 1.45f),
+        quote = TextStyle(fontFamily = fontFamily, fontWeight = FontWeight.Normal, fontSize = baseFontSize, lineHeight = baseFontSize * 1.45f),
+        ordered = TextStyle(fontFamily = fontFamily, fontSize = baseFontSize, lineHeight = baseFontSize * 1.45f),
+        bullet = TextStyle(fontFamily = fontFamily, fontSize = baseFontSize, lineHeight = baseFontSize * 1.45f),
+        list = TextStyle(fontFamily = fontFamily, fontSize = baseFontSize, lineHeight = baseFontSize * 1.45f),
     )
 }
 

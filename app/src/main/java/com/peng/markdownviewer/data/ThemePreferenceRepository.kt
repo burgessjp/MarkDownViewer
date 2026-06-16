@@ -11,11 +11,11 @@ enum class ThemeMode {
 }
 
 enum class FontSize(val markdownSp: Float, val plainTextSp: Float, val label: String) {
-    SMALL(13f, 11f, "小"),
-    SMALL_MEDIUM(15f, 13f, "偏小"),
-    DEFAULT(16f, 14f, "默认"),
-    MEDIUM_LARGE(18f, 16f, "偏大"),
-    LARGE(20f, 18f, "大")
+    SMALL(12f, 10f, "小"),
+    SMALL_MEDIUM(14f, 12f, "偏小"),
+    DEFAULT(15f, 13f, "默认"),
+    MEDIUM_LARGE(17f, 15f, "偏大"),
+    LARGE(19f, 17f, "大")
 }
 
 enum class AppFont(val displayName: String) {

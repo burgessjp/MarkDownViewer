@@ -32,19 +32,10 @@ fun FloatingActionBar(
     actions: List<FloatingAction>,
     modifier: Modifier = Modifier,
 ) {
-    val surfaceColor = MaterialTheme.colorScheme.surface
-    val isSurfaceDark = surfaceColor.red + surfaceColor.green + surfaceColor.blue < 1.5f
-
-    val barBackgroundColor = if (isSurfaceDark) {
-        Color(0xFF1C1C1E).copy(alpha = 0.85f)
-    } else {
-        Color.White.copy(alpha = 0.85f)
-    }
-    val dividerColor = if (isSurfaceDark) {
-        Color.White.copy(alpha = 0.1f)
-    } else {
-        Color.Black.copy(alpha = 0.1f)
-    }
+    // Floating bar uses a translucent version of the surface container so it
+    // follows the theme (white in light, #1C1C1E in dark) without manual parity.
+    val barBackgroundColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.85f)
+    val dividerColor = MaterialTheme.colorScheme.outlineVariant
 
     Box(
         modifier = modifier

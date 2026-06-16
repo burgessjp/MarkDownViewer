@@ -16,14 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.Code
-import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.PhoneAndroid
-import androidx.compose.material.icons.rounded.TextFields
-import androidx.compose.material.icons.rounded.Title
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -46,6 +38,7 @@ import com.peng.markdownviewer.data.AppFont
 import com.peng.markdownviewer.data.FontSize
 import com.peng.markdownviewer.data.ThemeMode
 import com.peng.markdownviewer.ui.component.IosGroupedCard
+import com.peng.markdownviewer.ui.icon.AppIcons
 import com.peng.markdownviewer.ui.component.IosGroupedItem
 import com.peng.markdownviewer.ui.component.IosInlineAppBar
 import com.peng.markdownviewer.ui.theme.fontFamily
@@ -71,7 +64,7 @@ fun SettingsScreen(
             navigationIcon = {
                 IconButton(onClick = onNavigateBack) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        imageVector = AppIcons.ArrowLeft,
                         contentDescription = "返回",
                         tint = MaterialTheme.colorScheme.primary,
                     )
@@ -94,21 +87,21 @@ fun SettingsScreen(
 
             IosGroupedCard {
                 IosThemeOption(
-                    icon = Icons.Rounded.PhoneAndroid,
+                    icon = AppIcons.DeviceMobile,
                     label = "跟随系统",
                     selected = themeMode == ThemeMode.SYSTEM,
                     onClick = { themeViewModel.setThemeMode(ThemeMode.SYSTEM) },
                     showDivider = true,
                 )
                 IosThemeOption(
-                    icon = Icons.Rounded.LightMode,
+                    icon = AppIcons.Sun,
                     label = "浅色模式",
                     selected = themeMode == ThemeMode.LIGHT,
                     onClick = { themeViewModel.setThemeMode(ThemeMode.LIGHT) },
                     showDivider = true,
                 )
                 IosThemeOption(
-                    icon = Icons.Rounded.DarkMode,
+                    icon = AppIcons.Moon,
                     label = "深色模式",
                     selected = themeMode == ThemeMode.DARK,
                     onClick = { themeViewModel.setThemeMode(ThemeMode.DARK) },
@@ -209,9 +202,9 @@ private fun FontSelectionRow(
     onFontChange: (AppFont) -> Unit
 ) {
     val fonts = listOf(
-        Triple(AppFont.SERIF, Icons.Rounded.Title, "衬线"),
-        Triple(AppFont.SANS_SERIF, Icons.Rounded.TextFields, "无衬线"),
-        Triple(AppFont.MONOSPACE, Icons.Rounded.Code, "等宽"),
+        Triple(AppFont.SERIF, AppIcons.TextT, "衬线"),
+        Triple(AppFont.SANS_SERIF, AppIcons.TextAa, "无衬线"),
+        Triple(AppFont.MONOSPACE, AppIcons.Code, "等宽"),
     )
 
     Row(

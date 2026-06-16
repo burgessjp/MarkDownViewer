@@ -2,7 +2,6 @@ package com.peng.markdownviewer.ui.screen
 
 import android.Manifest
 import android.content.Intent
-import android.graphics.Color as AndroidColor
 import android.os.Build
 import android.graphics.Typeface
 import android.util.TypedValue
@@ -29,20 +28,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material.icons.automirrored.rounded.Article
-import androidx.compose.material.icons.automirrored.rounded.List
-import androidx.compose.material.icons.rounded.Code
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Save
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.ui.graphics.Color
-import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -85,6 +73,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.peng.markdownviewer.data.AppFont
 import com.peng.markdownviewer.data.ThemeMode
 import com.peng.markdownviewer.ui.theme.typeface
+import com.peng.markdownviewer.ui.icon.AppIcons
 import kotlinx.coroutines.launch
 import com.peng.markdownviewer.ui.component.FloatingActionBar
 import com.peng.markdownviewer.ui.component.FloatingAction
@@ -118,8 +107,10 @@ fun ViewerScreen(
         ThemeMode.SYSTEM -> systemDark
     }
 
-    val backgroundColor = if (isDark) AndroidColor.parseColor("#0E0E0E") else AndroidColor.parseColor("#FAFAFA")
-    val textColor = if (isDark) AndroidColor.parseColor("#E8E6E3") else AndroidColor.parseColor("#1A1A1A")
+    // Reading-surface colors sourced from the theme so the viewer matches the rest
+    // of the app (list, settings). Converted to Android int for TextView / image export.
+    val backgroundColor = MaterialTheme.colorScheme.background.toArgb()
+    val textColor = MaterialTheme.colorScheme.onBackground.toArgb()
 
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
@@ -204,7 +195,7 @@ fun ViewerScreen(
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            imageVector = AppIcons.ArrowLeft,
                             contentDescription = "返回",
                             tint = MaterialTheme.colorScheme.primary,
                         )
@@ -215,7 +206,7 @@ fun ViewerScreen(
                         Box {
                             IconButton(onClick = { menuExpanded = true }) {
                                 Icon(
-                                    imageVector = Icons.Rounded.MoreVert,
+                                    imageVector = AppIcons.DotsThreeVertical,
                                     contentDescription = "更多选项",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -243,7 +234,7 @@ fun ViewerScreen(
                                         },
                                         leadingIcon = {
                                             Icon(
-                                                imageVector = Icons.Rounded.ContentCopy,
+                                                imageVector = AppIcons.Copy,
                                                 contentDescription = null
                                             )
                                         }
@@ -266,7 +257,7 @@ fun ViewerScreen(
                                         },
                                         leadingIcon = {
                                             Icon(
-                                                imageVector = Icons.Rounded.Save,
+                                                imageVector = AppIcons.FloppyDisk,
                                                 contentDescription = null
                                             )
                                         }
@@ -280,7 +271,7 @@ fun ViewerScreen(
                                         },
                                         leadingIcon = {
                                             Icon(
-                                                imageVector = Icons.Rounded.Share,
+                                                imageVector = AppIcons.ShareNetwork,
                                                 contentDescription = null
                                             )
                                         }
@@ -294,7 +285,7 @@ fun ViewerScreen(
                                     },
                                     leadingIcon = {
                                         Icon(
-                                            imageVector = Icons.AutoMirrored.Rounded.Send,
+                                            imageVector = AppIcons.PaperPlaneTilt,
                                             contentDescription = null
                                         )
                                     }
@@ -430,7 +421,7 @@ fun ViewerScreen(
                         add(FloatingAction(
                             icon = {
                                 Icon(
-                                    imageVector = if (isFavorited) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                    imageVector = if (isFavorited) AppIcons.Star else AppIcons.StarBorder,
                                     contentDescription = if (isFavorited) "取消收藏" else "收藏",
                                     tint = if (isFavorited) Color(0xFFFFB300) else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -442,7 +433,7 @@ fun ViewerScreen(
                             add(FloatingAction(
                                 icon = {
                                     Icon(
-                                        imageVector = if (showRawSource) Icons.AutoMirrored.Rounded.Article else Icons.Rounded.Code,
+                                        imageVector = if (showRawSource) AppIcons.Article else AppIcons.Code,
                                         contentDescription = if (showRawSource) "查看渲染" else "查看原文",
                                     )
                                 },
@@ -454,7 +445,7 @@ fun ViewerScreen(
                             add(FloatingAction(
                                 icon = {
                                     Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.List,
+                                        imageVector = AppIcons.List,
                                         contentDescription = "目录",
                                     )
                                 },
@@ -465,7 +456,7 @@ fun ViewerScreen(
                         add(FloatingAction(
                             icon = {
                                 Icon(
-                                    imageVector = Icons.Rounded.Share,
+                                    imageVector = AppIcons.ShareNetwork,
                                     contentDescription = "分享",
                                 )
                             },

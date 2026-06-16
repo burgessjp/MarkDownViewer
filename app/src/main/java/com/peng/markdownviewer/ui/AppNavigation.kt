@@ -18,7 +18,6 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.peng.markdownviewer.data.db.HistoryEntity
-import com.peng.markdownviewer.ui.screen.HomeScreen
 import com.peng.markdownviewer.ui.screen.LibraryScreen
 import com.peng.markdownviewer.ui.screen.SettingsScreen
 import com.peng.markdownviewer.ui.screen.ViewerScreen
@@ -47,7 +46,6 @@ fun AppNavigation(
     val context = LocalContext.current
 
     val uiState by markdownViewModel.uiState.collectAsState()
-    val historyRecords by historyViewModel.historyRecords.collectAsState()
     var openedFromHistory by remember { mutableStateOf(false) }
 
     // Handle file access errors from history
@@ -58,7 +56,7 @@ fun AppNavigation(
             if (uri != null) historyViewModel.deleteByUri(uri.toString())
             openedFromHistory = false
             markdownViewModel.reset()
-            navController.popBackStack(Routes.HOME, false)
+            navController.popBackStack(Routes.LIBRARY, false)
         }
     }
 
@@ -107,19 +105,18 @@ fun AppNavigation(
         }
     }
 
-    val startDestination = if (initialUri != null) Routes.VIEWER else Routes.HOME
+    val startDestination = if (initialUri != null) Routes.VIEWER else Routes.LIBRARY
 
     NavHost(
         navController = navController,
         startDestination = startDestination
     ) {
-        composable(Routes.HOME) {
-            HomeScreen(
+        composable(Routes.LIBRARY) {
+            LibraryScreen(
+                libraryViewModel = libraryViewModel,
+                onOpenRecord = openRecord,
                 onOpenFile = openFilePicker,
-                onNavigateToLibrary = { navController.navigate(Routes.LIBRARY) },
                 onNavigateToSettings = { navController.navigate(Routes.SETTINGS) },
-                recentRecords = historyRecords.take(3),
-                onOpenRecord = openRecord
             )
         }
 
@@ -129,25 +126,18 @@ fun AppNavigation(
                 onNavigateBack = {
                     markdownViewModel.reset()
                     if (!navController.popBackStack()) {
-                        navController.navigate(Routes.HOME) {
-                            popUpTo(Routes.HOME) { inclusive = true }
+                        navController.navigate(Routes.LIBRARY) {
+                            popUpTo(Routes.LIBRARY) { inclusive = true }
                         }
                     }
                 }
             )
         }
 
-        composable(Routes.LIBRARY) {
-            LibraryScreen(
-                libraryViewModel = libraryViewModel,
-                onOpenRecord = openRecord,
-                onNavigateBack = { navController.popBackStack() }
-            )
-        }
-
         composable(Routes.SETTINGS) {
             SettingsScreen(
                 themeViewModel = themeViewModel,
+                onDeleteAll = { libraryViewModel.deleteAll() },
                 onNavigateBack = { navController.popBackStack() }
             )
         }

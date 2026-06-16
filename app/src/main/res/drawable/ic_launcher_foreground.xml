@@ -31,19 +31,19 @@
         <!-- Markdown # symbol in theme color -->
         <!-- Vertical bar left -->
         <path
-            android:fillColor="#2AABEE"
+            android:fillColor="#007AFF"
             android:pathData="M24,24 C24,23.17 24.67,22.5 25.5,22.5 C26.33,22.5 27,23.17 27,24 L27,38 C27,38.83 26.33,39.5 25.5,39.5 C24.67,39.5 24,38.83 24,38 Z" />
         <!-- Vertical bar right -->
         <path
-            android:fillColor="#2AABEE"
+            android:fillColor="#007AFF"
             android:pathData="M32,24 C32,23.17 32.67,22.5 33.5,22.5 C34.33,22.5 35,23.17 35,24 L35,38 C35,38.83 34.33,39.5 33.5,39.5 C32.67,39.5 32,38.83 32,38 Z" />
         <!-- Horizontal bar top -->
         <path
-            android:fillColor="#2AABEE"
+            android:fillColor="#007AFF"
             android:pathData="M23,27.5 L36,27.5 C36.83,27.5 37.5,28.17 37.5,29 C37.5,29.83 36.83,30.5 36,30.5 L23,30.5 C22.17,30.5 21.5,29.83 21.5,29 C21.5,28.17 22.17,27.5 23,27.5 Z" />
         <!-- Horizontal bar bottom -->
         <path
-            android:fillColor="#2AABEE"
+            android:fillColor="#007AFF"
             android:pathData="M23,33.5 L36,33.5 C36.83,33.5 37.5,34.17 37.5,35 C37.5,35.83 36.83,36.5 36,36.5 L23,36.5 C22.17,36.5 21.5,35.83 21.5,35 C21.5,34.17 22.17,33.5 23,33.5 Z" />
 
         <!-- Text lines representing content -->
@@ -63,9 +63,9 @@
         <!-- Eye icon (viewer) - positioned at bottom right of document -->
         <!-- Eye shape -->
         <path
-            android:fillColor="#2AABEE"
+            android:fillColor="#007AFF"
             android:pathData="M48,42 C48,42 44.5,37 39.5,37 C34.5,37 31,42 31,42 C31,42 34.5,47 39.5,47 C44.5,47 48,42 48,42 Z"
-            android:strokeColor="#2AABEE"
+            android:strokeColor="#007AFF"
             android:strokeWidth="0" />
         <!-- Eye pupil -->
         <path
@@ -73,7 +73,7 @@
             android:pathData="M39.5,39 C37.84,39 36.5,40.34 36.5,42 C36.5,43.66 37.84,45 39.5,45 C41.16,45 42.5,43.66 42.5,42 C42.5,40.34 41.16,39 39.5,39 Z" />
         <!-- Eye inner pupil -->
         <path
-            android:fillColor="#2AABEE"
+            android:fillColor="#007AFF"
             android:pathData="M39.5,40.2 C38.51,40.2 37.7,41.01 37.7,42 C37.7,42.99 38.51,43.8 39.5,43.8 C40.49,43.8 41.3,42.99 41.3,42 C41.3,41.01 40.49,40.2 39.5,40.2 Z" />
     </group>
 </vector>

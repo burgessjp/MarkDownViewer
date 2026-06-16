@@ -133,7 +133,12 @@ fun LibraryScreen(
             )
         },
     ) { paddingValues ->
-        if (documents.isEmpty()) {
+        // 是否激活了任何筛选：区分"库真空"与"筛选无结果"。
+        // 只有库真空闲时才显示引导空状态；筛选无结果保留筛选条，列表区显示"无匹配"。
+        val hasActiveFilter = showFavoritesOnly || selectedTagIds.isNotEmpty() || searchQuery.isNotBlank()
+        val isLibraryEmpty = documents.isEmpty() && !hasActiveFilter
+
+        if (isLibraryEmpty) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -241,6 +246,22 @@ fun LibraryScreen(
                                 onSwipeDelete = { deleteTarget = docWithTags.document },
                             )
                         }
+                    }
+                }
+            }
+            if (documents.isEmpty()) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 48.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "没有匹配的文档",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
             }

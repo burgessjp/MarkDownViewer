@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -54,8 +55,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.peng.markdownviewer.data.db.HistoryEntity
 import com.peng.markdownviewer.data.db.TagEntity
@@ -73,7 +78,7 @@ import com.peng.markdownviewer.viewmodel.DocumentWithTags
 import com.peng.markdownviewer.viewmodel.LibraryViewModel
 import com.peng.markdownviewer.viewmodel.SortMode
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(
     libraryViewModel: LibraryViewModel,
@@ -94,6 +99,9 @@ fun LibraryScreen(
     var menuDoc by remember { mutableStateOf<DocumentWithTags?>(null) }
     var menuOpened by remember { mutableStateOf(false) }
     var sortMenuOpened by remember { mutableStateOf(false) }
+    // 长按菜单相对其默认锚点的横/纵向偏移，让菜单跟随手指位置而非固定贴左边。
+    var menuOffsetX by remember { mutableStateOf(0f) }
+    var menuOffsetY by remember { mutableStateOf(0f) }
 
     if (deleteTarget != null) {
         val target = deleteTarget!!
@@ -204,15 +212,28 @@ fun LibraryScreen(
                         DocumentCardItem(
                             docWithTags = docWithTags,
                             showDivider = index > 0,
+                            isMenuActive = menuOpened && menuDoc?.document?.id == docWithTags.document.id,
+                            menuOffsetX = with(LocalDensity.current) { menuOffsetX.toDp() },
+                            menuOffsetY = with(LocalDensity.current) { menuOffsetY.toDp() },
+                            onMenuDismiss = { menuOpened = false },
                             onClick = { onOpenRecord(docWithTags.document) },
-                            onLongClick = {
+                            onLongClick = { x, y ->
                                 menuDoc = docWithTags
+                                menuOffsetX = x
+                                menuOffsetY = y
                                 menuOpened = true
                             },
                             onToggleFavorite = {
                                 libraryViewModel.toggleFavorite(docWithTags.document.id)
                             },
                             onSwipeDelete = { deleteTarget = docWithTags.document },
+                            menuSections = documentMenuSections(
+                                docWithTags,
+                                onOpen = onOpenRecord,
+                                onToggleFavorite = libraryViewModel::toggleFavorite,
+                                onManageTags = { tagSheetDocument = it },
+                                onDelete = { deleteTarget = it },
+                            ),
                         )
                     }
                 }
@@ -224,15 +245,28 @@ fun LibraryScreen(
                     DocumentCardItem(
                         docWithTags = docWithTags,
                         showDivider = index > 0,
+                        isMenuActive = menuOpened && menuDoc?.document?.id == docWithTags.document.id,
+                        menuOffsetX = with(LocalDensity.current) { menuOffsetX.toDp() },
+                        menuOffsetY = with(LocalDensity.current) { menuOffsetY.toDp() },
+                        onMenuDismiss = { menuOpened = false },
                         onClick = { onOpenRecord(docWithTags.document) },
-                        onLongClick = {
+                        onLongClick = { x, y ->
                             menuDoc = docWithTags
+                            menuOffsetX = x
+                            menuOffsetY = y
                             menuOpened = true
                         },
                         onToggleFavorite = {
                             libraryViewModel.toggleFavorite(docWithTags.document.id)
                         },
                         onSwipeDelete = { deleteTarget = docWithTags.document },
+                        menuSections = documentMenuSections(
+                            docWithTags,
+                            onOpen = onOpenRecord,
+                            onToggleFavorite = libraryViewModel::toggleFavorite,
+                            onManageTags = { tagSheetDocument = it },
+                            onDelete = { deleteTarget = it },
+                        ),
                     )
                 }
             }
@@ -255,38 +289,54 @@ fun LibraryScreen(
             item { Spacer(modifier = Modifier.height(24.dp)) }
         }
     }
+    // 长按 context menu 现在由被长按的那一行内部承载（见 DocumentRow）：
+    // 菜单的 DropdownMenu 锚点天然落在该行左上角，再叠加触摸点的本地坐标偏移，
+    // 即可让菜单跟随手指位置，且不受列表滚动/顶栏高度影响。这里只持有状态。
+}
 
-    // 长按 context menu
-    DocumentContextMenu(
-        expanded = menuOpened,
-        onDismiss = { menuOpened = false },
-        title = menuDoc?.document?.fileName ?: "",
-        sections = menuDoc?.let { doc ->
+/**
+ * 构造某个文档的 context menu 分组。提取为独立函数，供被长按的行在内部渲染菜单时复用。
+ */
+@Composable
+private fun documentMenuSections(
+    doc: DocumentWithTags,
+    onOpen: (HistoryEntity) -> Unit,
+    onToggleFavorite: (Long) -> Unit,
+    onManageTags: (DocumentWithTags) -> Unit,
+    onDelete: (HistoryEntity) -> Unit,
+): List<DocumentMenuSection> {
+    // iOS 风格的功能色：每个操作一个语义色，用于菜单图标圆角衬底 + 图标 tint。
+    val openColor = MaterialTheme.colorScheme.primary          // 蓝
+    val shareColor = MaterialTheme.colorScheme.primary          // 蓝
+    val favoriteColor = MaterialTheme.colorScheme.tertiary      // 黄/橙
+    val tagColor = MaterialTheme.colorScheme.secondary          // 紫
+    return listOf(
+        DocumentMenuSection(
             listOf(
-                DocumentMenuSection(
-                    listOf(
-                        DocumentMenuItem("打开阅读", AppIcons.Article) { onOpenRecord(doc.document) },
-                        DocumentMenuItem("分享", AppIcons.PaperPlaneTilt) { /* 文档分享待接 ShareRepository */ },
-                    ),
-                ),
-                DocumentMenuSection(
-                    listOf(
-                        DocumentMenuItem(
-                            if (doc.document.isFavorited) "取消收藏" else "添加收藏",
-                            AppIcons.Star,
-                        ) { libraryViewModel.toggleFavorite(doc.document.id) },
-                        DocumentMenuItem("管理标签", AppIcons.Tag) { tagSheetDocument = doc },
-                    ),
-                ),
-                DocumentMenuSection(
-                    listOf(
-                        DocumentMenuItem("删除", AppIcons.Trash, tint = MaterialTheme.colorScheme.error) {
-                            deleteTarget = doc.document
-                        },
-                    ),
-                ),
-            )
-        } ?: emptyList(),
+                DocumentMenuItem("打开阅读", AppIcons.Article, accentColor = openColor) { onOpen(doc.document) },
+                DocumentMenuItem("分享", AppIcons.PaperPlaneTilt, accentColor = shareColor) { /* 文档分享待接 ShareRepository */ },
+            ),
+        ),
+        DocumentMenuSection(
+            listOf(
+                DocumentMenuItem(
+                    if (doc.document.isFavorited) "取消收藏" else "添加收藏",
+                    AppIcons.Star,
+                    accentColor = favoriteColor,
+                ) { onToggleFavorite(doc.document.id) },
+                DocumentMenuItem("管理标签", AppIcons.Tag, accentColor = tagColor) { onManageTags(doc) },
+            ),
+        ),
+        DocumentMenuSection(
+            listOf(
+                DocumentMenuItem(
+                    "删除",
+                    AppIcons.Trash,
+                    accentColor = MaterialTheme.colorScheme.error,
+                    destructive = true,
+                ) { onDelete(doc.document) },
+            ),
+        ),
     )
 }
 
@@ -413,28 +463,30 @@ private fun SortBar(
     onSortDismiss: () -> Unit,
     onSortSelect: (SortMode) -> Unit,
 ) {
-    Box {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onSortClick)
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("$count 个文档", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("$count 个文档", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        // 把 DropdownMenu 放进一个仅包裹"按时间▾"标签的 Box，使菜单锚点跟随
+        // 标签位置（行右端），而不是默认锚定到整行左边缘——避免菜单总出现在左边。
+        Box {
             Text(
                 text = "按${sortModeLabel(sortMode)} ▾",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.clickable(onClick = onSortClick),
             )
-        }
-        DropdownMenu(expanded = sortMenuOpened, onDismissRequest = onSortDismiss) {
-            SortMode.values().forEach { mode ->
-                DropdownMenuItem(
-                    text = { Text(sortModeLabel(mode)) },
-                    onClick = { onSortSelect(mode) },
-                )
+            DropdownMenu(expanded = sortMenuOpened, onDismissRequest = onSortDismiss) {
+                SortMode.values().forEach { mode ->
+                    DropdownMenuItem(
+                        text = { Text(sortModeLabel(mode)) },
+                        onClick = { onSortSelect(mode) },
+                    )
+                }
             }
         }
     }
@@ -454,14 +506,24 @@ private fun sortModeLabel(mode: SortMode): String = when (mode) {
 private fun DocumentCardItem(
     docWithTags: DocumentWithTags,
     showDivider: Boolean,
+    isMenuActive: Boolean,
+    menuOffsetX: Dp,
+    menuOffsetY: Dp,
+    onMenuDismiss: () -> Unit,
+    menuSections: List<DocumentMenuSection>,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
+    onLongClick: (x: Float, y: Float) -> Unit,
     onToggleFavorite: () -> Unit,
     onSwipeDelete: () -> Unit,
 ) {
     IosGroupedCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 3.dp)) {
         DocumentRow(
             docWithTags = docWithTags,
+            isMenuActive = isMenuActive,
+            menuOffsetX = menuOffsetX,
+            menuOffsetY = menuOffsetY,
+            onMenuDismiss = onMenuDismiss,
+            menuSections = menuSections,
             onClick = onClick,
             onLongClick = onLongClick,
             onToggleFavorite = onToggleFavorite,
@@ -474,18 +536,47 @@ private fun DocumentCardItem(
 @Composable
 private fun DocumentRow(
     docWithTags: DocumentWithTags,
+    isMenuActive: Boolean,
+    menuOffsetX: Dp,
+    menuOffsetY: Dp,
+    onMenuDismiss: () -> Unit,
+    menuSections: List<DocumentMenuSection>,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
+    onLongClick: (x: Float, y: Float) -> Unit,
     onToggleFavorite: () -> Unit,
     onSwipeDelete: () -> Unit,
 ) {
     val record = docWithTags.document
     val context = LocalContext.current
     SwipeToDeleteRow(onDelete = onSwipeDelete) {
+        // 记录最近一次按下的本地坐标。combinedClickable 的 onLongClick 不回传坐标，
+        // 这里用一个只观察、不消费事件的 pointerInput 在按下时捕获位置，再交给
+        // combinedClickable 触发实际的点击/长按——这样既保留了原本与外层滑动删除
+        // 共存的长按行为，又能拿到触摸点坐标用于菜单定位。
+        var lastDownX by remember { mutableStateOf(0f) }
+        var lastDownY by remember { mutableStateOf(0f) }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .pointerInput(Unit) {
+                    // 用 Initial pass 在任何手势消费者之前观察到按下事件，
+                    // 确保即使外层 anchoredDraggable / combinedClickable 后续消费了
+                    // 手势，这里也能先拿到准确的按下坐标。
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val change = event.changes.firstOrNull() ?: continue
+                            if (change.pressed && !change.previousPressed) {
+                                lastDownX = change.position.x
+                                lastDownY = change.position.y
+                            }
+                        }
+                    }
+                }
+                .combinedClickable(
+                    onClick = onClick,
+                    onLongClick = { onLongClick(lastDownX, lastDownY) },
+                )
                 .padding(horizontal = 16.dp, vertical = 13.dp),
             verticalAlignment = Alignment.Top,
         ) {
@@ -535,6 +626,18 @@ private fun DocumentRow(
                     .size(20.dp)
                     .clip(CircleShape)
                     .clickable(onClick = onToggleFavorite),
+            )
+        }
+        // 长按菜单由本行承载。DropdownMenu 的弹窗位置由其锚点 composable 在屏幕上的
+        // 位置决定——给锚点套一层按触摸坐标偏移的 Box，弹窗便落在手指附近，且不受列表
+        // 滚动/顶栏高度影响。注意：直接给 DropdownMenu 内容加 Modifier.offset 只会平移
+        // 弹窗内部、不会改变弹窗窗口位置，所以偏移必须加在锚点 Box 上。
+        Box(modifier = Modifier.offset(x = menuOffsetX, y = menuOffsetY)) {
+            DocumentContextMenu(
+                expanded = isMenuActive,
+                onDismiss = onMenuDismiss,
+                title = record.fileName,
+                sections = menuSections,
             )
         }
     }

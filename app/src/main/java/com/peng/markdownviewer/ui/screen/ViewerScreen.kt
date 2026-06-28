@@ -437,11 +437,11 @@ fun ViewerScreen(
                                         contentDescription = if (showRawSource) "查看渲染" else "查看原文",
                                     )
                                 },
-                                label = "源码",
+                                label = if (showRawSource) "预览" else "源码",
                                 onClick = { showRawSource = !showRawSource },
                             ))
                         }
-                        if (uiState is MarkdownUiState.Success && !showRawSource && headings.isNotEmpty()) {
+                        if (uiState is MarkdownUiState.Success && headings.isNotEmpty()) {
                             add(FloatingAction(
                                 icon = {
                                     Icon(

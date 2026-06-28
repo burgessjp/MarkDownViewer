@@ -602,16 +602,23 @@ private fun DocumentRow(
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
                         docWithTags.tags.take(4).forEach { tag ->
+                            // 用标签自身颜色做淡填充，使其与卡片背景拉开区分度；
+                            // 文字用同色加深，保证可读性。圆点保留作强化标识。
+                            val tagColor = Color(tag.color)
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(10.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                    .background(tagColor.copy(alpha = 0.16f))
                                     .padding(horizontal = 7.dp, vertical = 2.dp),
                             ) {
-                                Box(modifier = Modifier.size(6.dp).background(Color(tag.color), CircleShape))
+                                Box(modifier = Modifier.size(6.dp).background(tagColor, CircleShape))
                                 Spacer(modifier = Modifier.width(3.dp))
-                                Text(tag.name, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    tag.name,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = tagColor,
+                                )
                             }
                         }
                     }

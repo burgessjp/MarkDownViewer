@@ -42,6 +42,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.peng.markdownviewer.data.AppFont
 import com.peng.markdownviewer.data.FontSize
 import com.peng.markdownviewer.data.ThemeMode
+import com.peng.markdownviewer.ui.component.IosChevron
 import com.peng.markdownviewer.ui.component.IosGroupedCard
 import com.peng.markdownviewer.ui.icon.AppIcons
 import com.peng.markdownviewer.ui.component.IosGroupedItem
@@ -185,11 +186,7 @@ fun SettingsScreen(
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.weight(1f),
                     )
-                    Text(
-                        text = "›",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                    )
+                    IosChevron()
                 }
             }
 
@@ -226,10 +223,11 @@ private fun IosThemeOption(
             modifier = Modifier.weight(1f),
         )
         if (selected) {
-            Text(
-                text = "✓",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
+            Icon(
+                imageVector = AppIcons.Check,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(18.dp),
             )
         }
     }

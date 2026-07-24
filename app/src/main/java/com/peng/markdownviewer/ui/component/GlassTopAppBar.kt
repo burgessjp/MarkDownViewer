@@ -13,49 +13,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-
-@Composable
-fun IosLargeTitleAppBar(
-    sectionLabel: String,
-    title: String,
-    modifier: Modifier = Modifier,
-    applyStatusBarPadding: Boolean = true,
-    actions: @Composable RowScope.() -> Unit = {},
-) {
-    Column(modifier = modifier.fillMaxWidth().then(if (applyStatusBarPadding) Modifier.statusBarsPadding() else Modifier)) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(96.dp)
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                if (sectionLabel.isNotEmpty()) {
-                    Text(
-                        text = sectionLabel,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.displayLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-            }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                content = actions,
-            )
-        }
-        HorizontalDivider(
-            thickness = 0.5.dp,
-            color = MaterialTheme.colorScheme.outlineVariant,
-        )
-    }
-}
 
 @Composable
 fun IosInlineAppBar(
@@ -79,6 +38,7 @@ fun IosInlineAppBar(
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.weight(1f),
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
             Row(
                 verticalAlignment = Alignment.CenterVertically,

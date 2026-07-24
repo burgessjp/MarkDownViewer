@@ -2,7 +2,6 @@ package com.peng.markdownviewer.ui.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -18,14 +17,11 @@ import com.mikepenz.markdown.model.MarkdownTypography
 import com.mikepenz.markdown.model.markdownDimens
 import com.mikepenz.markdown.model.markdownPadding
 
-val BlockQuoteColorLight = Color(0xFF007AFF)
-val BlockQuoteColorDark = Color(0xFF0A84FF)
-
 @Composable
-fun appMarkdownColor(isDark: Boolean): MarkdownColors = markdownColor(
+fun appMarkdownColor(): MarkdownColors = markdownColor(
     text = MaterialTheme.colorScheme.onBackground,
-    codeBackground = if (isDark) Color.Black else Color(0xFFF0F0F0),
-    inlineCodeBackground = if (isDark) Color.Black else Color(0xFFF0F0F0),
+    codeBackground = MaterialTheme.colorScheme.surfaceContainerHigh,
+    inlineCodeBackground = MaterialTheme.colorScheme.surfaceContainerHigh,
     dividerColor = MaterialTheme.colorScheme.outlineVariant,
 )
 

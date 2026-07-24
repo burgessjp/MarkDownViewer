@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 /**
@@ -32,7 +33,7 @@ import androidx.compose.ui.unit.dp
  *
  * 与默认 Material3 菜单的差异：
  * - 更宽（[MenuWidth]）、更大圆角、更舒展的内边距，匹配 app 的 iOS 分组卡片观感。
- * - 每个操作项的图标带圆角方块衬底 + 功能色（蓝=打开/分享，黄=收藏，紫=标签，红=删除），
+ * - 每个操作项的图标带圆角方块衬底 + 功能色（蓝=打开/分享，橙=收藏，紫=标签，红=删除），
  *   取代默认统一灰色图标，更接近 iOS 的彩色操作菜单。
  * - 分隔线更细更淡，组间留白拉开。
  *
@@ -49,9 +50,26 @@ fun DocumentContextMenu(
     DropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
+        shape = RoundedCornerShape(MenuCornerRadius),
         modifier = Modifier.width(MenuWidth),
     ) {
         Column(modifier = Modifier.padding(vertical = MenuVerticalPadding)) {
+            if (title.isNotEmpty()) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = ItemHorizontalPadding),
+                )
+                Spacer(modifier = Modifier.height(MenuVerticalPadding))
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outline.copy(alpha = DividerAlpha),
+                    thickness = DividerThickness,
+                )
+                Spacer(modifier = Modifier.height(SectionSpacing))
+            }
             sections.forEachIndexed { index, section ->
                 if (index > 0) {
                     Spacer(modifier = Modifier.height(SectionSpacing))
@@ -120,6 +138,7 @@ data class DocumentMenuItem(
 
 // --- 度量常量（dp）---
 private val MenuWidth = 176.dp
+private val MenuCornerRadius = 14.dp
 private val MenuVerticalPadding = 4.dp
 private val SectionSpacing = 4.dp
 private const val DividerAlpha = 0.08f

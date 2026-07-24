@@ -59,7 +59,7 @@ fun IosGroupedItem(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 11.dp),
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         content = content,
     )
@@ -114,10 +114,11 @@ fun IosDocumentIcon(
 
 @Composable
 fun IosChevron() {
-    Text(
-        text = "›",
-        style = MaterialTheme.typography.titleLarge,
-        color = MaterialTheme.colorScheme.outlineVariant,
+    Icon(
+        imageVector = AppIcons.CaretRight,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.outline,
+        modifier = Modifier.size(16.dp),
     )
 }
 

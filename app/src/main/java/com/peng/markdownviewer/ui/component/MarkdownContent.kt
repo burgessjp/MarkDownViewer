@@ -108,7 +108,7 @@ fun MarkdownContent(
             Markdown(
                 content = markdown,
                 modifier = modifier.padding(horizontal = 16.dp),
-                colors = appMarkdownColor(isDark),
+                colors = appMarkdownColor(),
                 typography = appMarkdownTypography(baseFontSize = fontSize.markdownSp.sp, fontFamily = appFont.fontFamily),
                 padding = appMarkdownPadding(),
                 dimens = appMarkdownDimens(),

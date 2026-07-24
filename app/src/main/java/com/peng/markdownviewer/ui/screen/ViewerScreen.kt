@@ -405,7 +405,7 @@ fun ViewerScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.3f)),
+                        .background(Color.Black.copy(alpha = 0.3f)),
                     contentAlignment = Alignment.Center
                 ) {
                     CircularProgressIndicator(
@@ -423,7 +423,7 @@ fun ViewerScreen(
                                 Icon(
                                     imageVector = if (isFavorited) AppIcons.Star else AppIcons.StarBorder,
                                     contentDescription = if (isFavorited) "取消收藏" else "收藏",
-                                    tint = if (isFavorited) Color(0xFFFFB300) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    tint = if (isFavorited) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             },
                             label = "收藏",

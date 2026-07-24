@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -58,12 +58,13 @@ fun FloatingActionBar(
                     Box(
                         modifier = Modifier
                             .width(0.5.dp)
+                            .height(36.dp)
                             .background(dividerColor)
                     )
                 }
                 Box(
                     modifier = Modifier
-                        .size(48.dp, 44.dp)
+                        .size(48.dp, 48.dp)
                         .clip(RoundedCornerShape(20.dp))
                         .clickable(onClick = action.onClick),
                     contentAlignment = Alignment.Center,
@@ -71,17 +72,12 @@ fun FloatingActionBar(
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
-                        modifier = Modifier.fillMaxSize(),
                     ) {
                         Box(
-                            modifier = Modifier
-                                .size(20.dp)
-                                .clip(RoundedCornerShape(4.dp)),
+                            modifier = Modifier.size(18.dp),
                             contentAlignment = Alignment.Center,
                         ) {
-                            Box(modifier = Modifier.size(18.dp)) {
-                                action.icon()
-                            }
+                            action.icon()
                         }
                         Text(
                             text = action.label,

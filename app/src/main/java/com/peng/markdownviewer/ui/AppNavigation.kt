@@ -28,7 +28,6 @@ import com.peng.markdownviewer.viewmodel.MarkdownViewModel
 import com.peng.markdownviewer.viewmodel.ThemeViewModel
 
 object Routes {
-    const val HOME = "home"
     const val VIEWER = "viewer"
     const val SETTINGS = "settings"
     const val LIBRARY = "library"

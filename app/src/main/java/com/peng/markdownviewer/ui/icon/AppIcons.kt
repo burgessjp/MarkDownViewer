@@ -886,22 +886,59 @@ object AppIcons {
     } }
 
     val Tag: ImageVector by lazy { buildIcon("Tag", autoMirror = false) {
-                moveTo(243.31f, 68.85f)
-                lineTo(187.15f, 12.69f)
-                arcTo(14.16f, 14.16f, 0f, false, false, 177.13f, 8.54f)
-                lineTo(38.93f, 8.14f)
-                arcTo(14.14f, 14.14f, 0f, false, false, 24.82f, 22.29f)
-                lineTo(24.48f, 160.52f)
-                arcTo(14f, 14f, 0f, false, false, 28.61f, 170.48f)
-                lineTo(172.23f, 314.1f)
-                arcTo(14.14f, 14.14f, 0f, false, false, 192.23f, 314.1f)
-                lineTo(288.5f, 217.83f)
-                arcTo(14.14f, 14.14f, 0f, false, false, 288.5f, 197.83f)
-                lineTo(150.56f, 59.89f)
+                // phosphor-icons/core tag-light, viewBox 0 0 256 256
+                moveTo(241.91f, 137.42f)
+                lineTo(142.59f, 38.1f)
+                arcToRelative(13.94f, 13.94f, 0f, false, false, -9.9f, -4.1f)
+                horizontalLineTo(40f)
+                arcToRelative(6f, 6f, 0f, false, false, -6f, 6f)
+                verticalLineToRelative(92.69f)
+                arcToRelative(13.94f, 13.94f, 0f, false, false, 4.1f, 9.9f)
+                lineToRelative(99.32f, 99.32f)
+                arcToRelative(14f, 14f, 0f, false, false, 19.8f, 0f)
+                lineToRelative(84.69f, -84.69f)
+                arcTo(14f, 14f, 0f, false, false, 241.91f, 137.42f)
                 close()
-                moveTo(82.5f, 82.5f)
-                arcTo(14f, 14f, 0f, true, true, 82.5f, 110.5f)
-                arcTo(14f, 14f, 0f, false, true, 82.5f, 82.5f)
+                moveTo(233.42f, 148.73f)
+                lineToRelative(-84.69f, 84.69f)
+                arcToRelative(2f, 2f, 0f, false, true, -2.83f, 0f)
+                lineTo(46.59f, 134.1f)
+                arcToRelative(2f, 2f, 0f, false, true, -0.59f, -1.41f)
+                verticalLineTo(46f)
+                horizontalLineToRelative(86.69f)
+                arcToRelative(2f, 2f, 0f, false, true, 1.41f, 0.59f)
+                lineToRelative(99.32f, 99.31f)
+                arcTo(2f, 2f, 0f, false, true, 233.42f, 148.73f)
+                close()
+                moveTo(94f, 84f)
+                arcTo(10f, 10f, 0f, true, true, 84f, 74f)
+                arcTo(10f, 10f, 0f, false, true, 94f, 84f)
+                close()
+    } }
+
+    val Check: ImageVector by lazy { buildIcon("Check", autoMirror = false) {
+                // phosphor-icons/core check-light, viewBox 0 0 256 256
+                moveTo(228.24f, 76.24f)
+                lineToRelative(-128f, 128f)
+                arcToRelative(6f, 6f, 0f, false, true, -8.48f, 0f)
+                lineToRelative(-56f, -56f)
+                arcToRelative(6f, 6f, 0f, true, true, 8.48f, -8.48f)
+                lineTo(96f, 191.51f)
+                lineTo(219.76f, 67.76f)
+                arcToRelative(6f, 6f, 0f, false, true, 8.48f, 8.48f)
+                close()
+    } }
+
+    val CaretRight: ImageVector by lazy { buildIcon("CaretRight", autoMirror = false) {
+                // phosphor-icons/core caret-right-light, viewBox 0 0 256 256
+                moveTo(180.24f, 132.24f)
+                lineToRelative(-80f, 80f)
+                arcToRelative(6f, 6f, 0f, false, true, -8.48f, -8.48f)
+                lineTo(167.51f, 128f)
+                lineTo(91.76f, 52.24f)
+                arcToRelative(6f, 6f, 0f, false, true, 8.48f, -8.48f)
+                lineToRelative(80f, 80f)
+                arcTo(6f, 6f, 0f, false, true, 180.24f, 132.24f)
                 close()
     } }
 

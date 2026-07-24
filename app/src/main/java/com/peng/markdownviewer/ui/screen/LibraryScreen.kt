@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,7 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,7 +44,6 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -60,6 +60,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.peng.markdownviewer.data.db.HistoryEntity
@@ -69,6 +71,7 @@ import com.peng.markdownviewer.ui.component.DocumentMenuItem
 import com.peng.markdownviewer.ui.component.DocumentMenuSection
 import com.peng.markdownviewer.ui.component.IosDocumentIcon
 import com.peng.markdownviewer.ui.component.IosGroupedCard
+import com.peng.markdownviewer.ui.component.IosInlineAppBar
 import com.peng.markdownviewer.ui.component.IosSectionHeader
 import com.peng.markdownviewer.ui.component.SwipeToDeleteRow
 import com.peng.markdownviewer.ui.icon.AppIcons
@@ -78,7 +81,6 @@ import com.peng.markdownviewer.viewmodel.DocumentWithTags
 import com.peng.markdownviewer.viewmodel.LibraryViewModel
 import com.peng.markdownviewer.viewmodel.SortMode
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(
     libraryViewModel: LibraryViewModel,
@@ -154,11 +156,21 @@ fun LibraryScreen(
                     .padding(paddingValues),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    text = "还没有文档\n点右上角「＋」打开文件",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        imageVector = AppIcons.FolderOpen,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(56.dp),
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = "还没有文档\n点右上角「＋」打开文件",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                }
             }
             return@Scaffold
         }
@@ -205,13 +217,12 @@ fun LibraryScreen(
                     }
                     val bucketTimestamps = group.timestamps.toSet()
                     val bucketDocs = documents.filter { it.document.timestamp in bucketTimestamps }
-                    itemsIndexed(
+                    items(
                         items = bucketDocs,
-                        key = { _, d -> "doc_${d.document.id}" },
-                    ) { index, docWithTags ->
+                        key = { "doc_${it.document.id}" },
+                    ) { docWithTags ->
                         DocumentCardItem(
                             docWithTags = docWithTags,
-                            showDivider = index > 0,
                             isMenuActive = menuOpened && menuDoc?.document?.id == docWithTags.document.id,
                             menuOffsetX = with(LocalDensity.current) { menuOffsetX.toDp() },
                             menuOffsetY = with(LocalDensity.current) { menuOffsetY.toDp() },
@@ -238,13 +249,12 @@ fun LibraryScreen(
                     }
                 }
             } else {
-                itemsIndexed(
+                items(
                     items = documents,
-                    key = { _, d -> "doc_${d.document.id}" },
-                ) { index, docWithTags ->
+                    key = { "doc_${it.document.id}" },
+                ) { docWithTags ->
                     DocumentCardItem(
                         docWithTags = docWithTags,
-                        showDivider = index > 0,
                         isMenuActive = menuOpened && menuDoc?.document?.id == docWithTags.document.id,
                         menuOffsetX = with(LocalDensity.current) { menuOffsetX.toDp() },
                         menuOffsetY = with(LocalDensity.current) { menuOffsetY.toDp() },
@@ -308,7 +318,7 @@ private fun documentMenuSections(
     // iOS 风格的功能色：每个操作一个语义色，用于菜单图标圆角衬底 + 图标 tint。
     val openColor = MaterialTheme.colorScheme.primary          // 蓝
     val shareColor = MaterialTheme.colorScheme.primary          // 蓝
-    val favoriteColor = MaterialTheme.colorScheme.tertiary      // 黄/橙
+    val favoriteColor = MaterialTheme.colorScheme.tertiary      // 橙
     val tagColor = MaterialTheme.colorScheme.secondary          // 紫
     return listOf(
         DocumentMenuSection(
@@ -340,19 +350,13 @@ private fun documentMenuSections(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LibraryTopBar(
     onOpenFile: () -> Unit,
     onNavigateToSettings: () -> Unit,
 ) {
-    TopAppBar(
-        title = {
-            Text(
-                text = "文档库",
-                style = MaterialTheme.typography.headlineMedium.copy(fontWeight = FontWeight.Bold),
-            )
-        },
+    IosInlineAppBar(
+        title = "文档库",
         actions = {
             IconButton(onClick = onOpenFile) {
                 Icon(AppIcons.Plus, contentDescription = "打开文件", tint = MaterialTheme.colorScheme.primary)
@@ -374,6 +378,11 @@ private fun SearchAndFilters(
     selectedTagIds: Set<Long>,
     onToggleTag: (Long) -> Unit,
 ) {
+    val chipColors = FilterChipDefaults.filterChipColors(
+        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+        selectedLabelColor = MaterialTheme.colorScheme.primary,
+        selectedLeadingIconColor = MaterialTheme.colorScheme.primary,
+    )
     Column(modifier = Modifier.padding(horizontal = 16.dp)) {
         OutlinedTextField(
             value = searchQuery,
@@ -391,8 +400,8 @@ private fun SearchAndFilters(
             singleLine = true,
             shape = RoundedCornerShape(10.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.12f),
-                unfocusedContainerColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.12f),
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 focusedBorderColor = Color.Transparent,
                 unfocusedBorderColor = Color.Transparent,
                 cursorColor = MaterialTheme.colorScheme.primary,
@@ -409,6 +418,7 @@ private fun SearchAndFilters(
                 label = { Text("全部") },
                 shape = RoundedCornerShape(16.dp),
                 border = BorderStroke(0.dp, Color.Transparent),
+                colors = chipColors,
             )
             FilterChip(
                 selected = showFavoritesOnly,
@@ -419,6 +429,7 @@ private fun SearchAndFilters(
                 },
                 shape = RoundedCornerShape(16.dp),
                 border = BorderStroke(0.dp, Color.Transparent),
+                colors = chipColors,
             )
         }
         if (allTags.isNotEmpty()) {
@@ -447,6 +458,7 @@ private fun SearchAndFilters(
                         },
                         shape = RoundedCornerShape(16.dp),
                         border = BorderStroke(0.dp, Color.Transparent),
+                        colors = chipColors,
                     )
                 }
             }
@@ -466,7 +478,7 @@ private fun SortBar(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -474,13 +486,24 @@ private fun SortBar(
         // 把 DropdownMenu 放进一个仅包裹"按时间▾"标签的 Box，使菜单锚点跟随
         // 标签位置（行右端），而不是默认锚定到整行左边缘——避免菜单总出现在左边。
         Box {
-            Text(
-                text = "按${sortModeLabel(sortMode)} ▾",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.clickable(onClick = onSortClick),
-            )
-            DropdownMenu(expanded = sortMenuOpened, onDismissRequest = onSortDismiss) {
+            Box(
+                modifier = Modifier
+                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onSortClick),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "按${sortModeLabel(sortMode)} ▾",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            DropdownMenu(
+                expanded = sortMenuOpened,
+                onDismissRequest = onSortDismiss,
+                shape = RoundedCornerShape(14.dp),
+            ) {
                 SortMode.values().forEach { mode ->
                     DropdownMenuItem(
                         text = { Text(sortModeLabel(mode)) },
@@ -505,7 +528,6 @@ private fun sortModeLabel(mode: SortMode): String = when (mode) {
 @Composable
 private fun DocumentCardItem(
     docWithTags: DocumentWithTags,
-    showDivider: Boolean,
     isMenuActive: Boolean,
     menuOffsetX: Dp,
     menuOffsetY: Dp,
@@ -577,15 +599,16 @@ private fun DocumentRow(
                     onClick = onClick,
                     onLongClick = { onLongClick(lastDownX, lastDownY) },
                 )
-                .padding(horizontal = 16.dp, vertical = 13.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.Top,
         ) {
-            IosDocumentIcon(fileName = record.fileName, modifier = Modifier.padding(top = 1.dp))
+            IosDocumentIcon(fileName = record.fileName)
             Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(
                     text = record.fileName,
                     style = MaterialTheme.typography.bodyLarge,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 val sizeStr = if (record.fileSize > 0) Formatter.formatShortFileSize(context, record.fileSize) else ""
                 val timeStr = DateUtils.getRelativeTimeSpanString(
@@ -598,8 +621,9 @@ private fun DocumentRow(
                 )
                 if (docWithTags.tags.isNotEmpty()) {
                     Row(
-                        modifier = Modifier.padding(top = 6.dp),
-                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        modifier = Modifier.padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
                         docWithTags.tags.take(4).forEach { tag ->
                             // 用标签自身颜色做淡填充，使其与卡片背景拉开区分度；
@@ -610,30 +634,38 @@ private fun DocumentRow(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(10.dp))
                                     .background(tagColor.copy(alpha = 0.16f))
-                                    .padding(horizontal = 7.dp, vertical = 2.dp),
+                                    .padding(horizontal = 8.dp, vertical = 2.dp),
                             ) {
-                                Box(modifier = Modifier.size(6.dp).background(tagColor, CircleShape))
-                                Spacer(modifier = Modifier.width(3.dp))
+                                Box(modifier = Modifier.size(8.dp).background(tagColor, CircleShape))
+                                Spacer(modifier = Modifier.width(4.dp))
                                 Text(
                                     tag.name,
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = tagColor,
+                                    color = tagTextColor(tagColor),
                                 )
                             }
+                        }
+                        if (docWithTags.tags.size > 4) {
+                            Text(
+                                text = "+${docWithTags.tags.size - 4}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     }
                 }
             }
-            Icon(
-                imageVector = if (record.isFavorited) AppIcons.Star else AppIcons.StarBorder,
-                contentDescription = if (record.isFavorited) "取消收藏" else "收藏",
-                tint = if (record.isFavorited) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outlineVariant,
-                modifier = Modifier
-                    .padding(top = 3.dp)
-                    .size(20.dp)
-                    .clip(CircleShape)
-                    .clickable(onClick = onToggleFavorite),
-            )
+            IconButton(
+                onClick = onToggleFavorite,
+                modifier = Modifier.align(Alignment.Top),
+            ) {
+                Icon(
+                    imageVector = if (record.isFavorited) AppIcons.Star else AppIcons.StarBorder,
+                    contentDescription = if (record.isFavorited) "取消收藏" else "收藏",
+                    tint = if (record.isFavorited) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
         // 长按菜单由本行承载。DropdownMenu 的弹窗位置由其锚点 composable 在屏幕上的
         // 位置决定——给锚点套一层按触摸坐标偏移的 Box，弹窗便落在手指附近，且不受列表
@@ -647,6 +679,16 @@ private fun DocumentRow(
                 sections = menuSections,
             )
         }
+    }
+}
+
+/** 浅色标签（如黄色）直接作文字色对比度不足，按亮度压暗以保证可读。 */
+private fun tagTextColor(color: Color): Color {
+    val luma = 0.299f * color.red + 0.587f * color.green + 0.114f * color.blue
+    return if (luma > 0.7f) {
+        Color(color.red * 0.62f, color.green * 0.62f, color.blue * 0.62f)
+    } else {
+        color
     }
 }
 
@@ -717,7 +759,7 @@ private fun TagManagementSheet(
                     )
                     Box(
                         modifier = Modifier
-                            .size(12.dp)
+                            .size(8.dp)
                             .background(Color(tag.color), CircleShape)
                     )
                     Spacer(modifier = Modifier.width(8.dp))

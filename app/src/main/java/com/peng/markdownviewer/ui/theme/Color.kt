@@ -13,15 +13,17 @@ val DarkSurfaceContainerHighest = Color(0xFF3A3A3C)
 val DarkSurfaceVariant = Color(0xFF1C1C1E)
 val DarkOnSurfaceVariant = Color(0xFF8E8E93)
 val DarkPrimary = Color(0xFF0A84FF)
-val DarkPrimaryContainer = Color(0xFF0A84FF)
 val DarkOnPrimary = Color.White
-val DarkOnPrimaryContainer = Color.White
+val DarkPrimaryContainer = Color(0xFF123A5C)
+val DarkOnPrimaryContainer = Color(0xFFCFE5FF)
 val DarkSecondary = Color(0xFF5E5CE6)
 val DarkOnSecondary = Color.White
-val DarkSecondaryContainer = Color(0xFF2C2C2E)
-val DarkOnSecondaryContainer = Color(0xFFBDB5FF)
+val DarkSecondaryContainer = Color(0xFF123A5C)
+val DarkOnSecondaryContainer = Color(0xFFCFE5FF)
+val DarkTertiary = Color(0xFFFF9F0A)
+val DarkOnTertiary = Color.White
 val DarkOnSurface = Color(0xFFF2F2F7)
-val DarkOutline = Color.White.copy(alpha = 0.08f)
+val DarkOutline = Color.White.copy(alpha = 0.20f)
 val DarkOutlineVariant = Color.White.copy(alpha = 0.08f)
 val DarkSurfaceTint = Color(0xFF0A84FF)
 val DarkError = Color(0xFFFF453A)
@@ -40,15 +42,17 @@ val LightSurfaceContainerHighest = Color(0xFFD1D1D6)
 val LightSurfaceVariant = Color(0xFFFFFFFF)
 val LightOnSurfaceVariant = Color(0xFF8E8E93)
 val LightPrimary = Color(0xFF007AFF)
-val LightPrimaryContainer = Color(0xFF007AFF)
 val LightOnPrimary = Color.White
-val LightOnPrimaryContainer = Color.White
+val LightPrimaryContainer = Color(0xFFDCEAFF)
+val LightOnPrimaryContainer = Color(0xFF007AFF)
 val LightSecondary = Color(0xFF5856D6)
 val LightOnSecondary = Color.White
-val LightSecondaryContainer = Color(0xFFEDEDFC)
-val LightOnSecondaryContainer = Color(0xFF1C1C1E)
+val LightSecondaryContainer = Color(0xFFDCEAFF)
+val LightOnSecondaryContainer = Color(0xFF007AFF)
+val LightTertiary = Color(0xFFFF9500)
+val LightOnTertiary = Color.White
 val LightOnSurface = Color(0xFF1C1C1E)
-val LightOutline = Color.Black.copy(alpha = 0.08f)
+val LightOutline = Color.Black.copy(alpha = 0.20f)
 val LightOutlineVariant = Color.Black.copy(alpha = 0.08f)
 val LightSurfaceTint = Color(0xFF007AFF)
 val LightError = Color(0xFFFF3B30)
@@ -67,6 +71,8 @@ val DarkColorScheme = darkColorScheme(
     onSecondary = DarkOnSecondary,
     secondaryContainer = DarkSecondaryContainer,
     onSecondaryContainer = DarkOnSecondaryContainer,
+    tertiary = DarkTertiary,
+    onTertiary = DarkOnTertiary,
     background = DarkBackground,
     onBackground = DarkOnBackground,
     surface = DarkSurface,
@@ -95,6 +101,8 @@ val LightColorScheme = lightColorScheme(
     onSecondary = LightOnSecondary,
     secondaryContainer = LightSecondaryContainer,
     onSecondaryContainer = LightOnSecondaryContainer,
+    tertiary = LightTertiary,
+    onTertiary = LightOnTertiary,
     background = LightBackground,
     onBackground = LightOnBackground,
     surface = LightSurface,

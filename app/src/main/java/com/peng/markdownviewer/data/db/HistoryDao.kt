@@ -39,6 +39,30 @@ interface HistoryDao {
     @Query("UPDATE history SET isFavorited = NOT isFavorited WHERE id = :id")
     suspend fun toggleFavorite(id: Long)
 
+    @Query("UPDATE history SET isFavorited = :favorited WHERE id = :id")
+    suspend fun setFavorite(id: Long, favorited: Boolean)
+
     @Query("SELECT * FROM history WHERE isFavorited = 1 ORDER BY timestamp DESC")
     fun getFavorites(): Flow<List<HistoryEntity>>
+
+    @Query("UPDATE history SET scrollPosition = :position, contentLength = :length WHERE id = :id")
+    suspend fun updateReadingProgress(id: Long, position: Int, length: Int)
+
+    @Query("UPDATE history SET preview = :preview WHERE id = :id")
+    suspend fun updatePreview(id: Long, preview: String)
+
+    // --- FTS index maintenance ---
+
+    @Query("INSERT OR REPLACE INTO history_fts(rowid, fileName, content) VALUES (:docId, :fileName, :content)")
+    suspend fun upsertFts(docId: Long, fileName: String, content: String)
+
+    @Query("DELETE FROM history_fts WHERE rowid = :docId")
+    suspend fun deleteFts(docId: Long)
+
+    @Query("DELETE FROM history_fts")
+    suspend fun deleteAllFts()
+
+    /** 全部索引内容，供 Kotlin 侧子串搜索（兼容中文）。 */
+    @Query("SELECT rowid, fileName, content FROM history_fts")
+    suspend fun getAllFtsContent(): List<HistoryFtsContent>
 }

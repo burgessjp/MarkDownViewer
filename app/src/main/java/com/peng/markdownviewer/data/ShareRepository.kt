@@ -3,13 +3,10 @@ package com.peng.markdownviewer.data
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
-import android.view.View
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -17,75 +14,8 @@ import java.io.File
 class ShareRepository(private val context: Context) {
 
     companion object {
-        private const val MAX_HEIGHT = 100000
-        private const val CANVAS_MAX_HEIGHT = 16384
         private const val CACHE_DIR_NAME = "share_images"
         private const val SHARE_FILES_DIR_NAME = "share_files"
-    }
-
-    /**
-     * Capture an already-rendered View to a Bitmap.
-     * The view must have been measured and laid out (i.e., on-screen).
-     * Must be called from main thread.
-     */
-    fun captureBitmap(view: View, backgroundColor: Int): Result<Bitmap> {
-        return try {
-            captureSimpleView(view, backgroundColor)
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-
-    private fun captureSimpleView(view: View, backgroundColor: Int): Result<Bitmap> {
-        val width = view.width
-        val height = view.height
-
-        if (width <= 0 || height <= 0) {
-            return Result.failure(IllegalStateException("视图尚未渲染"))
-        }
-        if (height > MAX_HEIGHT) {
-            return Result.failure(IllegalStateException("文档过长，无法生成图片"))
-        }
-
-        val bitmap = if (height <= CANVAS_MAX_HEIGHT) {
-            val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.RGB_565)
-            val canvas = Canvas(bmp)
-            canvas.drawColor(backgroundColor)
-            view.draw(canvas)
-            bmp
-        } else {
-            renderChunked(view, width, height, backgroundColor)
-        }
-
-        return Result.success(bitmap)
-    }
-
-    private fun renderChunked(
-        view: View,
-        width: Int,
-        totalHeight: Int,
-        backgroundColor: Int
-    ): Bitmap {
-        val finalBitmap = Bitmap.createBitmap(width, totalHeight, Bitmap.Config.RGB_565)
-
-        var yOffset = 0
-        while (yOffset < totalHeight) {
-            val chunkHeight = minOf(CANVAS_MAX_HEIGHT, totalHeight - yOffset)
-            val chunk = Bitmap.createBitmap(width, chunkHeight, Bitmap.Config.RGB_565)
-            val chunkCanvas = Canvas(chunk)
-            chunkCanvas.drawColor(backgroundColor)
-            chunkCanvas.translate(0f, -yOffset.toFloat())
-            view.draw(chunkCanvas)
-
-            val pixels = IntArray(width * chunkHeight)
-            chunk.getPixels(pixels, 0, width, 0, 0, width, chunkHeight)
-            finalBitmap.setPixels(pixels, 0, width, 0, yOffset, width, chunkHeight)
-            chunk.recycle()
-
-            yOffset += chunkHeight
-        }
-
-        return finalBitmap
     }
 
     suspend fun saveBitmapToGallery(bitmap: Bitmap, fileName: String): Result<Uri> =
@@ -179,4 +109,52 @@ class ShareRepository(private val context: Context) {
                 Result.failure(e)
             }
         }
+
+    /** 批量复制到分享缓存目录（多选分享）。目录只清理一次，重名文件自动加序号。 */
+    suspend fun copyFilesToCache(sources: List<Pair<Uri, String>>): Result<List<Uri>> =
+        withContext(Dispatchers.IO) {
+            try {
+                val cacheDir = File(context.cacheDir, SHARE_FILES_DIR_NAME)
+                if (cacheDir.exists()) {
+                    cacheDir.listFiles()?.forEach { it.delete() }
+                } else {
+                    cacheDir.mkdirs()
+                }
+
+                val uris = mutableListOf<Uri>()
+                for ((sourceUri, fileName) in sources) {
+                    val file = findAvailableFile(cacheDir, fileName)
+                    context.contentResolver.openInputStream(sourceUri)?.use { input ->
+                        file.outputStream().use { output ->
+                            input.copyTo(output)
+                        }
+                    } ?: return@withContext Result.failure(IllegalStateException("无法读取文件: $fileName"))
+
+                    uris.add(
+                        androidx.core.content.FileProvider.getUriForFile(
+                            context,
+                            "${context.packageName}.fileprovider",
+                            file
+                        )
+                    )
+                }
+
+                Result.success(uris)
+            } catch (e: Exception) {
+                Result.failure(e)
+            }
+        }
+
+    private fun findAvailableFile(dir: File, fileName: String): File {
+        val candidate = File(dir, fileName)
+        if (!candidate.exists()) return candidate
+        val base = fileName.substringBeforeLast(".", fileName)
+        val ext = if (fileName.contains(".")) ".${fileName.substringAfterLast(".")}" else ""
+        var i = 1
+        while (true) {
+            val numbered = File(dir, "${base}_$i$ext")
+            if (!numbered.exists()) return numbered
+            i++
+        }
+    }
 }

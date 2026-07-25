@@ -72,6 +72,15 @@ fun AppNavigation(
         }
     }
 
+    // 运行中收到的新文件（onNewIntent，如微信再次分享）：加载后导航到查看器
+    LaunchedEffect(Unit) {
+        markdownViewModel.fileOpenRequests.collect {
+            navController.navigate(Routes.VIEWER) {
+                launchSingleTop = true
+            }
+        }
+    }
+
     // File picker
     val filePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()

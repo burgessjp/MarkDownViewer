@@ -1,7 +1,5 @@
 package com.peng.markdownviewer.ui.screen
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -11,21 +9,21 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -34,7 +32,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -42,15 +40,14 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.peng.markdownviewer.data.AppFont
 import com.peng.markdownviewer.data.FontSize
 import com.peng.markdownviewer.data.ThemeMode
-import com.peng.markdownviewer.ui.component.IosChevron
-import com.peng.markdownviewer.ui.component.IosGroupedCard
+import com.peng.markdownviewer.ui.component.FontSelectionRow
+import com.peng.markdownviewer.ui.component.FontSizeSlider
+import com.peng.markdownviewer.ui.component.ThemeModeSelector
 import com.peng.markdownviewer.ui.icon.AppIcons
-import com.peng.markdownviewer.ui.component.IosGroupedItem
-import com.peng.markdownviewer.ui.component.IosInlineAppBar
 import com.peng.markdownviewer.ui.theme.fontFamily
 import com.peng.markdownviewer.viewmodel.ThemeViewModel
-import kotlin.math.roundToInt
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     themeViewModel: ThemeViewModel = viewModel(),
@@ -81,82 +78,74 @@ fun SettingsScreen(
         )
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        IosInlineAppBar(
-            title = "设置",
-            navigationIcon = {
-                IconButton(onClick = onNavigateBack) {
-                    Icon(
-                        imageVector = AppIcons.ArrowLeft,
-                        contentDescription = "返回",
-                        tint = MaterialTheme.colorScheme.primary,
-                    )
-                }
-            },
-        )
-
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text("设置") },
+                navigationIcon = {
+                    IconButton(onClick = onNavigateBack) {
+                        Icon(
+                            imageVector = AppIcons.ArrowLeft,
+                            contentDescription = "返回",
+                        )
+                    }
+                },
+            )
+        },
+    ) { paddingValues ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
+                .padding(paddingValues)
                 .padding(horizontal = 16.dp)
         ) {
-            Spacer(modifier = Modifier.height(8.dp))
+            // === Appearance ===
+            SettingsSectionHeader("外观")
 
-            // === Appearance Section ===
-            SectionTitle("外观")
-            SectionSubtitle("自定义编辑器在你设备上的外观。")
-            Spacer(modifier = Modifier.height(12.dp))
-
-            IosGroupedCard {
-                IosThemeOption(
-                    icon = AppIcons.DeviceMobile,
-                    label = "跟随系统",
-                    selected = themeMode == ThemeMode.SYSTEM,
-                    onClick = { themeViewModel.setThemeMode(ThemeMode.SYSTEM) },
-                    showDivider = true,
-                )
-                IosThemeOption(
-                    icon = AppIcons.Sun,
-                    label = "浅色模式",
-                    selected = themeMode == ThemeMode.LIGHT,
-                    onClick = { themeViewModel.setThemeMode(ThemeMode.LIGHT) },
-                    showDivider = true,
-                )
-                IosThemeOption(
-                    icon = AppIcons.Moon,
-                    label = "深色模式",
-                    selected = themeMode == ThemeMode.DARK,
-                    onClick = { themeViewModel.setThemeMode(ThemeMode.DARK) },
-                    showDivider = false,
-                )
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text(
+                        text = "主题",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    ThemeModeSelector(
+                        themeMode = themeMode,
+                        onThemeModeChange = { themeViewModel.setThemeMode(it) },
+                    )
+                }
             }
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
-            // === Typography Section ===
-            SectionTitle("排版")
-            SectionSubtitle("调整阅读体验，让你更舒适。")
-            Spacer(modifier = Modifier.height(12.dp))
+            // === Typography ===
+            SettingsSectionHeader("排版")
 
-            // Font preview
             FontPreviewCard(appFont = appFont, fontSize = fontSize)
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Font size slider
-            FontSizeSlider(
-                fontSize = fontSize,
-                onFontSizeChange = { themeViewModel.setFontSize(it) }
-            )
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    FontSizeSlider(
+                        fontSize = fontSize,
+                        onFontSizeChange = { themeViewModel.setFontSize(it) }
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Font selection
             FontSelectionRow(
                 appFont = appFont,
                 onFontChange = { themeViewModel.setAppFont(it) }
@@ -164,30 +153,28 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // === Danger Zone ===
-            SectionTitle("数据")
-            Spacer(modifier = Modifier.height(12.dp))
+            // === Data ===
+            SettingsSectionHeader("数据")
 
-            IosGroupedCard {
-                IosGroupedItem(
-                    showDivider = false,
-                    onClick = { showClearAllDialog = true },
-                ) {
-                    Icon(
-                        imageVector = AppIcons.Trash,
-                        contentDescription = null,
-                        modifier = Modifier.size(22.dp),
-                        tint = MaterialTheme.colorScheme.error,
-                    )
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Text(
-                        text = "清空全部文档",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.weight(1f),
-                    )
-                    IosChevron()
-                }
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+            ) {
+                ListItem(
+                    headlineContent = {
+                        Text("清空全部文档", color = MaterialTheme.colorScheme.error)
+                    },
+                    leadingContent = {
+                        Icon(
+                            imageVector = AppIcons.Trash,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.error,
+                        )
+                    },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.clickable { showClearAllDialog = true },
+                )
             }
 
             Spacer(modifier = Modifier.height(32.dp))
@@ -196,120 +183,13 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun IosThemeOption(
-    icon: ImageVector,
-    label: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-    showDivider: Boolean,
-) {
-    IosGroupedItem(
-        showDivider = showDivider,
-        onClick = onClick,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier.size(22.dp),
-            tint = if (selected) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.width(12.dp))
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = if (selected) MaterialTheme.colorScheme.primary
-            else MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.weight(1f),
-        )
-        if (selected) {
-            Icon(
-                imageVector = AppIcons.Check,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(18.dp),
-            )
-        }
-    }
-}
-
-@Composable
-private fun SectionTitle(title: String) {
+private fun SettingsSectionHeader(title: String) {
     Text(
         text = title,
-        style = MaterialTheme.typography.headlineMedium,
-        color = MaterialTheme.colorScheme.onSurface,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
     )
-}
-
-@Composable
-private fun SectionSubtitle(subtitle: String) {
-    Text(
-        text = subtitle,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(top = 2.dp)
-    )
-}
-
-@Composable
-private fun FontSelectionRow(
-    appFont: AppFont,
-    onFontChange: (AppFont) -> Unit
-) {
-    val fonts = listOf(
-        Triple(AppFont.SERIF, AppIcons.TextT, "衬线"),
-        Triple(AppFont.SANS_SERIF, AppIcons.TextAa, "无衬线"),
-        Triple(AppFont.MONOSPACE, AppIcons.Code, "等宽"),
-    )
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        fonts.forEach { (font, icon, label) ->
-            val selected = appFont == font
-            val border = if (selected) {
-                BorderStroke(0.5.dp, MaterialTheme.colorScheme.primary)
-            } else {
-                null
-            }
-
-            Card(
-                shape = RoundedCornerShape(10.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                ),
-                border = border,
-                modifier = Modifier
-                    .weight(1f)
-                    .clickable { onFontChange(font) }
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                        tint = if (selected) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (selected) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
-        }
-    }
 }
 
 @Composable
@@ -317,34 +197,30 @@ private fun FontPreviewCard(appFont: AppFont, fontSize: FontSize) {
     val fontFamily = appFont.fontFamily
     val fontLabel = appFont.displayName + " · " + fontSize.label
 
-    Column {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "预览",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                letterSpacing = 2.sp
-            )
-            Text(
-                text = fontLabel,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        Card(
-            shape = RoundedCornerShape(10.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-            ),
-            modifier = Modifier.fillMaxWidth()
-        ) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        ),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "预览",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    letterSpacing = 2.sp
+                )
+                Text(
+                    text = fontLabel,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = "风急天高猿啸哀，\n渚清沙白鸟飞回。",
                 style = MaterialTheme.typography.bodyLarge.copy(
@@ -354,48 +230,8 @@ private fun FontPreviewCard(appFont: AppFont, fontSize: FontSize) {
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(24.dp)
+                    .padding(vertical = 16.dp)
             )
-        }
-    }
-}
-
-@Composable
-private fun FontSizeSlider(
-    fontSize: FontSize,
-    onFontSizeChange: (FontSize) -> Unit
-) {
-    val entries = FontSize.entries
-    val currentIndex = entries.indexOf(fontSize)
-
-    Column {
-        Slider(
-            value = currentIndex.toFloat(),
-            onValueChange = { value ->
-                val index = value.roundToInt().coerceIn(0, entries.lastIndex)
-                onFontSizeChange(entries[index])
-            },
-            valueRange = 0f..(entries.lastIndex).toFloat(),
-            steps = entries.size - 2,
-            colors = SliderDefaults.colors(
-                thumbColor = MaterialTheme.colorScheme.primary,
-                activeTrackColor = MaterialTheme.colorScheme.primary
-            ),
-            modifier = Modifier.fillMaxWidth()
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            entries.forEach { size ->
-                Text(
-                    text = size.label,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = if (size == fontSize) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center
-                )
-            }
         }
     }
 }

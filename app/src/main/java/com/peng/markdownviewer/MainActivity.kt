@@ -50,7 +50,7 @@ class MainActivity : ComponentActivity() {
                 )
                 true
             } catch (_: SecurityException) { false }
-            markdownViewModel.loadFile(it, persisted)
+            markdownViewModel.requestOpen(it, persisted)
         }
     }
 

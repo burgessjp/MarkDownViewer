@@ -2,11 +2,14 @@ package com.peng.markdownviewer.viewmodel
 
 import android.app.Application
 import android.net.Uri
+import com.peng.markdownviewer.data.ExportRepository
 import com.peng.markdownviewer.data.FileRepository
 import com.peng.markdownviewer.data.FileType
 import com.peng.markdownviewer.data.HistoryRepository
 import com.peng.markdownviewer.data.ReadResult
 import com.peng.markdownviewer.data.ShareRepository
+import com.peng.markdownviewer.data.db.HistoryDao
+import com.peng.markdownviewer.data.db.HistoryEntity
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -33,6 +36,8 @@ class MarkdownViewModelTest {
     private lateinit var fileRepository: FileRepository
     private lateinit var shareRepository: ShareRepository
     private lateinit var historyRepository: HistoryRepository
+    private lateinit var exportRepository: ExportRepository
+    private lateinit var historyDao: HistoryDao
     private lateinit var viewModel: MarkdownViewModel
     private val testDispatcher = StandardTestDispatcher()
     private val testUri: Uri = mockk(relaxed = true)
@@ -49,7 +54,13 @@ class MarkdownViewModelTest {
         fileRepository = mockk(relaxed = true)
         shareRepository = mockk(relaxed = true)
         historyRepository = mockk(relaxed = true)
-        viewModel = MarkdownViewModel(application, fileRepository, shareRepository, historyRepository, testDispatcher)
+        exportRepository = mockk(relaxed = true)
+        historyDao = mockk(relaxed = true)
+        viewModel = MarkdownViewModel(
+            application, fileRepository, shareRepository, historyRepository,
+            exportRepository, historyDao = historyDao,
+            ioDispatcher = testDispatcher
+        )
 
         every { testUri.toString() } returns "content://test/file.md"
     }
@@ -71,7 +82,7 @@ class MarkdownViewModelTest {
         every { fileRepository.readContent(testUri) } returns ReadResult("# Hello", "md5abc", 7)
         every { fileRepository.getFileDisplayName(testUri) } returns "test.md"
         coEvery { historyRepository.findByMd5(any()) } returns null
-        coEvery { historyRepository.addOrUpdateRecord(any(), any(), any(), any(), any()) } returns Unit
+        coEvery { historyRepository.addOrUpdateRecord(any(), any(), any(), any(), any(), any()) } returns Unit
 
         viewModel.loadFile(testUri, persisted = true)
         advanceUntilIdle()
@@ -87,7 +98,7 @@ class MarkdownViewModelTest {
         every { fileRepository.getFileType(testUri) } returns FileType.PLAIN_TEXT
         every { fileRepository.readContent(testUri) } returns ReadResult("plain text", "md5def", 10)
         every { fileRepository.getFileDisplayName(testUri) } returns "readme.txt"
-        coEvery { historyRepository.addOrUpdateRecord(any(), any(), any(), any(), any()) } returns Unit
+        coEvery { historyRepository.addOrUpdateRecord(any(), any(), any(), any(), any(), any()) } returns Unit
 
         viewModel.loadFile(testUri, persisted = true)
         advanceUntilIdle()
@@ -102,7 +113,7 @@ class MarkdownViewModelTest {
         every { fileRepository.getFileType(testUri) } returns FileType.PDF
         every { fileRepository.getFileDisplayName(testUri) } returns "doc.pdf"
         every { fileRepository.computeMd5(testUri) } returns Pair("md5pdf", 1024)
-        coEvery { historyRepository.addOrUpdateRecord(any(), any(), any(), any(), any()) } returns Unit
+        coEvery { historyRepository.addOrUpdateRecord(any(), any(), any(), any(), any(), any()) } returns Unit
 
         viewModel.loadFile(testUri, persisted = true)
         advanceUntilIdle()
@@ -131,7 +142,7 @@ class MarkdownViewModelTest {
         every { fileRepository.readContent(testUri) } returns ReadResult("# Test", "unique_md5", 6)
         every { fileRepository.getFileDisplayName(testUri) } returns "test.md"
         coEvery { historyRepository.findByMd5("unique_md5") } returns null
-        coEvery { historyRepository.addOrUpdateRecord(any(), any(), any(), any(), any()) } returns Unit
+        coEvery { historyRepository.addOrUpdateRecord(any(), any(), any(), any(), any(), any()) } returns Unit
 
         viewModel.loadFile(testUri, persisted = true)
         advanceUntilIdle()
@@ -142,7 +153,8 @@ class MarkdownViewModelTest {
                 fileName = "test.md",
                 contentMd5 = "unique_md5",
                 localCachePath = null,
-                fileSize = 6
+                fileSize = 6,
+                content = "# Test"
             )
         }
     }
@@ -161,7 +173,7 @@ class MarkdownViewModelTest {
         every { fileRepository.getFileType(testUri) } returns FileType.MARKDOWN
         every { fileRepository.readContent(testUri) } returns ReadResult("content", "md5", 7)
         every { fileRepository.getFileDisplayName(testUri) } returns "test.md"
-        coEvery { historyRepository.addOrUpdateRecord(any(), any(), any(), any(), any()) } returns Unit
+        coEvery { historyRepository.addOrUpdateRecord(any(), any(), any(), any(), any(), any()) } returns Unit
 
         viewModel.loadFile(testUri, persisted = true)
         advanceUntilIdle()
@@ -187,5 +199,74 @@ class MarkdownViewModelTest {
         val state = viewModel.shareState.value
         assertTrue(state is ShareState.Error)
         assertEquals("需要存储权限才能保存图片", (state as ShareState.Error).message)
+    }
+
+    private fun stubMarkdownLoad(md5: String) {
+        every { fileRepository.getFileType(testUri) } returns FileType.MARKDOWN
+        every { fileRepository.readContent(testUri) } returns ReadResult("# Test", md5, 6)
+        every { fileRepository.getFileDisplayName(testUri) } returns "test.md"
+        coEvery { historyRepository.findByMd5(md5) } returns null
+        coEvery { historyRepository.addOrUpdateRecord(any(), any(), any(), any(), any(), any()) } returns Unit
+    }
+
+    @Test
+    fun `loadFile restores saved reading progress from record`() = runTest(testDispatcher) {
+        stubMarkdownLoad("md5_progress")
+        coEvery { historyDao.findByUri("content://test/file.md") } returns HistoryEntity(
+            id = 7, uri = "content://test/file.md", fileName = "test.md",
+            contentMd5 = "md5_progress", timestamp = 1L,
+            scrollPosition = 100, contentLength = 1000,
+        )
+
+        viewModel.loadFile(testUri, persisted = true)
+        advanceUntilIdle()
+
+        assertEquals(ReadingProgress(100, 1000), viewModel.savedProgress.value)
+    }
+
+    @Test
+    fun `loadFile yields no progress when record has none`() = runTest(testDispatcher) {
+        stubMarkdownLoad("md5_no_progress")
+        coEvery { historyDao.findByUri("content://test/file.md") } returns HistoryEntity(
+            id = 8, uri = "content://test/file.md", fileName = "test.md",
+            contentMd5 = "md5_no_progress", timestamp = 1L,
+        )
+
+        viewModel.loadFile(testUri, persisted = true)
+        advanceUntilIdle()
+
+        assertEquals(null, viewModel.savedProgress.value)
+    }
+
+    @Test
+    fun `saveReadingProgress persists via repository for current record`() = runTest(testDispatcher) {
+        stubMarkdownLoad("md5_save")
+        coEvery { historyDao.findByUri("content://test/file.md") } returns HistoryEntity(
+            id = 9, uri = "content://test/file.md", fileName = "test.md",
+            contentMd5 = "md5_save", timestamp = 1L,
+        )
+
+        viewModel.loadFile(testUri, persisted = true)
+        advanceUntilIdle()
+        viewModel.saveReadingProgress(50, 500)
+        advanceUntilIdle()
+
+        coVerify { historyRepository.updateReadingProgress(9L, 50, 500) }
+    }
+
+    @Test
+    fun `saveReadingProgress ignores invalid max value`() = runTest(testDispatcher) {
+        stubMarkdownLoad("md5_save_zero")
+        coEvery { historyDao.findByUri("content://test/file.md") } returns HistoryEntity(
+            id = 10, uri = "content://test/file.md", fileName = "test.md",
+            contentMd5 = "md5_save_zero", timestamp = 1L,
+        )
+
+        viewModel.loadFile(testUri, persisted = true)
+        advanceUntilIdle()
+        viewModel.saveReadingProgress(50, 0)
+        advanceUntilIdle()
+
+        coVerify(exactly = 0) { historyRepository.updateReadingProgress(any(), any(), any()) }
     }
 }

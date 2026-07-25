@@ -28,23 +28,46 @@ class HistoryRepository(
         fileName: String,
         contentMd5: String,
         localCachePath: String?,
-        fileSize: Long
+        fileSize: Long,
+        content: String? = null
     ) {
         val existing = dao.findByMd5(contentMd5)
         if (existing != null) {
             dao.updateTimestamp(contentMd5, uri, System.currentTimeMillis())
+            if (content != null) {
+                dao.updatePreview(existing.id, makePreview(content))
+                dao.upsertFts(existing.id, fileName, content)
+            }
         } else {
-            dao.insert(
+            val id = dao.insert(
                 HistoryEntity(
                     uri = uri,
                     fileName = fileName,
                     contentMd5 = contentMd5,
                     localCachePath = localCachePath,
                     fileSize = fileSize,
-                    timestamp = System.currentTimeMillis()
+                    timestamp = System.currentTimeMillis(),
+                    preview = content?.let { makePreview(it) } ?: ""
                 )
             )
+            if (content != null && id > 0) {
+                dao.upsertFts(id, fileName, content)
+            }
         }
+    }
+
+    suspend fun updateReadingProgress(id: Long, position: Int, length: Int) {
+        dao.updateReadingProgress(id, position, length)
+    }
+
+    /** 列表摘要：前若干非空行去 Markdown 标记后拼接。 */
+    private fun makePreview(content: String): String {
+        return content.lineSequence()
+            .map { it.trim().trimStart('#', '>', '-', '*', '+').trim() }
+            .filter { it.isNotEmpty() && !it.startsWith("```") }
+            .take(4)
+            .joinToString(" ")
+            .take(300)
     }
 
     suspend fun findByMd5(contentMd5: String): HistoryEntity? {
@@ -53,6 +76,7 @@ class HistoryRepository(
 
     suspend fun deleteRecord(entity: HistoryEntity) {
         dao.delete(entity)
+        dao.deleteFts(entity.id)
         entity.localCachePath?.let { path ->
             withContext(Dispatchers.IO) {
                 File(path).delete()
@@ -64,6 +88,7 @@ class HistoryRepository(
     suspend fun deleteByUri(uri: String) {
         val entity = dao.findByUri(uri)
         dao.deleteByUri(uri)
+        entity?.let { dao.deleteFts(it.id) }
         entity?.localCachePath?.let { path ->
             withContext(Dispatchers.IO) {
                 File(path).delete()
@@ -75,6 +100,7 @@ class HistoryRepository(
     suspend fun deleteAll() {
         val records = dao.getAllOnce()
         dao.deleteAll()
+        dao.deleteAllFts()
 
         withContext(Dispatchers.IO) {
             val cacheDir = File(appContext.filesDir, "history_cache")

@@ -1,18 +1,18 @@
 ## ADDED Requirements
 
-### Requirement: Telegram 风格浅色主题
-系统 SHALL 提供以白色为主色调、蓝色（#2AABEE）为强调色的浅色主题，风格参考 Telegram。
+### Requirement: Material 3 浅色主题
+系统 SHALL 提供以品牌蓝（#007AFF 为 seed 展开的 tonal palette）为强调色的 Material 3 浅色主题。
 
 #### Scenario: 浅色主题外观
 - **WHEN** 应用处于浅色模式
-- **THEN** 背景为白色/浅灰，文字为深色，强调色元素（顶部栏、按钮、链接）使用 #2AABEE 蓝色
+- **THEN** 背景为近白中性色，文字为深色，强调色元素（按钮、链接、选中态）使用品牌蓝色调
 
 ### Requirement: 深色主题
 系统 SHALL 提供深色主题，使用深灰色背景和淡蓝色强调色，确保代码块和表格在深色模式下可读性良好。
 
 #### Scenario: 深色主题外观
 - **WHEN** 应用处于深色模式
-- **THEN** 背景为深灰色（如 #1C1C1E），文字为浅色，强调色使用淡蓝色调
+- **THEN** 背景为深灰色，文字为浅色，强调色使用淡蓝色调
 
 #### Scenario: 代码块深色适配
 - **WHEN** 深色模式下渲染代码块

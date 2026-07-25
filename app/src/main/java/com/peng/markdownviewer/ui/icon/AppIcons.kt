@@ -942,5 +942,33 @@ object AppIcons {
                 close()
     } }
 
+    val CaretUp: ImageVector by lazy { buildIcon("CaretUp", autoMirror = false) {
+                // phosphor-icons/core caret-up-light, viewBox 0 0 256 256
+                moveTo(212.24f, 164.24f)
+                arcToRelative(6f, 6f, 0f, false, true, -8.48f, 0f)
+                lineTo(128f, 88.49f)
+                lineTo(52.24f, 164.24f)
+                arcToRelative(6f, 6f, 0f, false, true, -8.48f, -8.48f)
+                lineToRelative(80f, -80f)
+                arcToRelative(6f, 6f, 0f, false, true, 8.48f, 0f)
+                lineToRelative(80f, 80f)
+                arcTo(6f, 6f, 0f, false, true, 212.24f, 164.24f)
+                close()
+    } }
+
+    val CaretDown: ImageVector by lazy { buildIcon("CaretDown", autoMirror = false) {
+                // phosphor-icons/core caret-down-light, viewBox 0 0 256 256
+                moveTo(212.24f, 100.24f)
+                arcToRelative(6f, 6f, 0f, false, false, -8.48f, 0f)
+                lineTo(128f, 175.51f)
+                lineTo(52.24f, 100.24f)
+                arcToRelative(6f, 6f, 0f, false, false, -8.48f, 8.48f)
+                lineToRelative(80f, 80f)
+                arcToRelative(6f, 6f, 0f, false, false, 8.48f, 0f)
+                lineToRelative(80f, -80f)
+                arcTo(6f, 6f, 0f, false, false, 212.24f, 100.24f)
+                close()
+    } }
+
 
 }

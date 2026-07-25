@@ -4,37 +4,59 @@ import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.net.Uri
 import android.os.ParcelFileDescriptor
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.collection.LruCache
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
+
+private const val DOUBLE_TAP_ZOOM = 2.5f
+private const val MAX_ZOOM = 5f
 
 @Composable
 fun PdfView(
@@ -43,6 +65,7 @@ fun PdfView(
 ) {
     val context = LocalContext.current
     val backgroundColor = MaterialTheme.colorScheme.background
+    val scope = rememberCoroutineScope()
 
     val pdfState = remember { mutableStateOf<PdfState?>(null) }
 
@@ -67,25 +90,78 @@ fun PdfView(
 
     val state = pdfState.value ?: return
 
-    var scale by remember { mutableFloatStateOf(1f) }
+    val listState = rememberLazyListState()
+    var containerSize by remember { mutableStateOf(IntSize.Zero) }
+
+    // --- 缩放/平移：捏合 + 双击（1x ↔ 2.5x 动画）---
+    val scale = remember { Animatable(1f) }
     var offset by remember { mutableStateOf(Offset.Zero) }
+
+    fun coerceOffset(o: Offset, s: Float): Offset {
+        if (s <= 1f || containerSize == IntSize.Zero) return Offset.Zero
+        val maxX = containerSize.width * (s - 1f) / 2f
+        val maxY = containerSize.height * (s - 1f) / 2f
+        return Offset(o.x.coerceIn(-maxX, maxX), o.y.coerceIn(-maxY, maxY))
+    }
+
     val transformState = rememberTransformableState { zoomChange, panChange, _ ->
-        scale = (scale * zoomChange).coerceIn(1f, 5f)
-        offset = if (scale == 1f) Offset.Zero else offset + panChange
+        scope.launch {
+            val newScale = (scale.value * zoomChange).coerceIn(1f, MAX_ZOOM)
+            scale.snapTo(newScale)
+            offset = coerceOffset(if (newScale == 1f) Offset.Zero else offset + panChange, newScale)
+        }
+    }
+
+    // --- 页码指示：滚动时显示，静止 2s 后淡出 ---
+    val currentPage by remember { derivedStateOf { listState.firstVisibleItemIndex + 1 } }
+    var pillVisible by remember { mutableStateOf(false) }
+    var showJumpDialog by remember { mutableStateOf(false) }
+
+    LaunchedEffect(listState.isScrollInProgress) {
+        if (listState.isScrollInProgress) {
+            pillVisible = true
+        } else {
+            delay(2000)
+            pillVisible = false
+        }
     }
 
     Box(
         modifier = modifier
             .fillMaxSize()
             .background(backgroundColor)
+            .onSizeChanged { containerSize = it }
     ) {
         LazyColumn(
+            state = listState,
             modifier = Modifier
                 .fillMaxSize()
+                .pointerInput(Unit) {
+                    detectTapGestures(
+                        onDoubleTap = { tap ->
+                            scope.launch {
+                                if (scale.value > 1f) {
+                                    scale.animateTo(1f, tween(250))
+                                    offset = Offset.Zero
+                                } else {
+                                    val target = DOUBLE_TAP_ZOOM
+                                    // 以双击点为中心放大
+                                    val center = Offset(
+                                        containerSize.width / 2f,
+                                        containerSize.height / 2f
+                                    )
+                                    val targetOffset = (center - tap) * (target - 1f)
+                                    offset = coerceOffset(targetOffset, target)
+                                    scale.animateTo(target, tween(250))
+                                }
+                            }
+                        }
+                    )
+                }
                 .transformable(state = transformState)
                 .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
+                    scaleX = scale.value
+                    scaleY = scale.value
                     translationX = offset.x
                     translationY = offset.y
                 },
@@ -104,6 +180,61 @@ fun PdfView(
                 }
             }
         }
+
+        // 页码 pill：点击弹出跳页
+        if (pillVisible || showJumpDialog) {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.92f),
+                shape = RoundedCornerShape(16.dp),
+                tonalElevation = 2.dp,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(16.dp)
+                    .clickable { showJumpDialog = true },
+            ) {
+                Text(
+                    text = "$currentPage / ${state.pageCount}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+        }
+    }
+
+    if (showJumpDialog) {
+        var target by remember { mutableFloatStateOf(currentPage.toFloat()) }
+        AlertDialog(
+            onDismissRequest = { showJumpDialog = false },
+            title = { Text("跳转到页面") },
+            text = {
+                Column {
+                    Text(
+                        text = "第 ${target.roundToInt()} 页 / 共 ${state.pageCount} 页",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    if (state.pageCount > 1) {
+                        Slider(
+                            value = target,
+                            onValueChange = { target = it },
+                            valueRange = 1f..state.pageCount.toFloat(),
+                            steps = state.pageCount - 2,
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showJumpDialog = false
+                    scope.launch {
+                        listState.scrollToItem(target.roundToInt() - 1)
+                    }
+                }) { Text("跳转") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showJumpDialog = false }) { Text("取消") }
+            },
+        )
     }
 }
 
@@ -117,7 +248,7 @@ private fun PdfPage(
 
     LaunchedEffect(pageIndex) {
         if (bitmap == null) {
-            bitmap = withContext(Dispatchers.IO) {
+            bitmap = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 pdfState.renderPage(pageIndex)
             }
         }

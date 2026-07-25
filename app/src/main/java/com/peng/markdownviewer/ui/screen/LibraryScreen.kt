@@ -1,7 +1,10 @@
 package com.peng.markdownviewer.ui.screen
 
+import android.content.Intent
 import android.text.format.DateUtils
 import android.text.format.Formatter
+import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -14,11 +17,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,7 +29,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -42,10 +44,14 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,39 +61,32 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.pointer.PointerEventPass
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.peng.markdownviewer.data.db.HistoryEntity
 import com.peng.markdownviewer.data.db.TagEntity
-import com.peng.markdownviewer.ui.component.DocumentContextMenu
-import com.peng.markdownviewer.ui.component.DocumentMenuItem
-import com.peng.markdownviewer.ui.component.DocumentMenuSection
-import com.peng.markdownviewer.ui.component.IosDocumentIcon
-import com.peng.markdownviewer.ui.component.IosGroupedCard
-import com.peng.markdownviewer.ui.component.IosInlineAppBar
-import com.peng.markdownviewer.ui.component.IosSectionHeader
-import com.peng.markdownviewer.ui.component.SwipeToDeleteRow
+import com.peng.markdownviewer.ui.component.DocumentTypeIcon
 import com.peng.markdownviewer.ui.icon.AppIcons
-import com.peng.markdownviewer.ui.util.DateBucket
 import com.peng.markdownviewer.ui.util.groupByDate
 import com.peng.markdownviewer.viewmodel.DocumentWithTags
+import com.peng.markdownviewer.viewmodel.LibraryEvent
 import com.peng.markdownviewer.viewmodel.LibraryViewModel
 import com.peng.markdownviewer.viewmodel.SortMode
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun LibraryScreen(
     libraryViewModel: LibraryViewModel,
     onOpenRecord: (HistoryEntity) -> Unit,
     onOpenFile: () -> Unit,
     onNavigateToSettings: () -> Unit,
-    onNavigateBack: () -> Unit = {},
 ) {
     val documents by libraryViewModel.documents.collectAsState()
     val allTags by libraryViewModel.allTags.collectAsState()
@@ -95,57 +94,146 @@ fun LibraryScreen(
     val searchQuery by libraryViewModel.searchQuery.collectAsState()
     val showFavoritesOnly by libraryViewModel.showFavoritesOnly.collectAsState()
     val sortMode by libraryViewModel.sortMode.collectAsState()
+    val selectedIds by libraryViewModel.selectedIds.collectAsState()
+    val selectionMode by libraryViewModel.selectionMode.collectAsState()
 
-    var deleteTarget by remember { mutableStateOf<HistoryEntity?>(null) }
-    var tagSheetDocument by remember { mutableStateOf<DocumentWithTags?>(null) }
-    var menuDoc by remember { mutableStateOf<DocumentWithTags?>(null) }
-    var menuOpened by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    var showDeleteDialog by remember { mutableStateOf(false) }
+    var showTagSheet by remember { mutableStateOf(false) }
     var sortMenuOpened by remember { mutableStateOf(false) }
-    // 长按菜单相对其默认锚点的横/纵向偏移，让菜单跟随手指位置而非固定贴左边。
-    var menuOffsetX by remember { mutableStateOf(0f) }
-    var menuOffsetY by remember { mutableStateOf(0f) }
 
-    if (deleteTarget != null) {
-        val target = deleteTarget!!
+    // 分享/提示事件
+    LaunchedEffect(Unit) {
+        libraryViewModel.events.collect { event ->
+            when (event) {
+                is LibraryEvent.ShareFiles -> {
+                    val intent = if (event.uris.size == 1) {
+                        Intent(Intent.ACTION_SEND).apply {
+                            type = event.mimeType
+                            putExtra(Intent.EXTRA_STREAM, event.uris.first())
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                    } else {
+                        Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                            type = event.mimeType
+                            putParcelableArrayListExtra(
+                                Intent.EXTRA_STREAM,
+                                ArrayList(event.uris)
+                            )
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                    }
+                    context.startActivity(Intent.createChooser(intent, "分享文件"))
+                }
+                is LibraryEvent.Message ->
+                    Toast.makeText(context, event.text, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    BackHandler(enabled = selectionMode) { libraryViewModel.clearSelection() }
+
+    if (showDeleteDialog) {
         AlertDialog(
-            onDismissRequest = { deleteTarget = null },
+            onDismissRequest = { showDeleteDialog = false },
             title = { Text("删除文档") },
-            text = { Text("确定要删除「${target.fileName}」吗？此操作不可撤销。") },
+            text = { Text("确定要删除选中的 ${selectedIds.size} 个文档吗？此操作不可撤销。") },
             confirmButton = {
                 TextButton(onClick = {
-                    libraryViewModel.deleteDocument(target)
-                    deleteTarget = null
+                    libraryViewModel.deleteSelected()
+                    showDeleteDialog = false
                 }) { Text("删除", color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
-                TextButton(onClick = { deleteTarget = null }) { Text("取消") }
+                TextButton(onClick = { showDeleteDialog = false }) { Text("取消") }
             },
         )
     }
 
-    if (tagSheetDocument != null) {
-        TagManagementSheet(
-            documentWithTags = tagSheetDocument!!,
+    if (showTagSheet) {
+        val selectedDocs = documents.filter { it.document.id in selectedIds }
+        TagSelectionSheet(
+            selectedCount = selectedDocs.size,
             allTags = allTags,
-            onDismiss = { tagSheetDocument = null },
-            onToggleTag = { docId, tagId, hasTag ->
-                if (hasTag) libraryViewModel.removeTagFromDocument(docId, tagId)
-                else libraryViewModel.addTagToDocument(docId, tagId)
+            isTagAppliedToAll = { tagId ->
+                selectedDocs.isNotEmpty() && selectedDocs.all { dwt -> dwt.tags.any { it.id == tagId } }
+            },
+            onToggleTag = { tagId, appliedToAll ->
+                if (appliedToAll) libraryViewModel.removeTagFromSelected(tagId)
+                else libraryViewModel.addTagToSelected(tagId)
             },
             onCreateTag = { name, color -> libraryViewModel.createTag(name, color) },
+            onDismiss = { showTagSheet = false },
         )
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            LibraryTopBar(
-                onOpenFile = onOpenFile,
-                onNavigateToSettings = onNavigateToSettings,
-            )
+            if (selectionMode) {
+                SelectionTopBar(
+                    count = selectedIds.size,
+                    onClose = { libraryViewModel.clearSelection() },
+                    onSelectAll = { libraryViewModel.selectAll() },
+                    onTag = { showTagSheet = true },
+                    onFavorite = { libraryViewModel.favoriteSelected() },
+                    onShare = { libraryViewModel.shareSelected() },
+                    onDelete = { showDeleteDialog = true },
+                )
+            } else {
+                TopAppBar(
+                    title = { Text("文档库") },
+                    actions = {
+                        IconButton(onClick = onOpenFile) {
+                            Icon(AppIcons.Plus, contentDescription = "打开文件", tint = MaterialTheme.colorScheme.primary)
+                        }
+                        Box {
+                            IconButton(onClick = { sortMenuOpened = true }) {
+                                Icon(AppIcons.DotsThreeVertical, contentDescription = "排序与更多")
+                            }
+                            DropdownMenu(
+                                expanded = sortMenuOpened,
+                                onDismissRequest = { sortMenuOpened = false },
+                            ) {
+                                SortMode.entries.forEach { mode ->
+                                    DropdownMenuItem(
+                                        text = { Text("按${sortModeLabel(mode)}排序") },
+                                        onClick = {
+                                            libraryViewModel.setSortMode(mode)
+                                            sortMenuOpened = false
+                                        },
+                                        trailingIcon = {
+                                            if (mode == sortMode) {
+                                                Icon(
+                                                    AppIcons.Check,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(18.dp),
+                                                )
+                                            }
+                                        },
+                                    )
+                                }
+                                HorizontalDivider()
+                                DropdownMenuItem(
+                                    text = { Text("设置") },
+                                    onClick = {
+                                        sortMenuOpened = false
+                                        onNavigateToSettings()
+                                    },
+                                    leadingIcon = {
+                                        Icon(AppIcons.GearSix, contentDescription = null)
+                                    },
+                                )
+                            }
+                        }
+                    },
+                )
+            }
         },
     ) { paddingValues ->
-        // 是否激活了任何筛选：区分"库真空"与"筛选无结果"。
-        // 只有库真空闲时才显示引导空状态；筛选无结果保留筛选条，列表区显示"无匹配"。
+        // 是否激活了任何筛选：区分"库真空"与"筛选无结果"
         val hasActiveFilter = showFavoritesOnly || selectedTagIds.isNotEmpty() || searchQuery.isNotBlank()
         val isLibraryEmpty = documents.isEmpty() && !hasActiveFilter
 
@@ -180,29 +268,26 @@ fun LibraryScreen(
                 .fillMaxSize()
                 .padding(paddingValues),
         ) {
-            item {
-                SearchAndFilters(
-                    searchQuery = searchQuery,
-                    onSearchChange = { libraryViewModel.setSearchQuery(it) },
-                    showFavoritesOnly = showFavoritesOnly,
-                    onToggleFavorites = { libraryViewModel.toggleFavoritesFilter() },
-                    allTags = allTags,
-                    selectedTagIds = selectedTagIds,
-                    onToggleTag = { libraryViewModel.toggleTagFilter(it) },
-                )
-            }
-            item {
-                SortBar(
-                    count = documents.size,
-                    sortMode = sortMode,
-                    onSortClick = { sortMenuOpened = true },
-                    sortMenuOpened = sortMenuOpened,
-                    onSortDismiss = { sortMenuOpened = false },
-                    onSortSelect = {
-                        libraryViewModel.setSortMode(it)
-                        sortMenuOpened = false
-                    },
-                )
+            if (!selectionMode) {
+                item {
+                    SearchAndFilters(
+                        searchQuery = searchQuery,
+                        onSearchChange = { libraryViewModel.setSearchQuery(it) },
+                        showFavoritesOnly = showFavoritesOnly,
+                        onToggleFavorites = { libraryViewModel.toggleFavoritesFilter() },
+                        allTags = allTags,
+                        selectedTagIds = selectedTagIds,
+                        onToggleTag = { libraryViewModel.toggleTagFilter(it) },
+                    )
+                }
+                item {
+                    Text(
+                        text = "${documents.size} 个文档",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
+                    )
+                }
             }
 
             if (sortMode == SortMode.TIME) {
@@ -210,9 +295,11 @@ fun LibraryScreen(
                 val grouped = groupByDate(documents.map { it.document.timestamp }, now)
                 grouped.forEach { group ->
                     item(key = "header_${group.bucket}") {
-                        IosSectionHeader(
-                            title = group.bucket.label,
-                            modifier = Modifier.padding(start = 16.dp, top = 16.dp),
+                        Text(
+                            text = group.bucket.label,
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 6.dp),
                         )
                     }
                     val bucketTimestamps = group.timestamps.toSet()
@@ -221,30 +308,23 @@ fun LibraryScreen(
                         items = bucketDocs,
                         key = { "doc_${it.document.id}" },
                     ) { docWithTags ->
-                        DocumentCardItem(
+                        DocumentRow(
                             docWithTags = docWithTags,
-                            isMenuActive = menuOpened && menuDoc?.document?.id == docWithTags.document.id,
-                            menuOffsetX = with(LocalDensity.current) { menuOffsetX.toDp() },
-                            menuOffsetY = with(LocalDensity.current) { menuOffsetY.toDp() },
-                            onMenuDismiss = { menuOpened = false },
-                            onClick = { onOpenRecord(docWithTags.document) },
-                            onLongClick = { x, y ->
-                                menuDoc = docWithTags
-                                menuOffsetX = x
-                                menuOffsetY = y
-                                menuOpened = true
+                            selectionMode = selectionMode,
+                            selected = docWithTags.document.id in selectedIds,
+                            onClick = {
+                                if (selectionMode) {
+                                    libraryViewModel.toggleSelection(docWithTags.document.id)
+                                } else {
+                                    onOpenRecord(docWithTags.document)
+                                }
+                            },
+                            onLongClick = {
+                                libraryViewModel.toggleSelection(docWithTags.document.id)
                             },
                             onToggleFavorite = {
                                 libraryViewModel.toggleFavorite(docWithTags.document.id)
                             },
-                            onSwipeDelete = { deleteTarget = docWithTags.document },
-                            menuSections = documentMenuSections(
-                                docWithTags,
-                                onOpen = onOpenRecord,
-                                onToggleFavorite = libraryViewModel::toggleFavorite,
-                                onManageTags = { tagSheetDocument = it },
-                                onDelete = { deleteTarget = it },
-                            ),
                         )
                     }
                 }
@@ -253,33 +333,27 @@ fun LibraryScreen(
                     items = documents,
                     key = { "doc_${it.document.id}" },
                 ) { docWithTags ->
-                    DocumentCardItem(
+                    DocumentRow(
                         docWithTags = docWithTags,
-                        isMenuActive = menuOpened && menuDoc?.document?.id == docWithTags.document.id,
-                        menuOffsetX = with(LocalDensity.current) { menuOffsetX.toDp() },
-                        menuOffsetY = with(LocalDensity.current) { menuOffsetY.toDp() },
-                        onMenuDismiss = { menuOpened = false },
-                        onClick = { onOpenRecord(docWithTags.document) },
-                        onLongClick = { x, y ->
-                            menuDoc = docWithTags
-                            menuOffsetX = x
-                            menuOffsetY = y
-                            menuOpened = true
+                        selectionMode = selectionMode,
+                        selected = docWithTags.document.id in selectedIds,
+                        onClick = {
+                            if (selectionMode) {
+                                libraryViewModel.toggleSelection(docWithTags.document.id)
+                            } else {
+                                onOpenRecord(docWithTags.document)
+                            }
+                        },
+                        onLongClick = {
+                            libraryViewModel.toggleSelection(docWithTags.document.id)
                         },
                         onToggleFavorite = {
                             libraryViewModel.toggleFavorite(docWithTags.document.id)
                         },
-                        onSwipeDelete = { deleteTarget = docWithTags.document },
-                        menuSections = documentMenuSections(
-                            docWithTags,
-                            onOpen = onOpenRecord,
-                            onToggleFavorite = libraryViewModel::toggleFavorite,
-                            onManageTags = { tagSheetDocument = it },
-                            onDelete = { deleteTarget = it },
-                        ),
                     )
                 }
             }
+
             if (documents.isEmpty()) {
                 item {
                     Box(
@@ -299,73 +373,237 @@ fun LibraryScreen(
             item { Spacer(modifier = Modifier.height(24.dp)) }
         }
     }
-    // 长按 context menu 现在由被长按的那一行内部承载（见 DocumentRow）：
-    // 菜单的 DropdownMenu 锚点天然落在该行左上角，再叠加触摸点的本地坐标偏移，
-    // 即可让菜单跟随手指位置，且不受列表滚动/顶栏高度影响。这里只持有状态。
 }
 
-/**
- * 构造某个文档的 context menu 分组。提取为独立函数，供被长按的行在内部渲染菜单时复用。
- */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun documentMenuSections(
-    doc: DocumentWithTags,
-    onOpen: (HistoryEntity) -> Unit,
-    onToggleFavorite: (Long) -> Unit,
-    onManageTags: (DocumentWithTags) -> Unit,
-    onDelete: (HistoryEntity) -> Unit,
-): List<DocumentMenuSection> {
-    // iOS 风格的功能色：每个操作一个语义色，用于菜单图标圆角衬底 + 图标 tint。
-    val openColor = MaterialTheme.colorScheme.primary          // 蓝
-    val shareColor = MaterialTheme.colorScheme.primary          // 蓝
-    val favoriteColor = MaterialTheme.colorScheme.tertiary      // 橙
-    val tagColor = MaterialTheme.colorScheme.secondary          // 紫
-    return listOf(
-        DocumentMenuSection(
-            listOf(
-                DocumentMenuItem("打开阅读", AppIcons.Article, accentColor = openColor) { onOpen(doc.document) },
-                DocumentMenuItem("分享", AppIcons.PaperPlaneTilt, accentColor = shareColor) { /* 文档分享待接 ShareRepository */ },
-            ),
-        ),
-        DocumentMenuSection(
-            listOf(
-                DocumentMenuItem(
-                    if (doc.document.isFavorited) "取消收藏" else "添加收藏",
-                    AppIcons.Star,
-                    accentColor = favoriteColor,
-                ) { onToggleFavorite(doc.document.id) },
-                DocumentMenuItem("管理标签", AppIcons.Tag, accentColor = tagColor) { onManageTags(doc) },
-            ),
-        ),
-        DocumentMenuSection(
-            listOf(
-                DocumentMenuItem(
-                    "删除",
-                    AppIcons.Trash,
-                    accentColor = MaterialTheme.colorScheme.error,
-                    destructive = true,
-                ) { onDelete(doc.document) },
-            ),
-        ),
-    )
-}
-
-@Composable
-private fun LibraryTopBar(
-    onOpenFile: () -> Unit,
-    onNavigateToSettings: () -> Unit,
+private fun SelectionTopBar(
+    count: Int,
+    onClose: () -> Unit,
+    onSelectAll: () -> Unit,
+    onTag: () -> Unit,
+    onFavorite: () -> Unit,
+    onShare: () -> Unit,
+    onDelete: () -> Unit,
 ) {
-    IosInlineAppBar(
-        title = "文档库",
-        actions = {
-            IconButton(onClick = onOpenFile) {
-                Icon(AppIcons.Plus, contentDescription = "打开文件", tint = MaterialTheme.colorScheme.primary)
+    TopAppBar(
+        title = { Text("已选 $count 项") },
+        navigationIcon = {
+            IconButton(onClick = onClose) {
+                Icon(AppIcons.X, contentDescription = "退出选择")
             }
-            IconButton(onClick = onNavigateToSettings) {
-                Icon(AppIcons.GearSix, contentDescription = "设置", tint = MaterialTheme.colorScheme.primary)
+        },
+        actions = {
+            IconButton(onClick = onSelectAll) {
+                Icon(AppIcons.Check, contentDescription = "全选")
+            }
+            IconButton(onClick = onTag) {
+                Icon(AppIcons.Tag, contentDescription = "添加标签")
+            }
+            IconButton(onClick = onFavorite) {
+                Icon(AppIcons.Star, contentDescription = "收藏")
+            }
+            IconButton(onClick = onShare) {
+                Icon(AppIcons.ShareNetwork, contentDescription = "分享")
+            }
+            IconButton(onClick = onDelete) {
+                Icon(
+                    AppIcons.Trash,
+                    contentDescription = "删除",
+                    tint = MaterialTheme.colorScheme.error,
+                )
             }
         },
     )
+}
+
+private fun sortModeLabel(mode: SortMode): String = when (mode) {
+    SortMode.TIME -> "时间"
+    SortMode.NAME -> "名称"
+    SortMode.SIZE -> "大小"
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun DocumentRow(
+    docWithTags: DocumentWithTags,
+    selectionMode: Boolean,
+    selected: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onToggleFavorite: () -> Unit,
+) {
+    val record = docWithTags.document
+    val context = LocalContext.current
+
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer
+            else MaterialTheme.colorScheme.surfaceContainerLow
+        ),
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 3.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            if (selectionMode) {
+                // 选择指示：已选实心对勾，未选空心圆
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (selected) MaterialTheme.colorScheme.primary
+                            else Color.Transparent
+                        )
+                        .border(
+                            BorderStroke(
+                                1.5.dp,
+                                if (selected) Color.Transparent
+                                else MaterialTheme.colorScheme.onSurfaceVariant
+                            ),
+                            CircleShape,
+                        ),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (selected) {
+                        Icon(
+                            AppIcons.Check,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+            } else {
+                DocumentTypeIcon(fileName = record.fileName)
+            }
+
+            Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(
+                    text = record.fileName,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+
+                // 搜索命中摘要优先，其次文档预览
+                val snippet = docWithTags.snippet
+                val previewText = when {
+                    snippet != null -> highlightSnippet(snippet)
+                    record.preview.isNotBlank() -> AnnotatedString(record.preview)
+                    else -> null
+                }
+                if (previewText != null) {
+                    Text(
+                        text = previewText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+
+                val sizeStr = if (record.fileSize > 0) Formatter.formatShortFileSize(context, record.fileSize) else ""
+                val timeStr = DateUtils.getRelativeTimeSpanString(
+                    record.timestamp, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS,
+                ).toString()
+                Text(
+                    text = if (sizeStr.isNotEmpty()) "$sizeStr · $timeStr" else timeStr,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+
+                if (docWithTags.tags.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        docWithTags.tags.take(4).forEach { tag ->
+                            val tagColor = Color(tag.color)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(tagColor.copy(alpha = 0.16f))
+                                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                            ) {
+                                Box(modifier = Modifier.size(8.dp).background(tagColor, CircleShape))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(
+                                    tag.name,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = tagTextColor(tagColor),
+                                )
+                            }
+                        }
+                        if (docWithTags.tags.size > 4) {
+                            Text(
+                                text = "+${docWithTags.tags.size - 4}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+            }
+
+            if (!selectionMode) {
+                IconButton(
+                    onClick = onToggleFavorite,
+                    modifier = Modifier.align(Alignment.Top),
+                ) {
+                    Icon(
+                        imageVector = if (record.isFavorited) AppIcons.Star else AppIcons.StarBorder,
+                        contentDescription = if (record.isFavorited) "取消收藏" else "收藏",
+                        tint = if (record.isFavorited) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** 把 FTS 摘要中的《命中词》渲染为加粗主题色。 */
+@Composable
+private fun highlightSnippet(snippet: String): AnnotatedString {
+    val highlightColor = MaterialTheme.colorScheme.primary
+    return remember(snippet, highlightColor) {
+        buildAnnotatedString {
+            var remaining = snippet
+            while (true) {
+                val start = remaining.indexOf('《')
+                val end = remaining.indexOf('》')
+                if (start < 0 || end < 0 || end <= start) {
+                    append(remaining)
+                    break
+                }
+                append(remaining.substring(0, start))
+                withStyle(SpanStyle(color = highlightColor, fontWeight = FontWeight.Bold)) {
+                    append(remaining.substring(start + 1, end))
+                }
+                remaining = remaining.substring(end + 1)
+            }
+        }
+    }
+}
+
+/** 浅色标签（如黄色）直接作文字色对比度不足，按亮度压暗以保证可读。 */
+private fun tagTextColor(color: Color): Color {
+    val luma = 0.299f * color.red + 0.587f * color.green + 0.114f * color.blue
+    return if (luma > 0.7f) {
+        Color(color.red * 0.62f, color.green * 0.62f, color.blue * 0.62f)
+    } else {
+        color
+    }
 }
 
 @Composable
@@ -388,7 +626,7 @@ private fun SearchAndFilters(
             value = searchQuery,
             onValueChange = onSearchChange,
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("搜索文档...") },
+            placeholder = { Text("搜索文件名与内容...") },
             leadingIcon = { Icon(AppIcons.MagnifyingGlass, contentDescription = null) },
             trailingIcon = {
                 if (searchQuery.isNotEmpty()) {
@@ -398,7 +636,7 @@ private fun SearchAndFilters(
                 }
             },
             singleLine = true,
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(12.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
                 unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
@@ -466,234 +704,7 @@ private fun SearchAndFilters(
     }
 }
 
-@Composable
-private fun SortBar(
-    count: Int,
-    sortMode: SortMode,
-    onSortClick: () -> Unit,
-    sortMenuOpened: Boolean,
-    onSortDismiss: () -> Unit,
-    onSortSelect: (SortMode) -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text("$count 个文档", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        // 把 DropdownMenu 放进一个仅包裹"按时间▾"标签的 Box，使菜单锚点跟随
-        // 标签位置（行右端），而不是默认锚定到整行左边缘——避免菜单总出现在左边。
-        Box {
-            Box(
-                modifier = Modifier
-                    .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(onClick = onSortClick),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = "按${sortModeLabel(sortMode)} ▾",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
-            DropdownMenu(
-                expanded = sortMenuOpened,
-                onDismissRequest = onSortDismiss,
-                shape = RoundedCornerShape(14.dp),
-            ) {
-                SortMode.values().forEach { mode ->
-                    DropdownMenuItem(
-                        text = { Text(sortModeLabel(mode)) },
-                        onClick = { onSortSelect(mode) },
-                    )
-                }
-            }
-        }
-    }
-}
-
-private fun sortModeLabel(mode: SortMode): String = when (mode) {
-    SortMode.TIME -> "时间"
-    SortMode.NAME -> "名称"
-    SortMode.SIZE -> "大小"
-}
-
-/**
- * 单个文档作为独立的圆角卡片行。每个文档是 LazyColumn 的独立 item（带稳定 key），
- * 避免筛选切换时整组重建导致的闪烁。每行独立圆角卡片，行间留白分隔。
- */
-@Composable
-private fun DocumentCardItem(
-    docWithTags: DocumentWithTags,
-    isMenuActive: Boolean,
-    menuOffsetX: Dp,
-    menuOffsetY: Dp,
-    onMenuDismiss: () -> Unit,
-    menuSections: List<DocumentMenuSection>,
-    onClick: () -> Unit,
-    onLongClick: (x: Float, y: Float) -> Unit,
-    onToggleFavorite: () -> Unit,
-    onSwipeDelete: () -> Unit,
-) {
-    IosGroupedCard(modifier = Modifier.padding(horizontal = 16.dp, vertical = 3.dp)) {
-        DocumentRow(
-            docWithTags = docWithTags,
-            isMenuActive = isMenuActive,
-            menuOffsetX = menuOffsetX,
-            menuOffsetY = menuOffsetY,
-            onMenuDismiss = onMenuDismiss,
-            menuSections = menuSections,
-            onClick = onClick,
-            onLongClick = onLongClick,
-            onToggleFavorite = onToggleFavorite,
-            onSwipeDelete = onSwipeDelete,
-        )
-    }
-}
-
-@OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun DocumentRow(
-    docWithTags: DocumentWithTags,
-    isMenuActive: Boolean,
-    menuOffsetX: Dp,
-    menuOffsetY: Dp,
-    onMenuDismiss: () -> Unit,
-    menuSections: List<DocumentMenuSection>,
-    onClick: () -> Unit,
-    onLongClick: (x: Float, y: Float) -> Unit,
-    onToggleFavorite: () -> Unit,
-    onSwipeDelete: () -> Unit,
-) {
-    val record = docWithTags.document
-    val context = LocalContext.current
-    SwipeToDeleteRow(onDelete = onSwipeDelete) {
-        // 记录最近一次按下的本地坐标。combinedClickable 的 onLongClick 不回传坐标，
-        // 这里用一个只观察、不消费事件的 pointerInput 在按下时捕获位置，再交给
-        // combinedClickable 触发实际的点击/长按——这样既保留了原本与外层滑动删除
-        // 共存的长按行为，又能拿到触摸点坐标用于菜单定位。
-        var lastDownX by remember { mutableStateOf(0f) }
-        var lastDownY by remember { mutableStateOf(0f) }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .pointerInput(Unit) {
-                    // 用 Initial pass 在任何手势消费者之前观察到按下事件，
-                    // 确保即使外层 anchoredDraggable / combinedClickable 后续消费了
-                    // 手势，这里也能先拿到准确的按下坐标。
-                    awaitPointerEventScope {
-                        while (true) {
-                            val event = awaitPointerEvent(PointerEventPass.Initial)
-                            val change = event.changes.firstOrNull() ?: continue
-                            if (change.pressed && !change.previousPressed) {
-                                lastDownX = change.position.x
-                                lastDownY = change.position.y
-                            }
-                        }
-                    }
-                }
-                .combinedClickable(
-                    onClick = onClick,
-                    onLongClick = { onLongClick(lastDownX, lastDownY) },
-                )
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.Top,
-        ) {
-            IosDocumentIcon(fileName = record.fileName)
-            Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
-                Text(
-                    text = record.fileName,
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                val sizeStr = if (record.fileSize > 0) Formatter.formatShortFileSize(context, record.fileSize) else ""
-                val timeStr = DateUtils.getRelativeTimeSpanString(
-                    record.timestamp, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS,
-                ).toString()
-                Text(
-                    text = if (sizeStr.isNotEmpty()) "$sizeStr · $timeStr" else timeStr,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                if (docWithTags.tags.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier.padding(top = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        docWithTags.tags.take(4).forEach { tag ->
-                            // 用标签自身颜色做淡填充，使其与卡片背景拉开区分度；
-                            // 文字用同色加深，保证可读性。圆点保留作强化标识。
-                            val tagColor = Color(tag.color)
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(tagColor.copy(alpha = 0.16f))
-                                    .padding(horizontal = 8.dp, vertical = 2.dp),
-                            ) {
-                                Box(modifier = Modifier.size(8.dp).background(tagColor, CircleShape))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    tag.name,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = tagTextColor(tagColor),
-                                )
-                            }
-                        }
-                        if (docWithTags.tags.size > 4) {
-                            Text(
-                                text = "+${docWithTags.tags.size - 4}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
-            }
-            IconButton(
-                onClick = onToggleFavorite,
-                modifier = Modifier.align(Alignment.Top),
-            ) {
-                Icon(
-                    imageVector = if (record.isFavorited) AppIcons.Star else AppIcons.StarBorder,
-                    contentDescription = if (record.isFavorited) "取消收藏" else "收藏",
-                    tint = if (record.isFavorited) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
-        // 长按菜单由本行承载。DropdownMenu 的弹窗位置由其锚点 composable 在屏幕上的
-        // 位置决定——给锚点套一层按触摸坐标偏移的 Box，弹窗便落在手指附近，且不受列表
-        // 滚动/顶栏高度影响。注意：直接给 DropdownMenu 内容加 Modifier.offset 只会平移
-        // 弹窗内部、不会改变弹窗窗口位置，所以偏移必须加在锚点 Box 上。
-        Box(modifier = Modifier.offset(x = menuOffsetX, y = menuOffsetY)) {
-            DocumentContextMenu(
-                expanded = isMenuActive,
-                onDismiss = onMenuDismiss,
-                title = record.fileName,
-                sections = menuSections,
-            )
-        }
-    }
-}
-
-/** 浅色标签（如黄色）直接作文字色对比度不足，按亮度压暗以保证可读。 */
-private fun tagTextColor(color: Color): Color {
-    val luma = 0.299f * color.red + 0.587f * color.green + 0.114f * color.blue
-    return if (luma > 0.7f) {
-        Color(color.red * 0.62f, color.green * 0.62f, color.blue * 0.62f)
-    } else {
-        color
-    }
-}
-
-
-// --- Tag management bottom sheet ---
+// --- 批量标签 sheet ---
 
 private val TAG_COLORS = listOf(
     0xFFFF3B30.toInt(), // Red
@@ -708,20 +719,18 @@ private val TAG_COLORS = listOf(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TagManagementSheet(
-    documentWithTags: DocumentWithTags,
+private fun TagSelectionSheet(
+    selectedCount: Int,
     allTags: List<TagEntity>,
+    isTagAppliedToAll: (Long) -> Boolean,
+    onToggleTag: (Long, Boolean) -> Unit,
+    onCreateTag: (name: String, color: Int) -> Unit,
     onDismiss: () -> Unit,
-    onToggleTag: (documentId: Long, tagId: Long, hasTag: Boolean) -> Unit,
-    onCreateTag: (name: String, color: Int) -> Unit
 ) {
     val sheetState = rememberModalBottomSheetState()
     var showNewTagInput by remember { mutableStateOf(false) }
     var newTagName by remember { mutableStateOf("") }
     var selectedColor by remember { mutableStateOf(TAG_COLORS.first()) }
-    val documentTagIds = remember(documentWithTags.tags) {
-        documentWithTags.tags.map { it.id }.toSet()
-    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -734,29 +743,48 @@ private fun TagManagementSheet(
                 .padding(bottom = 32.dp)
         ) {
             Text(
-                text = "管理标签",
+                text = "为 $selectedCount 个文档添加标签",
                 style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                 modifier = Modifier.padding(bottom = 16.dp)
             )
 
-            // Existing tags with checkboxes
             allTags.forEach { tag ->
-                val hasTag = tag.id in documentTagIds
+                val appliedToAll = isTagAppliedToAll(tag.id)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clickable {
-                            onToggleTag(documentWithTags.document.id, tag.id, hasTag)
-                        }
-                        .padding(vertical = 4.dp),
+                        .clickable { onToggleTag(tag.id, appliedToAll) }
+                        .padding(vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Checkbox(
-                        checked = hasTag,
-                        onCheckedChange = {
-                            onToggleTag(documentWithTags.document.id, tag.id, hasTag)
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (appliedToAll) MaterialTheme.colorScheme.primary
+                                else Color.Transparent
+                            )
+                            .border(
+                                BorderStroke(
+                                    1.5.dp,
+                                    if (appliedToAll) Color.Transparent
+                                    else MaterialTheme.colorScheme.onSurfaceVariant
+                                ),
+                                CircleShape,
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        if (appliedToAll) {
+                            Icon(
+                                AppIcons.Check,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(14.dp),
+                            )
                         }
-                    )
+                    }
+                    Spacer(modifier = Modifier.width(12.dp))
                     Box(
                         modifier = Modifier
                             .size(8.dp)
@@ -773,7 +801,6 @@ private fun TagManagementSheet(
             HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
 
             if (showNewTagInput) {
-                // New tag creation inline
                 OutlinedTextField(
                     value = newTagName,
                     onValueChange = { newTagName = it },
@@ -784,7 +811,6 @@ private fun TagManagementSheet(
                 )
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Color picker row
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.fillMaxWidth()

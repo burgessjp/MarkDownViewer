@@ -6,7 +6,6 @@ import com.peng.markdownviewer.data.ShareRepository
 import com.peng.markdownviewer.data.db.HistoryDao
 import com.peng.markdownviewer.data.db.HistoryEntity
 import com.peng.markdownviewer.data.db.HistoryFtsContent
-import com.peng.markdownviewer.data.db.TagDao
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -31,7 +30,6 @@ class LibraryViewModelTest {
 
     private lateinit var application: Application
     private lateinit var historyDao: HistoryDao
-    private lateinit var tagDao: TagDao
     private lateinit var repository: HistoryRepository
     private lateinit var shareRepository: ShareRepository
     private lateinit var viewModel: LibraryViewModel
@@ -51,21 +49,22 @@ class LibraryViewModelTest {
         Dispatchers.setMain(testDispatcher)
         application = mockk(relaxed = true)
         historyDao = mockk(relaxed = true)
-        tagDao = mockk(relaxed = true)
         repository = mockk(relaxed = true)
         shareRepository = mockk(relaxed = true)
 
         every { historyDao.getAll() } returns flowOf(listOf(doc1, doc2))
         every { historyDao.getFavorites() } returns flowOf(emptyList())
-        every { tagDao.getAll() } returns flowOf(emptyList())
-        coEvery { tagDao.getTagsForDocument(any()) } returns emptyList()
         coEvery { historyDao.getAllFtsContent() } returns listOf(
             HistoryFtsContent(docId = 1, fileName = "a.md", content = "hello world foo"),
             HistoryFtsContent(docId = 2, fileName = "b.md", content = "nothing here"),
         )
 
         viewModel = LibraryViewModel(
-            application, historyDao, tagDao, repository, shareRepository,
+            application, historyDao, repository, shareRepository,
+            folderRepository = mockk<com.peng.markdownviewer.data.FolderRepository>(relaxed = true).also {
+                every { it.folders } returns flowOf(emptyList())
+                every { it.allFiles } returns flowOf(emptyList())
+            },
             ioDispatcher = testDispatcher, searchDebounceMs = 0,
         )
     }
@@ -154,22 +153,6 @@ class LibraryViewModelTest {
 
         coVerify { historyDao.setFavorite(1L, true) }
         coVerify { historyDao.setFavorite(2L, true) }
-        job.cancel()
-    }
-
-    @Test
-    fun `addTagToSelected inserts cross ref for each selected doc`() = runTest(testDispatcher) {
-        val job = launch { viewModel.documents.collect {} }
-        advanceUntilIdle()
-
-        viewModel.toggleSelection(1L)
-        viewModel.toggleSelection(2L)
-        advanceUntilIdle()
-        viewModel.addTagToSelected(9L)
-        advanceUntilIdle()
-
-        coVerify { tagDao.insertCrossRef(match { it.documentId == 1L && it.tagId == 9L }) }
-        coVerify { tagDao.insertCrossRef(match { it.documentId == 2L && it.tagId == 9L }) }
         job.cancel()
     }
 }

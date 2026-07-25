@@ -8,7 +8,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -79,16 +78,23 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.mikepenz.markdown.model.State
+import com.mikepenz.markdown.model.rememberMarkdownState
 import com.peng.markdownviewer.data.AppFont
-import com.peng.markdownviewer.data.ThemeMode
+import com.peng.markdownviewer.ui.component.LazyMarkdownContent
 import com.peng.markdownviewer.ui.component.MarkdownContent
 import com.peng.markdownviewer.ui.component.PdfView
 import com.peng.markdownviewer.ui.component.ReadingSettingsSheet
 import com.peng.markdownviewer.ui.component.extractHeadings
+import com.peng.markdownviewer.ui.component.nodeIndexForOffset
 import com.peng.markdownviewer.ui.icon.AppIcons
 import com.peng.markdownviewer.ui.theme.AppTheme
 import com.peng.markdownviewer.ui.theme.fontFamily
+import com.peng.markdownviewer.ui.theme.resolveColors
+import com.peng.markdownviewer.ui.theme.toExportPalette
 import com.peng.markdownviewer.ui.util.PdfExporter
 import com.peng.markdownviewer.ui.util.captureComposable
 import com.peng.markdownviewer.ui.util.findMatches
@@ -102,6 +108,9 @@ import kotlinx.coroutines.launch
 
 /** 导出长图的高度上限（px），超出截断，防止超大 Bitmap OOM。 */
 private const val MAX_EXPORT_HEIGHT_PX = 8192
+
+/** 超过该字符数的 Markdown 走分块懒渲染。 */
+private const val LAZY_RENDER_THRESHOLD_CHARS = 48_000
 
 @OptIn(ExperimentalMaterial3Api::class, FlowPreview::class)
 @Composable
@@ -118,20 +127,16 @@ fun ViewerScreen(
     val themeMode by themeViewModel.themeMode.collectAsState()
     val fontSize by themeViewModel.fontSize.collectAsState()
     val appFont by themeViewModel.appFont.collectAsState()
+    val readingTheme by themeViewModel.readingTheme.collectAsState()
+    val readingColors = readingTheme.resolveColors()
 
-    val systemDark = isSystemInDarkTheme()
-    val isDark = when (themeMode) {
-        ThemeMode.LIGHT -> false
-        ThemeMode.DARK -> true
-        ThemeMode.SYSTEM -> systemDark
-    }
     val fontFamilyCss = when (appFont) {
         AppFont.SERIF -> "serif"
         AppFont.SANS_SERIF -> "sans-serif"
         AppFont.MONOSPACE -> "monospace"
     }
 
-    val backgroundColor = MaterialTheme.colorScheme.background.toArgb()
+    val backgroundColor = readingColors.background.toArgb()
 
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
@@ -145,6 +150,8 @@ fun ViewerScreen(
 
     // MD 渲染与 TXT 共用一个滚动容器，阅读进度/搜索定位因此统一
     val contentScrollState = rememberScrollState()
+    // 长文档（懒渲染）使用 LazyListState，进度按块下标记录
+    val lazyListState = rememberLazyListState()
     val headingPositions = remember { mutableStateMapOf<Int, Int>() }
     var scrollContainerRootY by remember { mutableIntStateOf(0) }
     var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
@@ -169,6 +176,17 @@ fun ViewerScreen(
         if (state is MarkdownUiState.Success) extractHeadings(state.content) else emptyList()
     }
 
+    // 长文档（懒渲染）：整文一次解析，渲染按顶层节点懒加载
+    val bigContent = (uiState as? MarkdownUiState.Success)
+        ?.content
+        ?.takeIf { it.length > LAZY_RENDER_THRESHOLD_CHARS }
+    val lazyStateHolder = if (bigContent != null) {
+        rememberMarkdownState(content = bigContent)
+    } else null
+    val lazyParseState = lazyStateHolder?.state?.collectAsState()
+    val lazyState = lazyParseState?.value
+    val lazyNodes = (lazyState as? State.Success)?.node?.children
+
     val matchHighlightColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)
     val currentMatchHighlightColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f)
 
@@ -178,11 +196,21 @@ fun ViewerScreen(
         when (uiState) {
             is MarkdownUiState.Success -> {
                 if (showRawSource) showRawSource = false
-                // 近似定位：滚动到命中位置之前最近的标题
-                val heading = headings.lastOrNull { it.sourceOffset <= offset }
-                val targetY = heading?.let { headingPositions[it.index] } ?: 0
-                scope.launch {
-                    contentScrollState.animateScrollTo((targetY - 16).coerceAtLeast(0))
+                val nodes = lazyNodes
+                if (nodes != null) {
+                    // 懒渲染：按节点下标跳转
+                    scope.launch {
+                        lazyListState.animateScrollToItem(
+                            nodeIndexForOffset(nodes, offset)
+                        )
+                    }
+                } else {
+                    // 近似定位：滚动到命中位置之前最近的标题
+                    val heading = headings.lastOrNull { it.sourceOffset <= offset }
+                    val targetY = heading?.let { headingPositions[it.index] } ?: 0
+                    scope.launch {
+                        contentScrollState.animateScrollTo((targetY - 16).coerceAtLeast(0))
+                    }
                 }
             }
             is MarkdownUiState.PlainText -> {
@@ -207,27 +235,68 @@ fun ViewerScreen(
     val topBarBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
     val bottomBarBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior()
 
+    // --- 沉浸阅读：顶栏完全收起时连状态栏一起隐藏，展开即恢复 ---
+    val activity = context as? ComponentActivity
+    LaunchedEffect(Unit) {
+        snapshotFlow { topBarBehavior.state.collapsedFraction >= 0.99f }
+            .collect { hidden ->
+                val window = activity?.window ?: return@collect
+                val controller = WindowCompat.getInsetsController(window, window.decorView)
+                if (hidden) {
+                    controller.hide(WindowInsetsCompat.Type.systemBars())
+                } else {
+                    controller.show(WindowInsetsCompat.Type.systemBars())
+                }
+            }
+    }
+
     // --- 阅读进度：恢复 + 防抖保存 ---
     var progressRestored by remember(currentUri) { mutableStateOf(false) }
-    LaunchedEffect(savedProgress, contentScrollState.maxValue, progressRestored) {
-        val progress = savedProgress
-        if (!progressRestored && progress != null && contentScrollState.maxValue > 0) {
+    LaunchedEffect(savedProgress, contentScrollState.maxValue, lazyNodes, progressRestored) {
+        val progress = savedProgress ?: return@LaunchedEffect
+        if (progressRestored) return@LaunchedEffect
+        val nodes = lazyNodes
+        if (nodes != null) {
+            lazyListState.scrollToItem(progress.position.coerceIn(0, nodes.lastIndex))
+            progressRestored = true
+        } else if (contentScrollState.maxValue > 0) {
             val fraction = progress.position.toFloat() / progress.maxValue.toFloat()
             contentScrollState.scrollTo((fraction * contentScrollState.maxValue).toInt())
             progressRestored = true
         }
     }
+    // 整页渲染（MD/TXT）：按像素位置保存
     LaunchedEffect(currentUri) {
         snapshotFlow { contentScrollState.value to contentScrollState.maxValue }
             .debounce(600)
             .collect { (value, max) ->
-                if (max > 0) markdownViewModel.saveReadingProgress(value, max)
+                // maxValue 在未完成测量时是 Int.MAX_VALUE，跳过避免写入垃圾进度
+                if (lazyNodes == null && max > 0 && max != Int.MAX_VALUE) {
+                    markdownViewModel.saveReadingProgress(value, max)
+                }
+            }
+    }
+    // 懒渲染（长文档）：按节点下标保存
+    LaunchedEffect(currentUri, lazyNodes?.size) {
+        val nodes = lazyNodes ?: return@LaunchedEffect
+        snapshotFlow { lazyListState.firstVisibleItemIndex }
+            .debounce(600)
+            .collect { index ->
+                markdownViewModel.saveReadingProgress(index, nodes.size)
             }
     }
     val readingProgress by remember {
         derivedStateOf {
-            val max = contentScrollState.maxValue
-            if (max > 0) contentScrollState.value.toFloat() / max else 0f
+            val nodes = lazyNodes
+            if (nodes != null && nodes.isNotEmpty()) {
+                ((lazyListState.firstVisibleItemIndex + 1).toFloat() / nodes.size)
+                    .coerceIn(0f, 1f)
+            } else {
+                val max = contentScrollState.maxValue
+                if (max > 0 && max != Int.MAX_VALUE) {
+                    contentScrollState.value.toFloat() / max
+                } else 0f
+            }
         }
     }
 
@@ -250,12 +319,14 @@ fun ViewerScreen(
                             is MarkdownUiState.Success -> MarkdownContent(
                                 markdown = state.content,
                                 themeViewModel = themeViewModel,
+                                readingTheme = readingTheme,
                             )
                             is MarkdownUiState.PlainText -> Text(
                                 text = state.content,
                                 style = MaterialTheme.typography.bodyLarge.copy(
                                     fontSize = fontSize.plainTextSp.sp,
                                 ),
+                                color = readingColors.onBackground,
                                 modifier = Modifier.padding(16.dp),
                             )
                             else -> {}
@@ -416,7 +487,7 @@ fun ViewerScreen(
                                             onClick = {
                                                 menuExpanded = false
                                                 markdownViewModel.exportAsHtml(
-                                                    dark = isDark,
+                                                    palette = readingColors.toExportPalette(),
                                                     fontSizeCss = fontSize.markdownSp,
                                                     fontFamilyCss = fontFamilyCss,
                                                 )
@@ -430,7 +501,7 @@ fun ViewerScreen(
                                             onClick = {
                                                 menuExpanded = false
                                                 val html = markdownViewModel.buildHtml(
-                                                    dark = isDark,
+                                                    palette = readingColors.toExportPalette(),
                                                     fontSizeCss = fontSize.markdownSp,
                                                     fontFamilyCss = fontFamilyCss,
                                                 )
@@ -594,33 +665,70 @@ fun ViewerScreen(
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
+                                    .background(readingColors.background)
                                     .verticalScroll(rememberScrollState())
                                     .padding(16.dp)
                             ) {
                                 Text(
                                     text = state.content,
                                     fontFamily = FontFamily.Monospace,
+                                    color = readingColors.onBackground,
                                     style = MaterialTheme.typography.bodyMedium,
                                 )
                             }
                         }
                     } else {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .onGloballyPositioned { coords ->
-                                    scrollContainerRootY = coords.positionInRoot().y.toInt()
+                        when (val parseState = lazyState) {
+                            is State.Success -> {
+                                // 长文档：整文一次解析，节点级懒渲染
+                                LazyMarkdownContent(
+                                    state = parseState,
+                                    listState = lazyListState,
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(readingColors.background),
+                                    readingTheme = readingTheme,
+                                )
+                            }
+                            is State.Error -> {
+                                Box(
+                                    modifier = Modifier.align(Alignment.Center).padding(32.dp),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        text = "Markdown 解析失败",
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
                                 }
-                                .verticalScroll(contentScrollState)
-                        ) {
-                            MarkdownContent(
-                                markdown = state.content,
-                                modifier = Modifier.fillMaxSize(),
-                                headings = headings,
-                                onHeadingPositioned = { index, y ->
-                                    headingPositions[index] = y - scrollContainerRootY + contentScrollState.value
-                                },
-                            )
+                            }
+                            is State.Loading -> {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.align(Alignment.Center),
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                            null -> {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(readingColors.background)
+                                        .onGloballyPositioned { coords ->
+                                            scrollContainerRootY = coords.positionInRoot().y.toInt()
+                                        }
+                                        .verticalScroll(contentScrollState)
+                                ) {
+                                    MarkdownContent(
+                                        markdown = state.content,
+                                        modifier = Modifier.fillMaxSize(),
+                                        readingTheme = readingTheme,
+                                        headings = headings,
+                                        onHeadingPositioned = { index, y ->
+                                            headingPositions[index] = y - scrollContainerRootY + contentScrollState.value
+                                        },
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -651,6 +759,7 @@ fun ViewerScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
+                                .background(readingColors.background)
                                 .verticalScroll(contentScrollState)
                         ) {
                             Text(
@@ -659,6 +768,7 @@ fun ViewerScreen(
                                     fontFamily = appFont.fontFamily,
                                     fontSize = fontSize.plainTextSp.sp,
                                 ),
+                                color = readingColors.onBackground,
                                 onTextLayout = { textLayoutResult = it },
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -724,11 +834,19 @@ fun ViewerScreen(
 
                 val currentHeadingIndex by remember {
                     derivedStateOf {
-                        val scrollY = contentScrollState.value
-                        headingPositions.entries
-                            .filter { it.value <= scrollY + 1 }
-                            .maxByOrNull { it.value }
-                            ?.key ?: headings.firstOrNull()?.index ?: -1
+                        val nodes = lazyNodes
+                        if (nodes != null) {
+                            val offset = nodes.getOrNull(lazyListState.firstVisibleItemIndex)
+                                ?.startOffset ?: 0
+                            headings.lastOrNull { it.sourceOffset <= offset }?.index
+                                ?: headings.firstOrNull()?.index ?: -1
+                        } else {
+                            val scrollY = contentScrollState.value
+                            headingPositions.entries
+                                .filter { it.value <= scrollY + 1 }
+                                .maxByOrNull { it.value }
+                                ?.key ?: headings.firstOrNull()?.index ?: -1
+                        }
                     }
                 }
 
@@ -756,10 +874,19 @@ fun ViewerScreen(
                                 .fillMaxWidth()
                                 .clickable {
                                     showTocSheet = false
-                                    val targetY = headingPositions[heading.index]
-                                    if (targetY != null) {
+                                    val nodes = lazyNodes
+                                    if (nodes != null) {
                                         scope.launch {
-                                            contentScrollState.animateScrollTo(targetY)
+                                            lazyListState.animateScrollToItem(
+                                                nodeIndexForOffset(nodes, heading.sourceOffset)
+                                            )
+                                        }
+                                    } else {
+                                        val targetY = headingPositions[heading.index]
+                                        if (targetY != null) {
+                                            scope.launch {
+                                                contentScrollState.animateScrollTo(targetY)
+                                            }
                                         }
                                     }
                                 }
@@ -799,9 +926,11 @@ fun ViewerScreen(
                 themeMode = themeMode,
                 fontSize = fontSize,
                 appFont = appFont,
+                readingTheme = readingTheme,
                 onThemeModeChange = { themeViewModel.setThemeMode(it) },
                 onFontSizeChange = { themeViewModel.setFontSize(it) },
                 onFontChange = { themeViewModel.setAppFont(it) },
+                onReadingThemeChange = { themeViewModel.setReadingTheme(it) },
                 onDismiss = { showSettingsSheet = false },
             )
         }

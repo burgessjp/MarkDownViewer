@@ -45,6 +45,10 @@ interface HistoryDao {
     @Query("SELECT * FROM history WHERE isFavorited = 1 ORDER BY timestamp DESC")
     fun getFavorites(): Flow<List<HistoryEntity>>
 
+    /** 最近一本有阅读进度的文档，用于「继续阅读」卡片。 */
+    @Query("SELECT * FROM history WHERE scrollPosition > 0 AND contentLength > 0 ORDER BY timestamp DESC LIMIT 1")
+    fun getLastReading(): Flow<HistoryEntity?>
+
     @Query("UPDATE history SET scrollPosition = :position, contentLength = :length WHERE id = :id")
     suspend fun updateReadingProgress(id: Long, position: Int, length: Int)
 

@@ -1,10 +1,14 @@
 package com.peng.markdownviewer.ui.screen
 
 import android.content.Intent
+import android.net.Uri
+import android.provider.DocumentsContract
 import android.text.format.DateUtils
 import android.text.format.Formatter
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -39,6 +43,7 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -49,7 +54,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -70,13 +74,15 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.peng.markdownviewer.data.db.FolderEntity
 import com.peng.markdownviewer.data.db.HistoryEntity
-import com.peng.markdownviewer.data.db.TagEntity
 import com.peng.markdownviewer.ui.component.DocumentTypeIcon
 import com.peng.markdownviewer.ui.icon.AppIcons
 import com.peng.markdownviewer.ui.util.groupByDate
-import com.peng.markdownviewer.viewmodel.DocumentWithTags
+import com.peng.markdownviewer.viewmodel.DocumentMatch
 import com.peng.markdownviewer.viewmodel.LibraryEvent
+import com.peng.markdownviewer.viewmodel.LibraryFileMatch
 import com.peng.markdownviewer.viewmodel.LibraryViewModel
 import com.peng.markdownviewer.viewmodel.SortMode
 
@@ -85,23 +91,40 @@ import com.peng.markdownviewer.viewmodel.SortMode
 fun LibraryScreen(
     libraryViewModel: LibraryViewModel,
     onOpenRecord: (HistoryEntity) -> Unit,
+    onOpenUri: (String) -> Unit,
     onOpenFile: () -> Unit,
     onNavigateToSettings: () -> Unit,
 ) {
     val documents by libraryViewModel.documents.collectAsState()
-    val allTags by libraryViewModel.allTags.collectAsState()
-    val selectedTagIds by libraryViewModel.selectedTagIds.collectAsState()
     val searchQuery by libraryViewModel.searchQuery.collectAsState()
     val showFavoritesOnly by libraryViewModel.showFavoritesOnly.collectAsState()
     val sortMode by libraryViewModel.sortMode.collectAsState()
     val selectedIds by libraryViewModel.selectedIds.collectAsState()
     val selectionMode by libraryViewModel.selectionMode.collectAsState()
+    val lastReading by libraryViewModel.lastReading.collectAsState()
+    val folders by libraryViewModel.folders.collectAsState()
+    val libraryFiles by libraryViewModel.libraryFiles.collectAsState()
+    val libraryFileMatches by libraryViewModel.libraryFileMatches.collectAsState()
 
     val context = LocalContext.current
     val snackbarHostState = remember { SnackbarHostState() }
     var showDeleteDialog by remember { mutableStateOf(false) }
-    var showTagSheet by remember { mutableStateOf(false) }
     var sortMenuOpened by remember { mutableStateOf(false) }
+    var unmountTarget by remember { mutableStateOf<FolderEntity?>(null) }
+    var folderDetail by remember { mutableStateOf<FolderEntity?>(null) }
+
+    // 挂载文件夹（SAF 树选择器）
+    val treeLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        uri?.let { libraryViewModel.mountFolder(it) }
+    }
+
+    // 回到文档库时刷新文件夹索引（内部有节流）
+    LifecycleResumeEffect(Unit) {
+        libraryViewModel.refreshFolders()
+        onPauseOrDispose { }
+    }
 
     // 分享/提示事件
     LaunchedEffect(Unit) {
@@ -151,20 +174,34 @@ fun LibraryScreen(
         )
     }
 
-    if (showTagSheet) {
-        val selectedDocs = documents.filter { it.document.id in selectedIds }
-        TagSelectionSheet(
-            selectedCount = selectedDocs.size,
-            allTags = allTags,
-            isTagAppliedToAll = { tagId ->
-                selectedDocs.isNotEmpty() && selectedDocs.all { dwt -> dwt.tags.any { it.id == tagId } }
+    unmountTarget?.let { folder ->
+        AlertDialog(
+            onDismissRequest = { unmountTarget = null },
+            title = { Text("移除文件夹") },
+            text = { Text("移除「${folder.displayName}」及其搜索索引？设备上的文件不会被删除。") },
+            confirmButton = {
+                TextButton(onClick = {
+                    libraryViewModel.unmountFolder(folder.id)
+                    unmountTarget = null
+                }) { Text("移除", color = MaterialTheme.colorScheme.error) }
             },
-            onToggleTag = { tagId, appliedToAll ->
-                if (appliedToAll) libraryViewModel.removeTagFromSelected(tagId)
-                else libraryViewModel.addTagToSelected(tagId)
+            dismissButton = {
+                TextButton(onClick = { unmountTarget = null }) { Text("取消") }
             },
-            onCreateTag = { name, color -> libraryViewModel.createTag(name, color) },
-            onDismiss = { showTagSheet = false },
+        )
+    }
+
+    // 文件夹详情：说明作用 + 重新扫描 + 移除入口
+    folderDetail?.let { folder ->
+        FolderDetailSheet(
+            folder = folder,
+            documentCount = libraryFiles.count { it.folderId == folder.id },
+            onRescan = { libraryViewModel.rescanFolder(folder.id) },
+            onRemove = {
+                folderDetail = null
+                unmountTarget = folder
+            },
+            onDismiss = { folderDetail = null },
         )
     }
 
@@ -176,7 +213,6 @@ fun LibraryScreen(
                     count = selectedIds.size,
                     onClose = { libraryViewModel.clearSelection() },
                     onSelectAll = { libraryViewModel.selectAll() },
-                    onTag = { showTagSheet = true },
                     onFavorite = { libraryViewModel.favoriteSelected() },
                     onShare = { libraryViewModel.shareSelected() },
                     onDelete = { showDeleteDialog = true },
@@ -234,7 +270,7 @@ fun LibraryScreen(
         },
     ) { paddingValues ->
         // 是否激活了任何筛选：区分"库真空"与"筛选无结果"
-        val hasActiveFilter = showFavoritesOnly || selectedTagIds.isNotEmpty() || searchQuery.isNotBlank()
+        val hasActiveFilter = showFavoritesOnly || searchQuery.isNotBlank()
         val isLibraryEmpty = documents.isEmpty() && !hasActiveFilter
 
         if (isLibraryEmpty) {
@@ -270,14 +306,22 @@ fun LibraryScreen(
         ) {
             if (!selectionMode) {
                 item {
+                    lastReading?.let { doc ->
+                        ContinueReadingCard(
+                            document = doc,
+                            onClick = { onOpenRecord(doc) },
+                        )
+                    }
+                }
+                item {
                     SearchAndFilters(
                         searchQuery = searchQuery,
                         onSearchChange = { libraryViewModel.setSearchQuery(it) },
                         showFavoritesOnly = showFavoritesOnly,
                         onToggleFavorites = { libraryViewModel.toggleFavoritesFilter() },
-                        allTags = allTags,
-                        selectedTagIds = selectedTagIds,
-                        onToggleTag = { libraryViewModel.toggleTagFilter(it) },
+                        folders = folders,
+                        onAddFolder = { treeLauncher.launch(null) },
+                        onFolderClick = { folderDetail = it },
                     )
                 }
                 item {
@@ -286,6 +330,27 @@ fun LibraryScreen(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
+                    )
+                }
+            }
+
+            // 文件夹库搜索命中（第二来源，含从未打开过的文件）
+            if (searchQuery.isNotBlank() && libraryFileMatches.isNotEmpty()) {
+                item(key = "lib_header") {
+                    Text(
+                        text = "文件夹（${libraryFileMatches.size}）",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 6.dp),
+                    )
+                }
+                items(
+                    items = libraryFileMatches,
+                    key = { "lib_${it.file.id}" },
+                ) { match ->
+                    LibraryFileRow(
+                        match = match,
+                        onClick = { onOpenUri(match.file.docUri) },
                     )
                 }
             }
@@ -307,23 +372,23 @@ fun LibraryScreen(
                     items(
                         items = bucketDocs,
                         key = { "doc_${it.document.id}" },
-                    ) { docWithTags ->
+                    ) { match ->
                         DocumentRow(
-                            docWithTags = docWithTags,
+                            match = match,
                             selectionMode = selectionMode,
-                            selected = docWithTags.document.id in selectedIds,
+                            selected = match.document.id in selectedIds,
                             onClick = {
                                 if (selectionMode) {
-                                    libraryViewModel.toggleSelection(docWithTags.document.id)
+                                    libraryViewModel.toggleSelection(match.document.id)
                                 } else {
-                                    onOpenRecord(docWithTags.document)
+                                    onOpenRecord(match.document)
                                 }
                             },
                             onLongClick = {
-                                libraryViewModel.toggleSelection(docWithTags.document.id)
+                                libraryViewModel.toggleSelection(match.document.id)
                             },
                             onToggleFavorite = {
-                                libraryViewModel.toggleFavorite(docWithTags.document.id)
+                                libraryViewModel.toggleFavorite(match.document.id)
                             },
                         )
                     }
@@ -332,23 +397,23 @@ fun LibraryScreen(
                 items(
                     items = documents,
                     key = { "doc_${it.document.id}" },
-                ) { docWithTags ->
+                ) { match ->
                     DocumentRow(
-                        docWithTags = docWithTags,
+                        match = match,
                         selectionMode = selectionMode,
-                        selected = docWithTags.document.id in selectedIds,
+                        selected = match.document.id in selectedIds,
                         onClick = {
                             if (selectionMode) {
-                                libraryViewModel.toggleSelection(docWithTags.document.id)
+                                libraryViewModel.toggleSelection(match.document.id)
                             } else {
-                                onOpenRecord(docWithTags.document)
+                                onOpenRecord(match.document)
                             }
                         },
                         onLongClick = {
-                            libraryViewModel.toggleSelection(docWithTags.document.id)
+                            libraryViewModel.toggleSelection(match.document.id)
                         },
                         onToggleFavorite = {
-                            libraryViewModel.toggleFavorite(docWithTags.document.id)
+                            libraryViewModel.toggleFavorite(match.document.id)
                         },
                     )
                 }
@@ -381,7 +446,6 @@ private fun SelectionTopBar(
     count: Int,
     onClose: () -> Unit,
     onSelectAll: () -> Unit,
-    onTag: () -> Unit,
     onFavorite: () -> Unit,
     onShare: () -> Unit,
     onDelete: () -> Unit,
@@ -396,9 +460,6 @@ private fun SelectionTopBar(
         actions = {
             IconButton(onClick = onSelectAll) {
                 Icon(AppIcons.Check, contentDescription = "全选")
-            }
-            IconButton(onClick = onTag) {
-                Icon(AppIcons.Tag, contentDescription = "添加标签")
             }
             IconButton(onClick = onFavorite) {
                 Icon(AppIcons.Star, contentDescription = "收藏")
@@ -426,14 +487,14 @@ private fun sortModeLabel(mode: SortMode): String = when (mode) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DocumentRow(
-    docWithTags: DocumentWithTags,
+    match: DocumentMatch,
     selectionMode: Boolean,
     selected: Boolean,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     onToggleFavorite: () -> Unit,
 ) {
-    val record = docWithTags.document
+    val record = match.document
     val context = LocalContext.current
 
     Card(
@@ -492,7 +553,7 @@ private fun DocumentRow(
                 )
 
                 // 搜索命中摘要优先，其次文档预览
-                val snippet = docWithTags.snippet
+                val snippet = match.snippet
                 val previewText = when {
                     snippet != null -> highlightSnippet(snippet)
                     record.preview.isNotBlank() -> AnnotatedString(record.preview)
@@ -519,40 +580,6 @@ private fun DocumentRow(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 2.dp),
                 )
-
-                if (docWithTags.tags.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier.padding(top = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        docWithTags.tags.take(4).forEach { tag ->
-                            val tagColor = Color(tag.color)
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(tagColor.copy(alpha = 0.16f))
-                                    .padding(horizontal = 8.dp, vertical = 2.dp),
-                            ) {
-                                Box(modifier = Modifier.size(8.dp).background(tagColor, CircleShape))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    tag.name,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = tagTextColor(tagColor),
-                                )
-                            }
-                        }
-                        if (docWithTags.tags.size > 4) {
-                            Text(
-                                text = "+${docWithTags.tags.size - 4}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
             }
 
             if (!selectionMode) {
@@ -567,6 +594,65 @@ private fun DocumentRow(
                         modifier = Modifier.size(20.dp),
                     )
                 }
+            }
+        }
+    }
+}
+
+/** 文件夹库搜索结果行：名称 + 路径/文件夹徽标 + 命中摘要。 */
+@Composable
+private fun LibraryFileRow(
+    match: LibraryFileMatch,
+    onClick: () -> Unit,
+) {
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        ),
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 3.dp),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            DocumentTypeIcon(fileName = match.file.displayName)
+            Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
+                Text(
+                    text = match.file.displayName,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (match.snippet != null) {
+                    Text(
+                        text = highlightSnippet(match.snippet),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                } else if (match.file.preview.isNotBlank()) {
+                    Text(
+                        text = match.file.preview,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                }
+                Text(
+                    text = "${match.folderName} · ${match.file.relativePath}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
             }
         }
     }
@@ -596,13 +682,58 @@ private fun highlightSnippet(snippet: String): AnnotatedString {
     }
 }
 
-/** 浅色标签（如黄色）直接作文字色对比度不足，按亮度压暗以保证可读。 */
-private fun tagTextColor(color: Color): Color {
-    val luma = 0.299f * color.red + 0.587f * color.green + 0.114f * color.blue
-    return if (luma > 0.7f) {
-        Color(color.red * 0.62f, color.green * 0.62f, color.blue * 0.62f)
-    } else {
-        color
+/** 「继续阅读」卡片：最近一本有阅读进度的文档，点击回到上次位置。 */
+@Composable
+private fun ContinueReadingCard(
+    document: HistoryEntity,
+    onClick: () -> Unit,
+) {
+    val progress = if (document.contentLength > 0) {
+        (document.scrollPosition.toFloat() / document.contentLength).coerceIn(0f, 1f)
+    } else 0f
+
+    Card(
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer
+        ),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .padding(bottom = 8.dp)
+            .clickable(onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "继续阅读",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = document.fileName,
+                    style = MaterialTheme.typography.bodyLarge,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                LinearProgressIndicator(
+                    progress = { progress },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Text(
+                text = "${(progress * 100).toInt()}%",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
     }
 }
 
@@ -612,9 +743,9 @@ private fun SearchAndFilters(
     onSearchChange: (String) -> Unit,
     showFavoritesOnly: Boolean,
     onToggleFavorites: () -> Unit,
-    allTags: List<TagEntity>,
-    selectedTagIds: Set<Long>,
-    onToggleTag: (Long) -> Unit,
+    folders: List<FolderEntity>,
+    onAddFolder: () -> Unit,
+    onFolderClick: (FolderEntity) -> Unit,
 ) {
     val chipColors = FilterChipDefaults.filterChipColors(
         selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -670,203 +801,144 @@ private fun SearchAndFilters(
                 colors = chipColors,
             )
         }
-        if (allTags.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                allTags.forEach { tag ->
-                    val isSelected = tag.id in selectedTagIds
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { onToggleTag(tag.id) },
-                        label = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(8.dp)
-                                        .background(Color(tag.color), CircleShape),
-                                )
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text(tag.name)
-                            }
-                        },
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(0.dp, Color.Transparent),
-                        colors = chipColors,
-                    )
-                }
+        // 文件夹 chips：点击查看详情（作用说明/重新扫描/移除）
+        Spacer(modifier = Modifier.height(8.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            folders.forEach { folder ->
+                FilterChip(
+                    selected = false,
+                    onClick = { onFolderClick(folder) },
+                    label = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                AppIcons.FolderOpen,
+                                contentDescription = null,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(folder.displayName)
+                        }
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(0.dp, Color.Transparent),
+                    colors = chipColors,
+                )
             }
+            FilterChip(
+                selected = false,
+                onClick = onAddFolder,
+                label = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            AppIcons.Plus,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("文件夹")
+                    }
+                },
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(0.dp, Color.Transparent),
+                colors = chipColors,
+            )
+        }
+
+        // 未挂载任何文件夹时，给一句用途说明
+        if (folders.isEmpty()) {
+            Text(
+                text = "添加文件夹后，其中的 Markdown/TXT 会自动纳入全文搜索",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 6.dp),
+            )
         }
     }
 }
 
-// --- 批量标签 sheet ---
+/** 把 treeUri 的 docId 转成人可读路径："primary:Documents/notes" → "内部存储/Documents/notes"。 */
+private fun folderPathLabel(treeUri: String): String {
+    return try {
+        val docId = DocumentsContract.getTreeDocumentId(Uri.parse(treeUri))
+        when {
+            docId.startsWith("primary:") -> "内部存储/" + docId.removePrefix("primary:")
+            else -> docId
+        }
+    } catch (_: Exception) {
+        treeUri
+    }
+}
 
-private val TAG_COLORS = listOf(
-    0xFFFF3B30.toInt(), // Red
-    0xFFFB8C00.toInt(), // Orange
-    0xFFFDD835.toInt(), // Yellow
-    0xFF43A047.toInt(), // Green
-    0xFF1E88E5.toInt(), // Blue
-    0xFF8E24AA.toInt(), // Purple
-    0xFF00ACC1.toInt(), // Cyan
-    0xFF6D4C41.toInt()  // Brown
-)
-
+/**
+ * 文件夹详情 sheet：说明这个挂载点的作用（多少文件已纳入搜索），
+ * 并提供重新扫描与移除入口（替代原来不可发现的长按移除）。
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun TagSelectionSheet(
-    selectedCount: Int,
-    allTags: List<TagEntity>,
-    isTagAppliedToAll: (Long) -> Boolean,
-    onToggleTag: (Long, Boolean) -> Unit,
-    onCreateTag: (name: String, color: Int) -> Unit,
+private fun FolderDetailSheet(
+    folder: FolderEntity,
+    documentCount: Int,
+    onRescan: () -> Unit,
+    onRemove: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val sheetState = rememberModalBottomSheetState()
-    var showNewTagInput by remember { mutableStateOf(false) }
-    var newTagName by remember { mutableStateOf("") }
-    var selectedColor by remember { mutableStateOf(TAG_COLORS.first()) }
-
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState
-    ) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp)
                 .padding(bottom = 32.dp)
         ) {
-            Text(
-                text = "为 $selectedCount 个文档添加标签",
-                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                modifier = Modifier.padding(bottom = 16.dp)
-            )
-
-            allTags.forEach { tag ->
-                val appliedToAll = isTagAppliedToAll(tag.id)
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onToggleTag(tag.id, appliedToAll) }
-                        .padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .background(
-                                if (appliedToAll) MaterialTheme.colorScheme.primary
-                                else Color.Transparent
-                            )
-                            .border(
-                                BorderStroke(
-                                    1.5.dp,
-                                    if (appliedToAll) Color.Transparent
-                                    else MaterialTheme.colorScheme.onSurfaceVariant
-                                ),
-                                CircleShape,
-                            ),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        if (appliedToAll) {
-                            Icon(
-                                AppIcons.Check,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onPrimary,
-                                modifier = Modifier.size(14.dp),
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Box(
-                        modifier = Modifier
-                            .size(8.dp)
-                            .background(Color(tag.color), CircleShape)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    AppIcons.FolderOpen,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(28.dp),
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Column {
                     Text(
-                        text = tag.name,
-                        style = MaterialTheme.typography.bodyMedium
+                        text = folder.displayName,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                    )
+                    Text(
+                        text = folderPathLabel(folder.treeUri),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
 
-            HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-            if (showNewTagInput) {
-                OutlinedTextField(
-                    value = newTagName,
-                    onValueChange = { newTagName = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("标签名称") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(8.dp)
-                )
-                Spacer(modifier = Modifier.height(8.dp))
+            Text(
+                text = "该文件夹中的 $documentCount 个 Markdown/TXT 文件已纳入全文搜索。文件变动会在回到文档库时自动同步。",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
 
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    TAG_COLORS.forEach { color ->
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .background(Color(color))
-                                .then(
-                                    if (color == selectedColor) {
-                                        Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                                    } else {
-                                        Modifier
-                                    }
-                                )
-                                .clickable { selectedColor = color }
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(20.dp))
 
-                Row(
-                    horizontalArrangement = Arrangement.End,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    TextButton(onClick = {
-                        showNewTagInput = false
-                        newTagName = ""
-                    }) { Text("取消") }
-                    TextButton(
-                        onClick = {
-                            if (newTagName.isNotBlank()) {
-                                onCreateTag(newTagName.trim(), selectedColor)
-                                newTagName = ""
-                                showNewTagInput = false
-                            }
-                        },
-                        enabled = newTagName.isNotBlank()
-                    ) { Text("创建") }
-                }
-            } else {
-                TextButton(
-                    onClick = { showNewTagInput = true },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(
-                        imageVector = AppIcons.Plus,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text("新建标签")
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+            ) {
+                TextButton(onClick = onRescan) { Text("重新扫描") }
+                Spacer(modifier = Modifier.width(8.dp))
+                TextButton(onClick = onRemove) {
+                    Text("移除文件夹", color = MaterialTheme.colorScheme.error)
                 }
             }
         }
     }
 }
+

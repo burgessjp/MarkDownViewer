@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.peng.markdownviewer.data.ExportPalette
 import com.peng.markdownviewer.data.ExportRepository
 import com.peng.markdownviewer.data.FileRepository
 import com.peng.markdownviewer.data.FileType
@@ -241,10 +242,10 @@ class MarkdownViewModel(
     }
 
     /**
-     * 构建当前文档的完整 HTML（内联样式跟随阅读设置）。
+     * 构建当前文档的完整 HTML（内联样式跟随阅读主题与排版设置）。
      * MD 走 GFM 渲染，TXT 转义后包 <pre>。PDF 导出复用该产物。
      */
-    fun buildHtml(dark: Boolean, fontSizeCss: Float, fontFamilyCss: String): String? {
+    fun buildHtml(palette: ExportPalette, fontSizeCss: Float, fontFamilyCss: String): String? {
         val state = _uiState.value
         val fileName = currentFileName() ?: return null
         val body = when (state) {
@@ -255,17 +256,17 @@ class MarkdownViewModel(
         return exportRepository.buildHtmlDocument(
             title = fileName,
             body = body,
-            dark = dark,
+            palette = palette,
             fontSizeCss = fontSizeCss,
             fontFamilyCss = fontFamilyCss,
         )
     }
 
     /** 导出为 HTML 文件并调起分享。 */
-    fun exportAsHtml(dark: Boolean, fontSizeCss: Float, fontFamilyCss: String) {
+    fun exportAsHtml(palette: ExportPalette, fontSizeCss: Float, fontFamilyCss: String) {
         if (_shareState.value is ShareState.Processing) return
         val fileName = currentFileName() ?: return
-        val html = buildHtml(dark, fontSizeCss, fontFamilyCss) ?: return
+        val html = buildHtml(palette, fontSizeCss, fontFamilyCss) ?: return
         _shareState.value = ShareState.Processing
         viewModelScope.launch(ioDispatcher) {
             exportRepository.saveHtmlToCache(html, fileName)

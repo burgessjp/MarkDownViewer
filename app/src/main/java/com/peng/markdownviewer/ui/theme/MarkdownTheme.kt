@@ -18,12 +18,16 @@ import com.mikepenz.markdown.model.markdownDimens
 import com.mikepenz.markdown.model.markdownPadding
 
 @Composable
-fun appMarkdownColor(): MarkdownColors = markdownColor(
-    text = MaterialTheme.colorScheme.onBackground,
-    codeBackground = MaterialTheme.colorScheme.surfaceContainerHigh,
-    inlineCodeBackground = MaterialTheme.colorScheme.surfaceContainerHigh,
-    dividerColor = MaterialTheme.colorScheme.outlineVariant,
-)
+fun appMarkdownColor(readingColors: ReadingColors? = null): MarkdownColors {
+    val themeText = MaterialTheme.colorScheme.onBackground
+    val themeCodeBg = MaterialTheme.colorScheme.surfaceContainerHigh
+    return markdownColor(
+        text = readingColors?.onBackground ?: themeText,
+        codeBackground = readingColors?.codeBackground ?: themeCodeBg,
+        inlineCodeBackground = readingColors?.codeBackground ?: themeCodeBg,
+        dividerColor = MaterialTheme.colorScheme.outlineVariant,
+    )
+}
 
 @Composable
 fun appMarkdownTypography(baseFontSize: TextUnit = 15.sp, fontFamily: FontFamily = FontFamily.Serif): MarkdownTypography {

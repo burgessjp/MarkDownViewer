@@ -113,6 +113,15 @@ fun AppNavigation(
         }
     }
 
+    // 文件夹库文件：tree 权限已持久化，直接按文档 URI 打开
+    val openUri = { uriString: String ->
+        openedFromHistory = false
+        markdownViewModel.loadFile(Uri.parse(uriString), persisted = true)
+        navController.navigate(Routes.VIEWER) {
+            launchSingleTop = true
+        }
+    }
+
     val startDestination = if (initialUri != null) Routes.VIEWER else Routes.LIBRARY
 
     NavHost(
@@ -123,6 +132,7 @@ fun AppNavigation(
             LibraryScreen(
                 libraryViewModel = libraryViewModel,
                 onOpenRecord = openRecord,
+                onOpenUri = openUri,
                 onOpenFile = openFilePicker,
                 onNavigateToSettings = { navController.navigate(Routes.SETTINGS) },
             )

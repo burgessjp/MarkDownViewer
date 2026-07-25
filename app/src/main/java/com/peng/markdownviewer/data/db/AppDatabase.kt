@@ -8,12 +8,16 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [HistoryEntity::class, TagEntity::class, DocumentTagCrossRef::class, HistoryFtsEntity::class],
-    version = 3
+    entities = [
+        HistoryEntity::class,
+        HistoryFtsEntity::class,
+        FolderEntity::class, LibraryFileEntity::class, LibraryFtsEntity::class,
+    ],
+    version = 5
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun historyDao(): HistoryDao
-    abstract fun tagDao(): TagDao
+    abstract fun folderDao(): FolderDao
 
     companion object {
         @Volatile
@@ -69,6 +73,41 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS folders (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        treeUri TEXT NOT NULL,
+                        displayName TEXT NOT NULL,
+                        addedAt INTEGER NOT NULL
+                    )
+                """.trimIndent())
+                db.execSQL("""
+                    CREATE TABLE IF NOT EXISTS library_files (
+                        id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                        folderId INTEGER NOT NULL,
+                        docUri TEXT NOT NULL,
+                        displayName TEXT NOT NULL,
+                        relativePath TEXT NOT NULL,
+                        lastModified INTEGER NOT NULL,
+                        size INTEGER NOT NULL,
+                        preview TEXT NOT NULL DEFAULT ''
+                    )
+                """.trimIndent())
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_library_files_docUri ON library_files (docUri)")
+                db.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS library_fts USING FTS4(fileName TEXT, content TEXT)")
+            }
+        }
+
+        private val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                // 标签系统整体移除（含预设与用户数据）
+                db.execSQL("DROP TABLE IF EXISTS document_tag_cross_ref")
+                db.execSQL("DROP TABLE IF EXISTS tags")
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -76,7 +115,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "markdown_viewer.db"
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
                     .build()
                     .also { INSTANCE = it }
             }

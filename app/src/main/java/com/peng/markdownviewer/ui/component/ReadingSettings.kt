@@ -1,8 +1,11 @@
 package com.peng.markdownviewer.ui.component
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,12 +29,15 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.peng.markdownviewer.data.AppFont
 import com.peng.markdownviewer.data.FontSize
 import com.peng.markdownviewer.data.ThemeMode
 import com.peng.markdownviewer.ui.icon.AppIcons
+import com.peng.markdownviewer.ui.theme.ReadingTheme
+import com.peng.markdownviewer.ui.theme.resolveColors
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -161,7 +167,7 @@ fun FontSizeSlider(
 }
 
 /**
- * 查看器内的快捷阅读设置面板：主题 / 字号 / 字体即时生效，
+ * 查看器内的快捷阅读设置面板：主题 / 阅读主题 / 字号 / 字体即时生效，
  * 不用再离开文档进入设置页。与 SettingsScreen 共用同一组控件。
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -170,9 +176,11 @@ fun ReadingSettingsSheet(
     themeMode: ThemeMode,
     fontSize: FontSize,
     appFont: AppFont,
+    readingTheme: ReadingTheme,
     onThemeModeChange: (ThemeMode) -> Unit,
     onFontSizeChange: (FontSize) -> Unit,
     onFontChange: (AppFont) -> Unit,
+    onReadingThemeChange: (ReadingTheme) -> Unit,
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss) {
@@ -199,6 +207,16 @@ fun ReadingSettingsSheet(
             Spacer(modifier = Modifier.height(20.dp))
 
             Text(
+                text = "阅读主题",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            ReadingThemeRow(readingTheme = readingTheme, onThemeChange = onReadingThemeChange)
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            Text(
                 text = "字号",
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -214,6 +232,67 @@ fun ReadingSettingsSheet(
             )
             Spacer(modifier = Modifier.height(8.dp))
             FontSelectionRow(appFont = appFont, onFontChange = onFontChange)
+        }
+    }
+}
+
+/** 阅读主题四选一：色块预览 + 名称。 */
+@Composable
+private fun ReadingThemeRow(
+    readingTheme: ReadingTheme,
+    onThemeChange: (ReadingTheme) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        ReadingTheme.entries.forEach { theme ->
+            val selected = readingTheme == theme
+            val colors = theme.resolveColors()
+            Card(
+                shape = RoundedCornerShape(12.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer
+                    else MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+                border = if (selected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
+                modifier = Modifier
+                    .weight(1f)
+                    .clickable { onThemeChange(theme) }
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(colors.background)
+                            .border(
+                                BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
+                                RoundedCornerShape(6.dp),
+                            ),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = "文",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = colors.onBackground,
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = theme.label,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (selected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurface,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
         }
     }
 }

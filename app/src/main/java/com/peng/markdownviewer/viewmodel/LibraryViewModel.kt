@@ -4,14 +4,14 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.peng.markdownviewer.data.FolderRepository
 import com.peng.markdownviewer.data.HistoryRepository
 import com.peng.markdownviewer.data.ShareRepository
 import com.peng.markdownviewer.data.db.AppDatabase
-import com.peng.markdownviewer.data.db.DocumentTagCrossRef
+import com.peng.markdownviewer.data.db.FolderEntity
 import com.peng.markdownviewer.data.db.HistoryDao
 import com.peng.markdownviewer.data.db.HistoryEntity
-import com.peng.markdownviewer.data.db.TagDao
-import com.peng.markdownviewer.data.db.TagEntity
+import com.peng.markdownviewer.data.db.LibraryFileEntity
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -30,10 +30,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-data class DocumentWithTags(
+/** 文档库列表项：文档 + 全文搜索命中摘要（含《》高亮标记，非搜索态为 null）。 */
+data class DocumentMatch(
     val document: HistoryEntity,
-    val tags: List<TagEntity>,
-    /** 全文搜索命中时的上下文摘要（含《》高亮标记），非搜索态为 null */
     val snippet: String? = null,
 )
 
@@ -45,13 +44,20 @@ sealed class LibraryEvent {
     data class Message(val text: String) : LibraryEvent()
 }
 
+/** 文件夹库搜索命中：文件 + 摘要 + 所属文件夹名。 */
+data class LibraryFileMatch(
+    val file: LibraryFileEntity,
+    val snippet: String?,
+    val folderName: String,
+)
+
 @OptIn(FlowPreview::class)
 class LibraryViewModel(
     application: Application,
     private val historyDao: HistoryDao,
-    private val tagDao: TagDao,
     private val repository: HistoryRepository,
     private val shareRepository: ShareRepository,
+    private val folderRepository: FolderRepository,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val searchDebounceMs: Long = 300,
 ) : AndroidViewModel(application) {
@@ -59,16 +65,22 @@ class LibraryViewModel(
     constructor(application: Application) : this(
         application,
         AppDatabase.getInstance(application).historyDao(),
-        AppDatabase.getInstance(application).tagDao(),
         HistoryRepository(application),
         ShareRepository(application),
+        FolderRepository(application),
     )
 
-    val allTags: StateFlow<List<TagEntity>> = tagDao.getAll()
+    /** 继续阅读：最近一本有阅读进度的文档。 */
+    val lastReading: StateFlow<HistoryEntity?> = historyDao.getLastReading()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    /** 已挂载的文件夹。 */
+    val folders: StateFlow<List<FolderEntity>> = folderRepository.folders
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    private val _selectedTagIds = MutableStateFlow<Set<Long>>(emptySet())
-    val selectedTagIds: StateFlow<Set<Long>> = _selectedTagIds.asStateFlow()
+    /** 文件夹库全部已索引文件（用于每个挂载点的文档计数）。 */
+    val libraryFiles: StateFlow<List<LibraryFileEntity>> = folderRepository.allFiles
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _searchQuery = MutableStateFlow("")
     val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
@@ -89,8 +101,6 @@ class LibraryViewModel(
 
     private val _events = MutableSharedFlow<LibraryEvent>(extraBufferCapacity = 1)
     val events: SharedFlow<LibraryEvent> = _events.asSharedFlow()
-
-    private val _tagRefreshTrigger = MutableStateFlow(0L)
 
     private val baseDocuments = _showFavoritesOnly.flatMapLatest { favOnly ->
         if (favOnly) historyDao.getFavorites() else historyDao.getAll()
@@ -119,30 +129,86 @@ class LibraryViewModel(
             }
         }
 
-    val documents: StateFlow<List<DocumentWithTags>> = combine(
+    val documents: StateFlow<List<DocumentMatch>> = combine(
         baseDocuments,
         searchResults,
-        _selectedTagIds,
         _sortMode,
-        _tagRefreshTrigger
-    ) { docs, search, tagIds, sort, _ ->
+    ) { docs, search, sort ->
         var filtered = docs
         if (search != null) {
             filtered = filtered.filter { it.id in search.keys }
         }
-        val docsWithTags = withContext(ioDispatcher) {
-            filtered.map { doc ->
-                DocumentWithTags(doc, tagDao.getTagsForDocument(doc.id), search?.get(doc.id))
-            }
-        }
-        val tagFiltered = if (tagIds.isEmpty()) docsWithTags
-        else docsWithTags.filter { dwt -> tagIds.all { id -> dwt.tags.any { it.id == id } } }
+        val matched = filtered.map { DocumentMatch(it, search?.get(it.id)) }
         when (sort) {
-            SortMode.TIME -> tagFiltered.sortedByDescending { it.document.timestamp }
-            SortMode.NAME -> tagFiltered.sortedBy { it.document.fileName.lowercase() }
-            SortMode.SIZE -> tagFiltered.sortedByDescending { it.document.fileSize }
+            SortMode.TIME -> matched.sortedByDescending { it.document.timestamp }
+            SortMode.NAME -> matched.sortedBy { it.document.fileName.lowercase() }
+            SortMode.SIZE -> matched.sortedByDescending { it.document.fileSize }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /**
+     * 文件夹库搜索命中：与 documents（历史记录）并列的第二来源。
+     * 名称/相对路径/全文内容均参与匹配（Kotlin 侧子串，兼容中文）。
+     */
+    val libraryFileMatches: StateFlow<List<LibraryFileMatch>> = combine(
+        _searchQuery.debounce(searchDebounceMs),
+        folderRepository.allFiles,
+        folderRepository.folders,
+    ) { query, files, folderList ->
+        if (query.isBlank()) {
+            emptyList()
+        } else withContext(ioDispatcher) {
+            val folderNames = folderList.associate { it.id to it.displayName }
+            val fts = folderRepository.getAllFtsContent().associateBy { it.docId }
+            files.mapNotNull { file ->
+                val snippet = fts[file.id]?.content?.let { findSnippet(it, query) }
+                when {
+                    snippet != null -> LibraryFileMatch(file, snippet, folderNames[file.folderId] ?: "")
+                    file.displayName.contains(query, ignoreCase = true) ||
+                        file.relativePath.contains(query, ignoreCase = true) ->
+                        LibraryFileMatch(file, null, folderNames[file.folderId] ?: "")
+                    else -> null
+                }
+            }
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    // --- 文件夹挂载 ---
+
+    fun mountFolder(treeUri: Uri) {
+        viewModelScope.launch(ioDispatcher) {
+            try {
+                folderRepository.mountFolder(treeUri)
+            } catch (e: Exception) {
+                _events.emit(LibraryEvent.Message(e.message ?: "挂载文件夹失败"))
+            }
+        }
+    }
+
+    fun unmountFolder(folderId: Long) {
+        viewModelScope.launch(ioDispatcher) {
+            folderRepository.unmountFolder(folderId)
+        }
+    }
+
+    /** 回到文档库时刷新文件夹索引（内部有最小间隔节流）。 */
+    fun refreshFolders() {
+        viewModelScope.launch(ioDispatcher) {
+            folderRepository.refreshIfStale()
+        }
+    }
+
+    /** 手动触发单个文件夹的立即重扫（不受节流限制）。 */
+    fun rescanFolder(folderId: Long) {
+        viewModelScope.launch(ioDispatcher) {
+            try {
+                folderRepository.scanFolder(folderId)
+                _events.emit(LibraryEvent.Message("已重新扫描"))
+            } catch (e: Exception) {
+                _events.emit(LibraryEvent.Message(e.message ?: "扫描失败"))
+            }
+        }
+    }
 
     // --- 搜索 ---
 
@@ -171,12 +237,6 @@ class LibraryViewModel(
 
     fun toggleFavoritesFilter() {
         _showFavoritesOnly.value = !_showFavoritesOnly.value
-    }
-
-    fun toggleTagFilter(tagId: Long) {
-        _selectedTagIds.value = _selectedTagIds.value.toMutableSet().apply {
-            if (!add(tagId)) remove(tagId)
-        }
     }
 
     fun setSortMode(mode: SortMode) {
@@ -224,24 +284,6 @@ class LibraryViewModel(
         }
     }
 
-    fun addTagToSelected(tagId: Long) {
-        val ids = _selectedIds.value
-        if (ids.isEmpty()) return
-        viewModelScope.launch {
-            ids.forEach { tagDao.insertCrossRef(DocumentTagCrossRef(it, tagId)) }
-            _tagRefreshTrigger.value++
-        }
-    }
-
-    fun removeTagFromSelected(tagId: Long) {
-        val ids = _selectedIds.value
-        if (ids.isEmpty()) return
-        viewModelScope.launch {
-            ids.forEach { tagDao.deleteCrossRef(it, tagId) }
-            _tagRefreshTrigger.value++
-        }
-    }
-
     fun shareSelected() {
         val ids = _selectedIds.value
         if (ids.isEmpty()) return
@@ -276,17 +318,11 @@ class LibraryViewModel(
             else -> "*/*"
         }
 
-    // --- 单文档与标签维护 ---
+    // --- 单文档维护 ---
 
     fun toggleFavorite(documentId: Long) {
         viewModelScope.launch {
             historyDao.toggleFavorite(documentId)
-        }
-    }
-
-    fun createTag(name: String, color: Int) {
-        viewModelScope.launch {
-            tagDao.insert(TagEntity(name = name, color = color))
         }
     }
 

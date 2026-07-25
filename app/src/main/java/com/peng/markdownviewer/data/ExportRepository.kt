@@ -11,6 +11,17 @@ import org.intellij.markdown.parser.MarkdownParser
 import java.io.File
 
 /**
+ * 导出用的调色板（CSS 十六进制色值），由阅读主题解析而来。
+ */
+data class ExportPalette(
+    val background: String,
+    val text: String,
+    val secondary: String,
+    val codeBackground: String,
+    val link: String,
+)
+
+/**
  * 文档导出：Markdown / 纯文本 → 带内联样式的 HTML（可分享，也可供打印为 PDF）。
  * MD→HTML 复用渲染库自带的 intellij-markdown，无需新增依赖。
  */
@@ -29,20 +40,16 @@ class ExportRepository(private val context: Context) {
     fun plainTextToHtmlBody(text: String): String = "<pre>${escapeHtml(text)}</pre>"
 
     /**
-     * 包装为完整 HTML 文档，内联 CSS 跟随当前阅读设置（深/浅色、字号、字体）。
+     * 包装为完整 HTML 文档，内联 CSS 跟随阅读主题配色与字号字体设置。
      * @param fontSizeCss 正文字号（px，直接取字号档位的 sp 值，打印场景足够接近）
      */
     fun buildHtmlDocument(
         title: String,
         body: String,
-        dark: Boolean,
+        palette: ExportPalette,
         fontSizeCss: Float,
         fontFamilyCss: String,
     ): String {
-        val background = if (dark) "#121316" else "#FFFFFF"
-        val textColor = if (dark) "#E3E2E6" else "#1A1C1E"
-        val secondary = if (dark) "#C4C6CF" else "#44474E"
-        val link = if (dark) "#A9C7FF" else "#0057C9"
         return """<!DOCTYPE html>
 <html>
 <head>
@@ -51,8 +58,8 @@ class ExportRepository(private val context: Context) {
 <title>${escapeHtml(title)}</title>
 <style>
 body {
-    background: $background;
-    color: $textColor;
+    background: ${palette.background};
+    color: ${palette.text};
     font-family: $fontFamilyCss;
     font-size: ${fontSizeCss}px;
     line-height: 1.6;
@@ -61,16 +68,16 @@ body {
     margin: 0 auto;
     word-wrap: break-word;
 }
-a { color: $link; }
+a { color: ${palette.link}; }
 pre, code { font-family: monospace; }
-code { background: rgba(127,127,127,0.18); border-radius: 6px; padding: 2px 5px; }
-pre { background: rgba(127,127,127,0.14); border-radius: 12px; padding: 14px; overflow-x: auto; white-space: pre-wrap; }
+code { background: ${palette.codeBackground}; border-radius: 6px; padding: 2px 5px; }
+pre { background: ${palette.codeBackground}; border-radius: 12px; padding: 14px; overflow-x: auto; white-space: pre-wrap; }
 pre code { background: transparent; padding: 0; }
-blockquote { border-left: 3px solid $secondary; margin-left: 0; padding-left: 16px; color: $secondary; }
+blockquote { border-left: 3px solid ${palette.secondary}; margin-left: 0; padding-left: 16px; color: ${palette.secondary}; }
 table { border-collapse: collapse; }
-td, th { border: 1px solid $secondary; padding: 6px 12px; }
+td, th { border: 1px solid ${palette.secondary}; padding: 6px 12px; }
 img { max-width: 100%; }
-hr { border: none; border-top: 1px solid $secondary; opacity: 0.4; }
+hr { border: none; border-top: 1px solid ${palette.secondary}; opacity: 0.4; }
 </style>
 </head>
 <body>

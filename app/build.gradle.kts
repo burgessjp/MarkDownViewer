@@ -92,6 +92,9 @@ dependencies {
     implementation(libs.mmr.m3)
     implementation(libs.mmr.code)
 
+    // 图片加载（全屏图片查看）
+    implementation(libs.coil.compose)
+
     // Core KTX
     implementation(libs.core.ktx)
 

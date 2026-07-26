@@ -37,6 +37,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.peng.markdownviewer.BuildConfig
 import com.peng.markdownviewer.data.AppFont
 import com.peng.markdownviewer.data.FontSize
 import com.peng.markdownviewer.data.ThemeMode
@@ -52,7 +53,8 @@ import com.peng.markdownviewer.viewmodel.ThemeViewModel
 fun SettingsScreen(
     themeViewModel: ThemeViewModel = viewModel(),
     onDeleteAll: () -> Unit = {},
-    onNavigateBack: () -> Unit = {}
+    onNavigateBack: () -> Unit = {},
+    onNavigateToLicenses: () -> Unit = {}
 ) {
     val themeMode by themeViewModel.themeMode.collectAsState()
     val fontSize by themeViewModel.fontSize.collectAsState()
@@ -176,6 +178,47 @@ fun SettingsScreen(
                     modifier = Modifier.clickable { showClearAllDialog = true },
                 )
             }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // === About ===
+            SettingsSectionHeader("关于")
+
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+            ) {
+                ListItem(
+                    headlineContent = { Text("开源许可") },
+                    supportingContent = { Text("查看第三方库与许可协议") },
+                    leadingContent = {
+                        Icon(
+                            imageVector = AppIcons.Scale,
+                            contentDescription = null,
+                        )
+                    },
+                    trailingContent = {
+                        Icon(
+                            imageVector = AppIcons.CaretRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                    modifier = Modifier.clickable { onNavigateToLicenses() },
+                )
+            }
+
+            Spacer(modifier = Modifier.height(8.dp))
+
+            Text(
+                text = "Markdown Viewer · v${BuildConfig.VERSION_NAME}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                textAlign = TextAlign.Center,
+            )
 
             Spacer(modifier = Modifier.height(32.dp))
         }

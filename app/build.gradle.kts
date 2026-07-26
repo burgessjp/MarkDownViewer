@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.aboutlibraries)
 }
 
 fun localProp(key: String, default: String = ""): String {
@@ -61,6 +62,7 @@ android {
 
     buildFeatures {
         compose = true
+        buildConfig = true
     }
 }
 
@@ -100,6 +102,9 @@ dependencies {
 
     // Chrome Custom Tabs
     implementation(libs.androidx.browser)
+
+    // 开源许可展示（自动收集依赖 License）
+    implementation(libs.aboutlibraries.compose)
 
     // Testing
     testImplementation(libs.junit)

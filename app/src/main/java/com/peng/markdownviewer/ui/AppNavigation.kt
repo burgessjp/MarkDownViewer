@@ -19,6 +19,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.peng.markdownviewer.data.db.HistoryEntity
 import com.peng.markdownviewer.ui.screen.LibraryScreen
+import com.peng.markdownviewer.ui.screen.LicensesScreen
 import com.peng.markdownviewer.ui.screen.SettingsScreen
 import com.peng.markdownviewer.ui.screen.ViewerScreen
 import com.peng.markdownviewer.viewmodel.HistoryViewModel
@@ -31,6 +32,7 @@ object Routes {
     const val VIEWER = "viewer"
     const val SETTINGS = "settings"
     const val LIBRARY = "library"
+    const val LICENSES = "licenses"
 }
 
 @Composable
@@ -156,6 +158,13 @@ fun AppNavigation(
             SettingsScreen(
                 themeViewModel = themeViewModel,
                 onDeleteAll = { libraryViewModel.deleteAll() },
+                onNavigateBack = { navController.popBackStack() },
+                onNavigateToLicenses = { navController.navigate(Routes.LICENSES) }
+            )
+        }
+
+        composable(Routes.LICENSES) {
+            LicensesScreen(
                 onNavigateBack = { navController.popBackStack() }
             )
         }

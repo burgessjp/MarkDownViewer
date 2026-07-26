@@ -25,11 +25,9 @@
 
 ## 截图
 
-<!-- TODO: 补充截图（建议文档库 / 查看器 / 四款阅读主题 / PDF 各一张） -->
-
-| 文档库 | 查看器 | 阅读主题 | PDF |
+| 文档库 | 查看器 | 阅读主题（墨黑） | 设置 |
 |:---:|:---:|:---:|:---:|
-| <!-- 截图1 --> | <!-- 截图2 --> | <!-- 截图3 --> | <!-- 截图4 --> |
+| ![文档库](docs/screenshots/01-library.png) | ![查看器](docs/screenshots/02-viewer.png) | ![阅读主题](docs/screenshots/03-reading-theme.png) | ![设置](docs/screenshots/05-settings.png) |
 
 ## 功能
 

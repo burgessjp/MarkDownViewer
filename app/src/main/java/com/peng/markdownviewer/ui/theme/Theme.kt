@@ -39,6 +39,7 @@ fun AppTheme(
 
     val colorScheme = if (isDark) DarkColorScheme else LightColorScheme
 
+    // M3 type scale + 全局字体设置（设置页可切换衬线/无衬线/等宽，默认无衬线）
     MaterialTheme(
         colorScheme = colorScheme,
         typography = appTypography(appFont.fontFamily),

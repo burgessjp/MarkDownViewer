@@ -3,28 +3,23 @@ package com.peng.markdownviewer.ui.icon
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.graphics.vector.PathBuilder
-import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.graphics.vector.addPathNodes
 import androidx.compose.ui.unit.dp
 
 /**
- * iOS-style line icons for the app, sourced from Phosphor Icons (Light weight for
- * line icons, Fill weight for [Star]). Phosphor paths store the stroke thickness
- * already baked into the geometry (outline-stroked), so these render as thin, rounded
- * line icons when filled — no runtime stroke configuration needed.
+ * Material Symbols Rounded (weight 400, 24px) icons, embedded as vector path data.
+ * Source: google/material-design-icons (Apache 2.0), symbols/web/<name>/materialsymbolsrounded.
  *
- * Each icon is a plain [ImageVector]; supply the color via `Icon(tint = ...)` at the
- * call site. Icons are kept neutral here to stay decoupled from the theme.
- *
- * Source: phosphor-icons/web (MIT). Generated from Phosphor.json, Light (iconSets[2])
- * and Fill (iconSets[4]) weights, viewBox 0 0 256 256.
+ * Symbols SVGs use viewBox "0 -960 960 960"; the group translationY = 960f shifts the
+ * geometry back into the positive quadrant. Colors are supplied via Icon(tint = ...)
+ * at the call site, so paths are kept neutral (black fill) here.
  */
-private const val VIEWPORT = 256f
+private const val VIEWPORT = 960f
 
-private inline fun buildIcon(
+private fun buildIcon(
     name: String,
+    d: String,
     autoMirror: Boolean = false,
-    paths: PathBuilder.() -> Unit,
 ): ImageVector = ImageVector.Builder(
     name = "AppIcons.$name",
     defaultWidth = 24.dp,
@@ -32,943 +27,242 @@ private inline fun buildIcon(
     viewportWidth = VIEWPORT,
     viewportHeight = VIEWPORT,
     autoMirror = autoMirror,
-).path(
+).addGroup(translationY = VIEWPORT).addPath(
+    pathData = addPathNodes(d),
     fill = SolidColor(Color.Black),
-    pathBuilder = paths,
 ).build()
 
 object AppIcons {
 
-    val ArrowLeft: ImageVector by lazy { buildIcon("ArrowLeft", autoMirror = true) {
-                moveTo(222f, 128f)
-                arcTo(6f, 6f, 0f, false, true, 216f, 134f)
-                lineTo(54.49f, 134f)
-                lineTo(116.24f, 195.76f)
-                arcTo(6f, 6f, 0f, true, true, 107.76f, 204.24f)
-                lineTo(35.76f, 132.24f)
-                arcTo(6f, 6f, 0f, false, true, 35.76f, 123.76f)
-                lineTo(107.76f, 51.76f)
-                arcTo(6f, 6f, 0f, false, true, 116.24f, 60.24f)
-                lineTo(54.49f, 122f)
-                lineTo(216f, 122f)
-                arcTo(6f, 6f, 0f, false, true, 222f, 128f)
-                close()
-    } }
+    val ArrowLeft: ImageVector by lazy {
+        buildIcon(
+            name = "ArrowLeft",
+            autoMirror = true,
+            d = "m313-440 196 196q12 12 11.5 28T508-188q-12 11-28 11.5T452-188L188-452q-6-6-8.5-13t-2.5-15q0-8 2.5-15t8.5-13l264-264q11-11 27.5-11t28.5 11q12 12 12 28.5T508-715L313-520h447q17 0 28.5 11.5T800-480q0 17-11.5 28.5T760-440H313Z",
+        )
+    }
 
-    val Star: ImageVector by lazy { buildIcon("Star", autoMirror = false) {
-                moveTo(234.29f, 114.85f)
-                lineTo(189.29f, 153.68f)
-                lineTo(203f, 211.75f)
-                arcTo(16.4f, 16.4f, 0f, false, true, 178.5f, 229.57f)
-                lineTo(128f, 198.49f)
-                lineTo(77.47f, 229.57f)
-                arcTo(16.4f, 16.4f, 0f, false, true, 53f, 211.75f)
-                lineTo(66.76f, 153.68f)
-                lineTo(21.76f, 114.85f)
-                arcTo(16.46f, 16.46f, 0f, false, true, 31.08f, 86f)
-                lineTo(90.08f, 81.24f)
-                lineTo(112.84f, 26.16f)
-                arcTo(16.36f, 16.36f, 0f, false, true, 143.11f, 26.16f)
-                lineTo(165.86f, 81.24f)
-                lineTo(224.86f, 86f)
-                arcTo(16.46f, 16.46f, 0f, false, true, 234.23f, 114.86f)
-                close()
-    } }
+    val Star: ImageVector by lazy {
+        buildIcon(
+            name = "Star",
+            autoMirror = false,
+            d = "M480-269 314-169q-11 7-23 6t-21-8q-9-7-14-17.5t-2-23.5l44-189-147-127q-10-9-12.5-20.5T140-571q4-11 12-18t22-9l194-17 75-178q5-12 15.5-18t21.5-6q11 0 21.5 6t15.5 18l75 178 194 17q14 2 22 9t12 18q4 11 1.5 22.5T809-528L662-401l44 189q3 13-2 23.5T690-171q-9 7-21 8t-23-6L480-269Z",
+        )
+    }
 
-    val StarBorder: ImageVector by lazy { buildIcon("StarBorder", autoMirror = false) {
-                moveTo(237.28f, 97.87f)
-                arcTo(14.18f, 14.18f, 0f, false, false, 224.76f, 88f)
-                lineTo(164.51f, 83.13f)
-                lineTo(141.29f, 26.93f)
-                arcTo(14.37f, 14.37f, 0f, false, false, 114.71f, 26.93f)
-                lineTo(91.49f, 83.11f)
-                lineTo(31.24f, 88f)
-                arcTo(14.18f, 14.18f, 0f, false, false, 18.72f, 97.89f)
-                arcTo(14.43f, 14.43f, 0f, false, false, 23f, 113.32f)
-                lineTo(69f, 152.93f)
-                lineTo(55f, 212.18f)
-                arcTo(14.4f, 14.4f, 0f, false, false, 60.59f, 227.18f)
-                arcTo(14.1f, 14.1f, 0f, false, false, 76.5f, 227.78f)
-                lineTo(128f, 196.12f)
-                lineTo(179.58f, 227.83f)
-                arcTo(14.1f, 14.1f, 0f, false, false, 195.49f, 227.23f)
-                arcTo(14.4f, 14.4f, 0f, false, false, 201.08f, 212.23f)
-                lineTo(187.08f, 152.98f)
-                lineTo(233f, 113.32f)
-                arcTo(14.43f, 14.43f, 0f, false, false, 237.28f, 97.87f)
-                close()
-                moveTo(225.14f, 104.24f)
-                lineTo(176.45f, 146.24f)
-                arcTo(6f, 6f, 0f, false, false, 174.53f, 152.16f)
-                lineTo(189.41f, 214.95f)
-                arcTo(2.35f, 2.35f, 0f, false, true, 188.46f, 217.52f)
-                arcTo(2.24f, 2.24f, 0f, false, true, 185.86f, 217.62f)
-                lineTo(131.14f, 184f)
-                arcTo(6f, 6f, 0f, false, false, 124.86f, 184f)
-                lineTo(70.14f, 217.61f)
-                arcTo(2.24f, 2.24f, 0f, false, true, 67.54f, 217.51f)
-                arcTo(2.35f, 2.35f, 0f, false, true, 66.54f, 214.94f)
-                lineTo(81.42f, 152.15f)
-                arcTo(6f, 6f, 0f, false, false, 79.5f, 146.23f)
-                lineTo(30.81f, 104.23f)
-                arcTo(2.37f, 2.37f, 0f, false, true, 30.08f, 101.58f)
-                arcTo(2.28f, 2.28f, 0f, false, true, 32.15f, 99.93f)
-                lineTo(96.07f, 94.77f)
-                arcTo(6f, 6f, 0f, false, false, 101.13f, 91.08f)
-                lineTo(125.76f, 31.48f)
-                arcTo(2.35f, 2.35f, 0f, false, true, 130.14f, 31.48f)
-                lineTo(154.77f, 91.08f)
-                arcTo(6f, 6f, 0f, false, false, 159.83f, 94.77f)
-                lineTo(223.75f, 99.93f)
-                arcTo(2.28f, 2.28f, 0f, false, true, 225.82f, 101.58f)
-                arcTo(2.37f, 2.37f, 0f, false, true, 225.14f, 104.24f)
-                close()
-    } }
+    val StarBorder: ImageVector by lazy {
+        buildIcon(
+            name = "StarBorder",
+            autoMirror = false,
+            d = "m354-287 126-76 126 77-33-144 111-96-146-13-58-136-58 135-146 13 111 97-33 143Zm126 18L314-169q-11 7-23 6t-21-8q-9-7-14-17.5t-2-23.5l44-189-147-127q-10-9-12.5-20.5T140-571q4-11 12-18t22-9l194-17 75-178q5-12 15.5-18t21.5-6q11 0 21.5 6t15.5 18l75 178 194 17q14 2 22 9t12 18q4 11 1.5 22.5T809-528L662-401l44 189q3 13-2 23.5T690-171q-9 7-21 8t-23-6L480-269Zm0-201Z",
+        )
+    }
 
-    val ShareNetwork: ImageVector by lazy { buildIcon("ShareNetwork", autoMirror = false) {
-                moveTo(176f, 162f)
-                arcTo(37.91f, 37.91f, 0f, false, false, 147.7f, 174.67f)
-                lineTo(98.8f, 143.24f)
-                arcTo(37.89f, 37.89f, 0f, false, false, 98.8f, 112.76f)
-                lineTo(147.7f, 81.33f)
-                arcTo(38f, 38f, 0f, true, false, 141.2f, 71.24f)
-                lineTo(92.3f, 102.67f)
-                arcTo(38f, 38f, 0f, true, false, 92.3f, 153.33f)
-                lineTo(141.2f, 184.76f)
-                arcTo(38f, 38f, 0f, true, false, 176f, 162f)
-                close()
-                moveTo(176f, 30f)
-                arcTo(26f, 26f, 0f, true, true, 150f, 56f)
-                arcTo(26f, 26f, 0f, false, true, 176f, 30f)
-                close()
-                moveTo(64f, 154f)
-                arcTo(26f, 26f, 0f, true, true, 90f, 128f)
-                arcTo(26f, 26f, 0f, false, true, 64f, 154f)
-                close()
-                moveTo(176f, 226f)
-                arcTo(26f, 26f, 0f, true, true, 202f, 200f)
-                arcTo(26f, 26f, 0f, false, true, 176f, 226f)
-                close()
-    } }
+    val ShareNetwork: ImageVector by lazy {
+        buildIcon(
+            name = "ShareNetwork",
+            autoMirror = false,
+            d = "M720-80q-50 0-85-35t-35-85q0-7 1-14.5t3-13.5L322-392q-17 15-38 23.5t-44 8.5q-50 0-85-35t-35-85q0-50 35-85t85-35q23 0 44 8.5t38 23.5l282-164q-2-6-3-13.5t-1-14.5q0-50 35-85t85-35q50 0 85 35t35 85q0 50-35 85t-85 35q-23 0-44-8.5T638-672L356-508q2 6 3 13.5t1 14.5q0 7-1 14.5t-3 13.5l282 164q17-15 38-23.5t44-8.5q50 0 85 35t35 85q0 50-35 85t-85 35Zm0-640q17 0 28.5-11.5T760-760q0-17-11.5-28.5T720-800q-17 0-28.5 11.5T680-760q0 17 11.5 28.5T720-720ZM240-440q17 0 28.5-11.5T280-480q0-17-11.5-28.5T240-520q-17 0-28.5 11.5T200-480q0 17 11.5 28.5T240-440Zm480 280q17 0 28.5-11.5T760-200q0-17-11.5-28.5T720-240q-17 0-28.5 11.5T680-200q0 17 11.5 28.5T720-160Zm0-600ZM240-480Zm480 280Z",
+        )
+    }
 
-    val FilePdf: ImageVector by lazy { buildIcon("FilePdf", autoMirror = false) {
-                moveTo(222f, 152f)
-                arcTo(6f, 6f, 0f, false, true, 216f, 158f)
-                lineTo(190f, 158f)
-                lineTo(190f, 178f)
-                lineTo(208f, 178f)
-                arcTo(6f, 6f, 0f, false, true, 208f, 190f)
-                lineTo(190f, 190f)
-                lineTo(190f, 208f)
-                arcTo(6f, 6f, 0f, false, true, 178f, 208f)
-                lineTo(178f, 152f)
-                arcTo(6f, 6f, 0f, false, true, 184f, 146f)
-                lineTo(216f, 146f)
-                arcTo(6f, 6f, 0f, false, true, 222f, 152f)
-                close()
-                moveTo(90f, 172f)
-                arcTo(26f, 26f, 0f, false, true, 64f, 198f)
-                lineTo(54f, 198f)
-                lineTo(54f, 208f)
-                arcTo(6f, 6f, 0f, false, true, 42f, 208f)
-                lineTo(42f, 152f)
-                arcTo(6f, 6f, 0f, false, true, 48f, 146f)
-                lineTo(64f, 146f)
-                arcTo(26f, 26f, 0f, false, true, 90f, 172f)
-                close()
-                moveTo(78f, 172f)
-                arcTo(14f, 14f, 0f, false, false, 64f, 158f)
-                lineTo(54f, 158f)
-                lineTo(54f, 186f)
-                lineTo(64f, 186f)
-                arcTo(14f, 14f, 0f, false, false, 78f, 172f)
-                close()
-                moveTo(162f, 180f)
-                arcTo(34f, 34f, 0f, false, true, 128f, 214f)
-                lineTo(112f, 214f)
-                arcTo(6f, 6f, 0f, false, true, 106f, 208f)
-                lineTo(106f, 152f)
-                arcTo(6f, 6f, 0f, false, true, 112f, 146f)
-                lineTo(128f, 146f)
-                arcTo(34f, 34f, 0f, false, true, 162f, 180f)
-                close()
-                moveTo(150f, 180f)
-                arcTo(22f, 22f, 0f, false, false, 128f, 158f)
-                lineTo(118f, 158f)
-                lineTo(118f, 202f)
-                lineTo(128f, 202f)
-                arcTo(22f, 22f, 0f, false, false, 150f, 180f)
-                close()
-                moveTo(42f, 112f)
-                lineTo(42f, 40f)
-                arcTo(14f, 14f, 0f, false, true, 56f, 26f)
-                lineTo(152f, 26f)
-                arcTo(6f, 6f, 0f, false, true, 156.25f, 27.76f)
-                lineTo(212.25f, 83.76f)
-                arcTo(6f, 6f, 0f, false, true, 214f, 88f)
-                lineTo(214f, 112f)
-                arcTo(6f, 6f, 0f, false, true, 202f, 112f)
-                lineTo(202f, 94f)
-                lineTo(152f, 94f)
-                arcTo(6f, 6f, 0f, false, true, 146f, 88f)
-                lineTo(146f, 38f)
-                lineTo(56f, 38f)
-                arcTo(2f, 2f, 0f, false, false, 54f, 40f)
-                lineTo(54f, 112f)
-                arcTo(6f, 6f, 0f, false, true, 42f, 112f)
-                close()
-                moveTo(158f, 82f)
-                lineTo(193.52f, 82f)
-                lineTo(158f, 46.48f)
-                close()
-    } }
+    val FilePdf: ImageVector by lazy {
+        buildIcon(
+            name = "FilePdf",
+            autoMirror = false,
+            d = "M400-540h40q17 0 28.5-11.5T480-580v-40q0-17-11.5-28.5T440-660h-60q-8 0-14 6t-6 14v160q0 8 6 14t14 6q8 0 14-6t6-14v-60Zm0-40v-40h40v40h-40Zm200 120q17 0 28.5-11.5T640-500v-120q0-17-11.5-28.5T600-660h-60q-8 0-14 6t-6 14v160q0 8 6 14t14 6h60Zm-40-40v-120h40v120h-40Zm160-40h20q8 0 14-6t6-14q0-8-6-14t-14-6h-20v-40h20q8 0 14-6t6-14q0-8-6-14t-14-6h-40q-8 0-14 6t-6 14v160q0 8 6 14t14 6q8 0 14-6t6-14v-60ZM320-240q-33 0-56.5-23.5T240-320v-480q0-33 23.5-56.5T320-880h480q33 0 56.5 23.5T880-800v480q0 33-23.5 56.5T800-240H320Zm0-80h480v-480H320v480ZM160-80q-33 0-56.5-23.5T80-160v-520q0-17 11.5-28.5T120-720q17 0 28.5 11.5T160-680v520h520q17 0 28.5 11.5T720-120q0 17-11.5 28.5T680-80H160Zm160-720v480-480Z",
+        )
+    }
 
-    val FileText: ImageVector by lazy { buildIcon("FileText", autoMirror = false) {
-                moveTo(212.24f, 83.76f)
-                lineTo(156.24f, 27.76f)
-                arcTo(6f, 6f, 0f, false, false, 152f, 26f)
-                lineTo(56f, 26f)
-                arcTo(14f, 14f, 0f, false, false, 42f, 40f)
-                lineTo(42f, 216f)
-                arcTo(14f, 14f, 0f, false, false, 56f, 230f)
-                lineTo(200f, 230f)
-                arcTo(14f, 14f, 0f, false, false, 214f, 216f)
-                lineTo(214f, 88f)
-                arcTo(6f, 6f, 0f, false, false, 212.24f, 83.76f)
-                close()
-                moveTo(158f, 46.48f)
-                lineTo(193.52f, 82f)
-                lineTo(158f, 82f)
-                close()
-                moveTo(200f, 218f)
-                lineTo(56f, 218f)
-                arcTo(2f, 2f, 0f, false, true, 54f, 216f)
-                lineTo(54f, 40f)
-                arcTo(2f, 2f, 0f, false, true, 56f, 38f)
-                lineTo(146f, 38f)
-                lineTo(146f, 88f)
-                arcTo(6f, 6f, 0f, false, false, 152f, 94f)
-                lineTo(202f, 94f)
-                lineTo(202f, 216f)
-                arcTo(2f, 2f, 0f, false, true, 200f, 218f)
-                close()
-                moveTo(166f, 136f)
-                arcTo(6f, 6f, 0f, false, true, 160f, 142f)
-                lineTo(96f, 142f)
-                arcTo(6f, 6f, 0f, false, true, 96f, 130f)
-                lineTo(160f, 130f)
-                arcTo(6f, 6f, 0f, false, true, 166f, 136f)
-                close()
-                moveTo(166f, 168f)
-                arcTo(6f, 6f, 0f, false, true, 160f, 174f)
-                lineTo(96f, 174f)
-                arcTo(6f, 6f, 0f, false, true, 96f, 162f)
-                lineTo(160f, 162f)
-                arcTo(6f, 6f, 0f, false, true, 166f, 168f)
-                close()
-    } }
+    val FileText: ImageVector by lazy {
+        buildIcon(
+            name = "FileText",
+            autoMirror = false,
+            d = "M360-240h240q17 0 28.5-11.5T640-280q0-17-11.5-28.5T600-320H360q-17 0-28.5 11.5T320-280q0 17 11.5 28.5T360-240Zm0-160h240q17 0 28.5-11.5T640-440q0-17-11.5-28.5T600-480H360q-17 0-28.5 11.5T320-440q0 17 11.5 28.5T360-400ZM240-80q-33 0-56.5-23.5T160-160v-640q0-33 23.5-56.5T240-880h287q16 0 30.5 6t25.5 17l194 194q11 11 17 25.5t6 30.5v447q0 33-23.5 56.5T720-80H240Zm280-560v-160H240v640h480v-440H560q-17 0-28.5-11.5T520-640ZM240-800v200-200 640-640Z",
+        )
+    }
 
-    val Code: ImageVector by lazy { buildIcon("Code", autoMirror = false) {
-                moveTo(67.84f, 92.61f)
-                lineTo(25.37f, 128f)
-                lineTo(67.84f, 163.39f)
-                arcTo(6f, 6f, 0f, true, true, 60.16f, 172.61f)
-                lineTo(12.16f, 132.61f)
-                arcTo(6f, 6f, 0f, false, true, 12.16f, 123.39f)
-                lineTo(60.16f, 83.39f)
-                arcTo(6f, 6f, 0f, false, true, 67.84f, 92.61f)
-                close()
-                moveTo(243.84f, 123.39f)
-                lineTo(195.84f, 83.39f)
-                arcTo(6f, 6f, 0f, true, false, 188.16f, 92.61f)
-                lineTo(230.63f, 128f)
-                lineTo(188.16f, 163.39f)
-                arcTo(6f, 6f, 0f, true, false, 195.84f, 172.61f)
-                lineTo(243.84f, 132.61f)
-                arcTo(6f, 6f, 0f, false, false, 243.84f, 123.39f)
-                close()
-                moveTo(162.05f, 34.39f)
-                arcTo(6f, 6f, 0f, false, false, 154.36f, 38f)
-                lineTo(90.36f, 214f)
-                arcTo(6f, 6f, 0f, false, false, 94f, 221.64f)
-                arcTo(6.15f, 6.15f, 0f, false, false, 96f, 222f)
-                arcTo(6f, 6f, 0f, false, false, 101.64f, 218.05f)
-                lineTo(165.64f, 42.05f)
-                arcTo(6f, 6f, 0f, false, false, 162.05f, 34.36f)
-                close()
-    } }
+    val Code: ImageVector by lazy {
+        buildIcon(
+            name = "Code",
+            autoMirror = false,
+            d = "m193-479 155 155q11 11 11 28t-11 28q-11 11-28 11t-28-11L108-452q-6-6-8.5-13T97-480q0-8 2.5-15t8.5-13l184-184q12-12 28.5-12t28.5 12q12 12 12 28.5T349-635L193-479Zm574-2L612-636q-11-11-11-28t11-28q11-11 28-11t28 11l184 184q6 6 8.5 13t2.5 15q0 8-2.5 15t-8.5 13L668-268q-12 12-28 11.5T612-269q-12-12-12-28.5t12-28.5l155-155Z",
+        )
+    }
 
-    val TextT: ImageVector by lazy { buildIcon("TextT", autoMirror = false) {
-                moveTo(206f, 56f)
-                lineTo(206f, 88f)
-                arcTo(6f, 6f, 0f, false, true, 194f, 88f)
-                lineTo(194f, 62f)
-                lineTo(134f, 62f)
-                lineTo(134f, 194f)
-                lineTo(160f, 194f)
-                arcTo(6f, 6f, 0f, false, true, 160f, 206f)
-                lineTo(96f, 206f)
-                arcTo(6f, 6f, 0f, false, true, 96f, 194f)
-                lineTo(122f, 194f)
-                lineTo(122f, 62f)
-                lineTo(62f, 62f)
-                lineTo(62f, 88f)
-                arcTo(6f, 6f, 0f, false, true, 50f, 88f)
-                lineTo(50f, 56f)
-                arcTo(6f, 6f, 0f, false, true, 56f, 50f)
-                lineTo(200f, 50f)
-                arcTo(6f, 6f, 0f, false, true, 206f, 56f)
-                close()
-    } }
+    val TextT: ImageVector by lazy {
+        buildIcon(
+            name = "TextT",
+            autoMirror = false,
+            d = "M420-680H260q-25 0-42.5-17.5T200-740q0-25 17.5-42.5T260-800h440q25 0 42.5 17.5T760-740q0 25-17.5 42.5T700-680H540v460q0 25-17.5 42.5T480-160q-25 0-42.5-17.5T420-220v-460Z",
+        )
+    }
 
-    val TextAa: ImageVector by lazy { buildIcon("TextAa", autoMirror = false) {
-                moveTo(85.43f, 53.45f)
-                arcTo(6f, 6f, 0f, false, false, 74.57f, 53.45f)
-                lineTo(10.57f, 189.45f)
-                arcTo(6f, 6f, 0f, true, false, 21.43f, 194.56f)
-                lineTo(38.63f, 158f)
-                lineTo(121.37f, 158f)
-                lineTo(138.57f, 194.55f)
-                arcTo(6f, 6f, 0f, true, false, 149.43f, 189.44f)
-                close()
-                moveTo(44.28f, 146f)
-                lineTo(80f, 70.09f)
-                lineTo(115.72f, 146f)
-                close()
-                moveTo(200f, 98f)
-                curveTo(187.79f, 98f, 178.29f, 101.28f, 171.77f, 107.74f)
-                arcTo(6f, 6f, 0f, false, false, 180.23f, 116.26f)
-                curveTo(184.41f, 112.11f, 191.07f, 110f, 200f, 110f)
-                curveTo(214.34f, 110f, 226f, 119.87f, 226f, 132f)
-                lineTo(226f, 139.24f)
-                arcTo(40.36f, 40.36f, 0f, false, false, 200f, 130f)
-                curveTo(179.05f, 130f, 162f, 145.25f, 162f, 164f)
-                curveTo(162f, 182.75f, 179.05f, 198f, 200f, 198f)
-                arcTo(40.36f, 40.36f, 0f, false, false, 226f, 188.76f)
-                lineTo(226f, 192f)
-                arcTo(6f, 6f, 0f, false, false, 238f, 192f)
-                lineTo(238f, 132f)
-                curveTo(238f, 113.25f, 221f, 98f, 200f, 98f)
-                close()
-                moveTo(200f, 186f)
-                curveTo(185.66f, 186f, 174f, 176.13f, 174f, 164f)
-                curveTo(174f, 151.87f, 185.66f, 142f, 200f, 142f)
-                curveTo(214.34f, 142f, 226f, 151.87f, 226f, 164f)
-                curveTo(226f, 176.13f, 214.34f, 186f, 200f, 186f)
-                close()
-    } }
+    val TextAa: ImageVector by lazy {
+        buildIcon(
+            name = "TextAa",
+            autoMirror = false,
+            d = "M560-680H420q-25 0-42.5-17.5T360-740q0-25 17.5-42.5T420-800h400q25 0 42.5 17.5T880-740q0 25-17.5 42.5T820-680H680v460q0 25-17.5 42.5T620-160q-25 0-42.5-17.5T560-220v-460ZM200-480h-60q-25 0-42.5-17.5T80-540q0-25 17.5-42.5T140-600h240q25 0 42.5 17.5T440-540q0 25-17.5 42.5T380-480h-60v260q0 25-17.5 42.5T260-160q-25 0-42.5-17.5T200-220v-260Z",
+        )
+    }
 
-    val GearSix: ImageVector by lazy { buildIcon("GearSix", autoMirror = false) {
-                moveTo(128f, 82f)
-                arcTo(46f, 46f, 0f, true, false, 174f, 128f)
-                arcTo(46.06f, 46.06f, 0f, false, false, 128f, 82f)
-                close()
-                moveTo(128f, 162f)
-                arcTo(34f, 34f, 0f, true, true, 162f, 128f)
-                arcTo(34f, 34f, 0f, false, true, 128f, 162f)
-                close()
-                moveTo(236f, 107.6f)
-                arcTo(6f, 6f, 0f, false, false, 233.08f, 103.6f)
-                lineTo(202.64f, 86.22f)
-                lineTo(202.22f, 85.51f)
-                lineTo(202.1f, 51.2f)
-                arcTo(6f, 6f, 0f, false, false, 200f, 46.64f)
-                arcTo(110.12f, 110.12f, 0f, false, false, 163.93f, 26.33f)
-                arcTo(6f, 6f, 0f, false, false, 159.09f, 26.78f)
-                lineTo(128.46f, 43.86f)
-                lineTo(127.46f, 43.86f)
-                lineTo(96.91f, 26.76f)
-                arcTo(6f, 6f, 0f, false, false, 92.05f, 26.32f)
-                arcTo(109.92f, 109.92f, 0f, false, false, 56f, 46.68f)
-                arcTo(6f, 6f, 0f, false, false, 53.88f, 51.23f)
-                lineTo(53.72f, 85.57f)
-                curveTo(53.58f, 85.8f, 53.44f, 86.04f, 53.31f, 86.28f)
-                lineTo(22.91f, 103.57f)
-                arcTo(6f, 6f, 0f, false, false, 20f, 107.62f)
-                arcTo(104.81f, 104.81f, 0f, false, false, 20f, 148.4f)
-                arcTo(6f, 6f, 0f, false, false, 22.92f, 152.4f)
-                lineTo(53.34f, 169.73f)
-                lineTo(53.76f, 170.44f)
-                lineTo(53.88f, 204.75f)
-                arcTo(6f, 6f, 0f, false, false, 56f, 209.36f)
-                arcTo(110.12f, 110.12f, 0f, false, false, 92.07f, 229.67f)
-                arcTo(6f, 6f, 0f, false, false, 96.91f, 229.22f)
-                lineTo(127.52f, 212.14f)
-                lineTo(128.52f, 212.14f)
-                lineTo(159.08f, 229.24f)
-                arcTo(6.09f, 6.09f, 0f, false, false, 162f, 230f)
-                arcTo(5.83f, 5.83f, 0f, false, false, 163.93f, 229.68f)
-                arcTo(109.92f, 109.92f, 0f, false, false, 199.93f, 209.32f)
-                arcTo(6f, 6f, 0f, false, false, 202.05f, 204.77f)
-                lineTo(202.21f, 170.43f)
-                curveTo(202.35f, 170.2f, 202.49f, 169.96f, 202.62f, 169.72f)
-                lineTo(233.04f, 152.43f)
-                arcTo(6f, 6f, 0f, false, false, 235.96f, 148.38f)
-                arcTo(104.81f, 104.81f, 0f, false, false, 236f, 107.6f)
-                close()
-                moveTo(224.75f, 143.39f)
-                lineTo(195.32f, 160.1f)
-                arcTo(6.07f, 6.07f, 0f, false, false, 193.04f, 162.4f)
-                curveTo(192.45f, 163.4f, 191.83f, 164.51f, 191.18f, 165.54f)
-                arcTo(6f, 6f, 0f, false, false, 190.27f, 168.7f)
-                lineTo(190.11f, 201.91f)
-                arcTo(98.15f, 98.15f, 0f, false, true, 162.59f, 217.44f)
-                lineTo(133f, 200.88f)
-                arcTo(6f, 6f, 0f, false, false, 130.07f, 200.11f)
-                lineTo(129.93f, 200.11f)
-                curveTo(128.69f, 200.11f, 127.43f, 200.11f, 126.19f, 200.11f)
-                arcTo(6f, 6f, 0f, false, false, 123.12f, 200.87f)
-                lineTo(93.45f, 217.43f)
-                arcTo(98f, 98f, 0f, false, true, 65.89f, 201.94f)
-                lineTo(65.77f, 168.77f)
-                arcTo(6f, 6f, 0f, false, false, 64.86f, 165.61f)
-                curveTo(64.22f, 164.61f, 63.59f, 163.53f, 63f, 162.47f)
-                arcTo(6f, 6f, 0f, false, false, 60.73f, 160.17f)
-                lineTo(31.3f, 143.4f)
-                arcTo(93f, 93f, 0f, false, true, 31.3f, 112.61f)
-                lineTo(60.68f, 95.9f)
-                arcTo(6.07f, 6.07f, 0f, false, false, 63f, 93.6f)
-                curveTo(63.59f, 92.6f, 64.21f, 91.49f, 64.86f, 90.46f)
-                arcTo(6f, 6f, 0f, false, false, 65.77f, 87.3f)
-                lineTo(65.93f, 54.09f)
-                arcTo(98.15f, 98.15f, 0f, false, true, 93.41f, 38.56f)
-                lineTo(123f, 55.12f)
-                arcTo(5.81f, 5.81f, 0f, false, false, 126.07f, 55.88f)
-                curveTo(127.31f, 55.88f, 128.57f, 55.88f, 129.81f, 55.88f)
-                arcTo(6f, 6f, 0f, false, false, 132.88f, 55.12f)
-                lineTo(162.53f, 38.56f)
-                arcTo(98f, 98f, 0f, false, true, 190.09f, 54.05f)
-                lineTo(190.21f, 87.22f)
-                arcTo(6f, 6f, 0f, false, false, 191.12f, 90.38f)
-                curveTo(191.76f, 91.38f, 192.39f, 92.46f, 192.98f, 93.52f)
-                arcTo(6f, 6f, 0f, false, false, 195.25f, 95.82f)
-                lineTo(224.7f, 112.6f)
-                arcTo(93f, 93f, 0f, false, true, 224.73f, 143.39f)
-                close()
-    } }
+    val GearSix: ImageVector by lazy {
+        buildIcon(
+            name = "GearSix",
+            autoMirror = false,
+            d = "M433-80q-27 0-46.5-18T363-142l-9-66q-13-5-24.5-12T307-235l-62 26q-25 11-50 2t-39-32l-47-82q-14-23-8-49t27-43l53-40q-1-7-1-13.5v-27q0-6.5 1-13.5l-53-40q-21-17-27-43t8-49l47-82q14-23 39-32t50 2l62 26q11-8 23-15t24-12l9-66q4-26 23.5-44t46.5-18h94q27 0 46.5 18t23.5 44l9 66q13 5 24.5 12t22.5 15l62-26q25-11 50-2t39 32l47 82q14 23 8 49t-27 43l-53 40q1 7 1 13.5v27q0 6.5-2 13.5l53 40q21 17 27 43t-8 49l-48 82q-14 23-39 32t-50-2l-60-26q-11 8-23 15t-24 12l-9 66q-4 26-23.5 44T527-80h-94Zm7-80h79l14-106q31-8 57.5-23.5T639-327l99 41 39-68-86-65q5-14 7-29.5t2-31.5q0-16-2-31.5t-7-29.5l86-65-39-68-99 42q-22-23-48.5-38.5T533-694l-13-106h-79l-14 106q-31 8-57.5 23.5T321-633l-99-41-39 68 86 64q-5 15-7 30t-2 32q0 16 2 31t7 30l-86 65 39 68 99-42q22 23 48.5 38.5T427-266l13 106Zm42-180q58 0 99-41t41-99q0-58-41-99t-99-41q-59 0-99.5 41T342-480q0 58 40.5 99t99.5 41Zm-2-140Z",
+        )
+    }
 
-    val MagnifyingGlass: ImageVector by lazy { buildIcon("MagnifyingGlass", autoMirror = false) {
-                moveTo(228.24f, 219.76f)
-                lineTo(176.86f, 168.38f)
-                arcTo(86.15f, 86.15f, 0f, true, false, 168.38f, 176.86f)
-                lineTo(219.76f, 228.24f)
-                arcTo(6f, 6f, 0f, false, false, 228.24f, 219.76f)
-                close()
-                moveTo(38f, 112f)
-                arcTo(74f, 74f, 0f, true, true, 112f, 186f)
-                arcTo(74.09f, 74.09f, 0f, false, true, 38f, 112f)
-                close()
-    } }
+    val MagnifyingGlass: ImageVector by lazy {
+        buildIcon(
+            name = "MagnifyingGlass",
+            autoMirror = false,
+            d = "M380-320q-109 0-184.5-75.5T120-580q0-109 75.5-184.5T380-840q109 0 184.5 75.5T640-580q0 44-14 83t-38 69l224 224q11 11 11 28t-11 28q-11 11-28 11t-28-11L532-372q-30 24-69 38t-83 14Zm0-80q75 0 127.5-52.5T560-580q0-75-52.5-127.5T380-760q-75 0-127.5 52.5T200-580q0 75 52.5 127.5T380-400Z",
+        )
+    }
 
-    val FloppyDisk: ImageVector by lazy { buildIcon("FloppyDisk", autoMirror = false) {
-                moveTo(217.9f, 73.42f)
-                lineTo(182.58f, 38.1f)
-                arcTo(13.9f, 13.9f, 0f, false, false, 172.69f, 34f)
-                lineTo(48f, 34f)
-                arcTo(14f, 14f, 0f, false, false, 34f, 48f)
-                lineTo(34f, 208f)
-                arcTo(14f, 14f, 0f, false, false, 48f, 222f)
-                lineTo(208f, 222f)
-                arcTo(14f, 14f, 0f, false, false, 222f, 208f)
-                lineTo(222f, 83.31f)
-                arcTo(13.9f, 13.9f, 0f, false, false, 217.9f, 73.42f)
-                close()
-                moveTo(170f, 210f)
-                lineTo(86f, 210f)
-                lineTo(86f, 152f)
-                arcTo(2f, 2f, 0f, false, true, 88f, 150f)
-                lineTo(168f, 150f)
-                arcTo(2f, 2f, 0f, false, true, 170f, 152f)
-                close()
-                moveTo(210f, 208f)
-                arcTo(2f, 2f, 0f, false, true, 208f, 210f)
-                lineTo(182f, 210f)
-                lineTo(182f, 152f)
-                arcTo(14f, 14f, 0f, false, false, 168f, 138f)
-                lineTo(88f, 138f)
-                arcTo(14f, 14f, 0f, false, false, 74f, 152f)
-                lineTo(74f, 210f)
-                lineTo(48f, 210f)
-                arcTo(2f, 2f, 0f, false, true, 46f, 208f)
-                lineTo(46f, 48f)
-                arcTo(2f, 2f, 0f, false, true, 48f, 46f)
-                lineTo(172.69f, 46f)
-                arcTo(2f, 2f, 0f, false, true, 174.1f, 46.58f)
-                lineTo(209.42f, 81.9f)
-                arcTo(2f, 2f, 0f, false, true, 210f, 83.31f)
-                close()
-                moveTo(158f, 72f)
-                arcTo(6f, 6f, 0f, false, true, 152f, 78f)
-                lineTo(96f, 78f)
-                arcTo(6f, 6f, 0f, false, true, 96f, 66f)
-                lineTo(152f, 66f)
-                arcTo(6f, 6f, 0f, false, true, 158f, 72f)
-                close()
-    } }
+    val FloppyDisk: ImageVector by lazy {
+        buildIcon(
+            name = "FloppyDisk",
+            autoMirror = false,
+            d = "M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h447q16 0 30.5 6t25.5 17l114 114q11 11 17 25.5t6 30.5v447q0 33-23.5 56.5T760-120H200Zm560-526L646-760H200v560h560v-446ZM480-240q50 0 85-35t35-85q0-50-35-85t-85-35q-50 0-85 35t-35 85q0 50 35 85t85 35ZM280-560h280q17 0 28.5-11.5T600-600v-80q0-17-11.5-28.5T560-720H280q-17 0-28.5 11.5T240-680v80q0 17 11.5 28.5T280-560Zm-80-86v446-560 114Z",
+        )
+    }
 
-    val DeviceMobile: ImageVector by lazy { buildIcon("DeviceMobile", autoMirror = false) {
-                moveTo(176f, 18f)
-                lineTo(80f, 18f)
-                arcTo(22f, 22f, 0f, false, false, 58f, 40f)
-                lineTo(58f, 216f)
-                arcTo(22f, 22f, 0f, false, false, 80f, 238f)
-                lineTo(176f, 238f)
-                arcTo(22f, 22f, 0f, false, false, 198f, 216f)
-                lineTo(198f, 40f)
-                arcTo(22f, 22f, 0f, false, false, 176f, 18f)
-                close()
-                moveTo(70f, 62f)
-                lineTo(186f, 62f)
-                lineTo(186f, 194f)
-                lineTo(70f, 194f)
-                close()
-                moveTo(80f, 30f)
-                lineTo(176f, 30f)
-                arcTo(10f, 10f, 0f, false, true, 186f, 40f)
-                lineTo(186f, 50f)
-                lineTo(70f, 50f)
-                lineTo(70f, 40f)
-                arcTo(10f, 10f, 0f, false, true, 80f, 30f)
-                close()
-                moveTo(176f, 226f)
-                lineTo(80f, 226f)
-                arcTo(10f, 10f, 0f, false, true, 70f, 216f)
-                lineTo(70f, 206f)
-                lineTo(186f, 206f)
-                lineTo(186f, 216f)
-                arcTo(10f, 10f, 0f, false, true, 176f, 226f)
-                close()
-    } }
+    val DeviceMobile: ImageVector by lazy {
+        buildIcon(
+            name = "DeviceMobile",
+            autoMirror = false,
+            d = "M280-40q-33 0-56.5-23.5T200-120v-720q0-33 23.5-56.5T280-920h400q33 0 56.5 23.5T760-840v720q0 33-23.5 56.5T680-40H280Zm0-120v40h400v-40H280Zm0-80h400v-480H280v480Zm0-560h400v-40H280v40Zm0 0v-40 40Zm0 640v40-40Z",
+        )
+    }
 
-    val DotsThreeVertical: ImageVector by lazy { buildIcon("DotsThreeVertical", autoMirror = false) {
-                moveTo(118f, 60f)
-                arcTo(10f, 10f, 0f, true, true, 128f, 70f)
-                arcTo(10f, 10f, 0f, false, true, 118f, 60f)
-                close()
-                moveTo(128f, 118f)
-                arcTo(10f, 10f, 0f, true, false, 138f, 128f)
-                arcTo(10f, 10f, 0f, false, false, 128f, 118f)
-                close()
-                moveTo(128f, 186f)
-                arcTo(10f, 10f, 0f, true, false, 138f, 196f)
-                arcTo(10f, 10f, 0f, false, false, 128f, 186f)
-                close()
-    } }
+    val DotsThreeVertical: ImageVector by lazy {
+        buildIcon(
+            name = "DotsThreeVertical",
+            autoMirror = false,
+            d = "M480-160q-33 0-56.5-23.5T400-240q0-33 23.5-56.5T480-320q33 0 56.5 23.5T560-240q0 33-23.5 56.5T480-160Zm0-240q-33 0-56.5-23.5T400-480q0-33 23.5-56.5T480-560q33 0 56.5 23.5T560-480q0 33-23.5 56.5T480-400Zm0-240q-33 0-56.5-23.5T400-720q0-33 23.5-56.5T480-800q33 0 56.5 23.5T560-720q0 33-23.5 56.5T480-640Z",
+        )
+    }
 
-    val Sun: ImageVector by lazy { buildIcon("Sun", autoMirror = false) {
-                moveTo(122f, 40f)
-                lineTo(122f, 16f)
-                arcTo(6f, 6f, 0f, false, true, 134f, 16f)
-                lineTo(134f, 40f)
-                arcTo(6f, 6f, 0f, false, true, 122f, 40f)
-                close()
-                moveTo(190f, 128f)
-                arcTo(62f, 62f, 0f, true, true, 128f, 66f)
-                arcTo(62.07f, 62.07f, 0f, false, true, 190f, 128f)
-                close()
-                moveTo(178f, 128f)
-                arcTo(50f, 50f, 0f, true, false, 128f, 178f)
-                arcTo(50.06f, 50.06f, 0f, false, false, 178f, 128f)
-                close()
-                moveTo(59.76f, 68.24f)
-                arcTo(6f, 6f, 0f, true, false, 68.24f, 59.76f)
-                lineTo(52.24f, 43.76f)
-                arcTo(6f, 6f, 0f, false, false, 43.76f, 52.24f)
-                close()
-                moveTo(59.76f, 187.76f)
-                lineTo(43.76f, 203.76f)
-                arcTo(6f, 6f, 0f, true, false, 52.24f, 212.24f)
-                lineTo(68.24f, 196.24f)
-                arcTo(6f, 6f, 0f, true, false, 59.76f, 187.76f)
-                close()
-                moveTo(192f, 70f)
-                arcTo(6f, 6f, 0f, false, false, 196.24f, 68.24f)
-                lineTo(212.24f, 52.24f)
-                arcTo(6f, 6f, 0f, false, false, 203.76f, 43.76f)
-                lineTo(187.76f, 59.76f)
-                arcTo(6f, 6f, 0f, false, false, 192f, 70f)
-                close()
-                moveTo(196.24f, 187.76f)
-                arcTo(6f, 6f, 0f, false, false, 187.76f, 196.24f)
-                lineTo(203.76f, 212.24f)
-                arcTo(6f, 6f, 0f, false, false, 212.24f, 203.76f)
-                close()
-                moveTo(46f, 128f)
-                arcTo(6f, 6f, 0f, false, false, 40f, 122f)
-                lineTo(16f, 122f)
-                arcTo(6f, 6f, 0f, false, false, 16f, 134f)
-                lineTo(40f, 134f)
-                arcTo(6f, 6f, 0f, false, false, 46f, 128f)
-                close()
-                moveTo(128f, 210f)
-                arcTo(6f, 6f, 0f, false, false, 122f, 216f)
-                lineTo(122f, 240f)
-                arcTo(6f, 6f, 0f, false, false, 134f, 240f)
-                lineTo(134f, 216f)
-                arcTo(6f, 6f, 0f, false, false, 128f, 210f)
-                close()
-                moveTo(240f, 122f)
-                lineTo(216f, 122f)
-                arcTo(6f, 6f, 0f, false, false, 216f, 134f)
-                lineTo(240f, 134f)
-                arcTo(6f, 6f, 0f, false, false, 240f, 122f)
-                close()
-    } }
+    val Sun: ImageVector by lazy {
+        buildIcon(
+            name = "Sun",
+            autoMirror = false,
+            d = "M480-360q50 0 85-35t35-85q0-50-35-85t-85-35q-50 0-85 35t-35 85q0 50 35 85t85 35Zm0 80q-83 0-141.5-58.5T280-480q0-83 58.5-141.5T480-680q83 0 141.5 58.5T680-480q0 83-58.5 141.5T480-280ZM80-440q-17 0-28.5-11.5T40-480q0-17 11.5-28.5T80-520h80q17 0 28.5 11.5T200-480q0 17-11.5 28.5T160-440H80Zm720 0q-17 0-28.5-11.5T760-480q0-17 11.5-28.5T800-520h80q17 0 28.5 11.5T920-480q0 17-11.5 28.5T880-440h-80ZM480-760q-17 0-28.5-11.5T440-800v-80q0-17 11.5-28.5T480-920q17 0 28.5 11.5T520-880v80q0 17-11.5 28.5T480-760Zm0 720q-17 0-28.5-11.5T440-80v-80q0-17 11.5-28.5T480-200q17 0 28.5 11.5T520-160v80q0 17-11.5 28.5T480-40ZM226-678l-43-42q-12-11-11.5-28t11.5-29q12-12 29-12t28 12l42 43q11 12 11 28t-11 28q-11 12-27.5 11.5T226-678Zm494 495-42-43q-11-12-11-28.5t11-27.5q11-12 27.5-11.5T734-282l43 42q12 11 11.5 28T777-183q-12 12-29 12t-28-12Zm-42-495q-12-11-11.5-27.5T678-734l42-43q11-12 28-11.5t29 11.5q12 12 12 29t-12 28l-43 42q-12 11-28 11t-28-11ZM183-183q-12-12-12-29t12-28l43-42q12-11 28.5-11t27.5 11q12 11 11.5 27.5T282-226l-42 43q-11 12-28 11.5T183-183Zm297-297Z",
+        )
+    }
 
-    val Moon: ImageVector by lazy { buildIcon("Moon", autoMirror = false) {
-                moveTo(232.13f, 143.64f)
-                arcTo(6f, 6f, 0f, false, false, 226.13f, 142.15f)
-                arcTo(90.07f, 90.07f, 0f, false, true, 113.86f, 29.85f)
-                arcTo(6f, 6f, 0f, false, false, 106.37f, 22.37f)
-                arcTo(102.88f, 102.88f, 0f, false, false, 54.48f, 58.68f)
-                arcTo(102f, 102f, 0f, false, false, 197.32f, 201.52f)
-                arcTo(102.88f, 102.88f, 0f, false, false, 233.63f, 149.63f)
-                arcTo(6f, 6f, 0f, false, false, 232.13f, 143.64f)
-                close()
-                moveTo(190.13f, 191.93f)
-                arcTo(90f, 90f, 0f, false, true, 64.13f, 65.93f)
-                arcTo(90.9f, 90.9f, 0f, false, true, 99.65f, 37.66f)
-                arcTo(102.06f, 102.06f, 0f, false, false, 218.34f, 156.35f)
-                arcTo(90.9f, 90.9f, 0f, false, true, 190.1f, 191.93f)
-                close()
-    } }
+    val Moon: ImageVector by lazy {
+        buildIcon(
+            name = "Moon",
+            autoMirror = false,
+            d = "M480-120q-151 0-255.5-104.5T120-480q0-138 90-239.5T440-838q13-2 23 3.5t16 14.5q6 9 6.5 21t-7.5 23q-17 26-25.5 55t-8.5 61q0 90 63 153t153 63q31 0 61.5-9t54.5-25q11-7 22.5-6.5T819-479q10 5 15.5 15t3.5 24q-14 138-117.5 229T480-120Zm0-80q88 0 158-48.5T740-375q-20 5-40 8t-40 3q-123 0-209.5-86.5T364-660q0-20 3-40t8-40q-78 32-126.5 102T200-480q0 116 82 198t198 82Zm-10-270Z",
+        )
+    }
 
-    val FolderOpen: ImageVector by lazy { buildIcon("FolderOpen", autoMirror = false) {
-                moveTo(243.36f, 111.81f)
-                arcTo(14f, 14f, 0f, false, false, 232f, 106f)
-                lineTo(214f, 106f)
-                lineTo(214f, 88f)
-                arcTo(14f, 14f, 0f, false, false, 200f, 74f)
-                lineTo(130f, 74f)
-                lineTo(101.74f, 52.8f)
-                arcTo(14.06f, 14.06f, 0f, false, false, 93.34f, 50f)
-                lineTo(40f, 50f)
-                arcTo(14f, 14f, 0f, false, false, 26f, 64f)
-                lineTo(26f, 208f)
-                arcTo(6f, 6f, 0f, false, false, 32f, 214f)
-                lineTo(211.1f, 214f)
-                arcTo(6f, 6f, 0f, false, false, 216.79f, 209.9f)
-                lineTo(245.28f, 124.43f)
-                arcTo(14f, 14f, 0f, false, false, 243.36f, 111.81f)
-                close()
-                moveTo(40f, 62f)
-                lineTo(93.34f, 62f)
-                arcTo(2f, 2f, 0f, false, true, 94.54f, 62.4f)
-                lineTo(124.4f, 84.8f)
-                arcTo(6f, 6f, 0f, false, false, 128f, 86f)
-                lineTo(200f, 86f)
-                arcTo(2f, 2f, 0f, false, true, 202f, 88f)
-                lineTo(202f, 106f)
-                lineTo(69.77f, 106f)
-                arcTo(14f, 14f, 0f, false, false, 56.49f, 115.57f)
-                lineTo(38f, 171f)
-                lineTo(38f, 64f)
-                arcTo(2f, 2f, 0f, false, true, 40f, 62f)
-                close()
-                moveTo(233.9f, 120.63f)
-                lineTo(206.78f, 202f)
-                lineTo(40.33f, 202f)
-                lineTo(67.87f, 119.37f)
-                arcTo(2f, 2f, 0f, false, true, 69.77f, 118f)
-                lineTo(232f, 118f)
-                arcTo(2f, 2f, 0f, false, true, 233.9f, 120.63f)
-                close()
-    } }
+    val FolderOpen: ImageVector by lazy {
+        buildIcon(
+            name = "FolderOpen",
+            autoMirror = false,
+            d = "M160-160q-33 0-56.5-23.5T80-240v-480q0-33 23.5-56.5T160-800h207q16 0 30.5 6t25.5 17l57 57h360q17 0 28.5 11.5T880-680q0 17-11.5 28.5T840-640H447l-80-80H160v480l79-263q8-26 29.5-41.5T316-560h516q41 0 64.5 32.5T909-457l-72 240q-8 26-29.5 41.5T760-160H160Zm84-80h516l72-240H316l-72 240Zm-84-262v-218 218Zm84 262 72-240-72 240Z",
+        )
+    }
 
-    val Trash: ImageVector by lazy { buildIcon("Trash", autoMirror = false) {
-                moveTo(216f, 50f)
-                lineTo(174f, 50f)
-                lineTo(174f, 40f)
-                arcTo(22f, 22f, 0f, false, false, 152f, 18f)
-                lineTo(104f, 18f)
-                arcTo(22f, 22f, 0f, false, false, 82f, 40f)
-                lineTo(82f, 50f)
-                lineTo(40f, 50f)
-                arcTo(6f, 6f, 0f, false, false, 40f, 62f)
-                lineTo(50f, 62f)
-                lineTo(50f, 208f)
-                arcTo(14f, 14f, 0f, false, false, 64f, 222f)
-                lineTo(192f, 222f)
-                arcTo(14f, 14f, 0f, false, false, 206f, 208f)
-                lineTo(206f, 62f)
-                lineTo(216f, 62f)
-                arcTo(6f, 6f, 0f, false, false, 216f, 50f)
-                close()
-                moveTo(94f, 40f)
-                arcTo(10f, 10f, 0f, false, true, 104f, 30f)
-                lineTo(152f, 30f)
-                arcTo(10f, 10f, 0f, false, true, 162f, 40f)
-                lineTo(162f, 50f)
-                lineTo(94f, 50f)
-                close()
-                moveTo(194f, 208f)
-                arcTo(2f, 2f, 0f, false, true, 192f, 210f)
-                lineTo(64f, 210f)
-                arcTo(2f, 2f, 0f, false, true, 62f, 208f)
-                lineTo(62f, 62f)
-                lineTo(194f, 62f)
-                close()
-                moveTo(110f, 104f)
-                lineTo(110f, 168f)
-                arcTo(6f, 6f, 0f, false, true, 98f, 168f)
-                lineTo(98f, 104f)
-                arcTo(6f, 6f, 0f, false, true, 110f, 104f)
-                close()
-                moveTo(158f, 104f)
-                lineTo(158f, 168f)
-                arcTo(6f, 6f, 0f, false, true, 146f, 168f)
-                lineTo(146f, 104f)
-                arcTo(6f, 6f, 0f, false, true, 158f, 104f)
-                close()
-    } }
+    val Trash: ImageVector by lazy {
+        buildIcon(
+            name = "Trash",
+            autoMirror = false,
+            d = "M280-120q-33 0-56.5-23.5T200-200v-520q-17 0-28.5-11.5T160-760q0-17 11.5-28.5T200-800h160q0-17 11.5-28.5T400-840h160q17 0 28.5 11.5T600-800h160q17 0 28.5 11.5T800-760q0 17-11.5 28.5T760-720v520q0 33-23.5 56.5T680-120H280Zm400-600H280v520h400v-520ZM400-280q17 0 28.5-11.5T440-320v-280q0-17-11.5-28.5T400-640q-17 0-28.5 11.5T360-600v280q0 17 11.5 28.5T400-280Zm160 0q17 0 28.5-11.5T600-320v-280q0-17-11.5-28.5T560-640q-17 0-28.5 11.5T520-600v280q0 17 11.5 28.5T560-280ZM280-720v520-520Z",
+        )
+    }
 
-    val Copy: ImageVector by lazy { buildIcon("Copy", autoMirror = false) {
-                moveTo(216f, 34f)
-                lineTo(88f, 34f)
-                arcTo(6f, 6f, 0f, false, false, 82f, 40f)
-                lineTo(82f, 82f)
-                lineTo(40f, 82f)
-                arcTo(6f, 6f, 0f, false, false, 34f, 88f)
-                lineTo(34f, 216f)
-                arcTo(6f, 6f, 0f, false, false, 40f, 222f)
-                lineTo(168f, 222f)
-                arcTo(6f, 6f, 0f, false, false, 174f, 216f)
-                lineTo(174f, 174f)
-                lineTo(216f, 174f)
-                arcTo(6f, 6f, 0f, false, false, 222f, 168f)
-                lineTo(222f, 40f)
-                arcTo(6f, 6f, 0f, false, false, 216f, 34f)
-                close()
-                moveTo(162f, 210f)
-                lineTo(46f, 210f)
-                lineTo(46f, 94f)
-                lineTo(162f, 94f)
-                close()
-                moveTo(210f, 162f)
-                lineTo(174f, 162f)
-                lineTo(174f, 88f)
-                arcTo(6f, 6f, 0f, false, false, 168f, 82f)
-                lineTo(94f, 82f)
-                lineTo(94f, 46f)
-                lineTo(210f, 46f)
-                close()
-    } }
+    val Copy: ImageVector by lazy {
+        buildIcon(
+            name = "Copy",
+            autoMirror = false,
+            d = "M360-240q-33 0-56.5-23.5T280-320v-480q0-33 23.5-56.5T360-880h360q33 0 56.5 23.5T800-800v480q0 33-23.5 56.5T720-240H360Zm0-80h360v-480H360v480ZM200-80q-33 0-56.5-23.5T120-160v-520q0-17 11.5-28.5T160-720q17 0 28.5 11.5T200-680v520h400q17 0 28.5 11.5T640-120q0 17-11.5 28.5T600-80H200Zm160-240v-480 480Z",
+        )
+    }
 
-    val X: ImageVector by lazy { buildIcon("X", autoMirror = false) {
-                moveTo(204.24f, 195.76f)
-                arcTo(6f, 6f, 0f, true, true, 195.76f, 204.24f)
-                lineTo(128f, 136.49f)
-                lineTo(60.24f, 204.24f)
-                arcTo(6f, 6f, 0f, false, true, 51.76f, 195.76f)
-                lineTo(119.51f, 128f)
-                lineTo(51.76f, 60.24f)
-                arcTo(6f, 6f, 0f, false, true, 60.24f, 51.76f)
-                lineTo(128f, 119.51f)
-                lineTo(195.76f, 51.76f)
-                arcTo(6f, 6f, 0f, false, true, 204.24f, 60.24f)
-                lineTo(136.49f, 128f)
-                close()
-    } }
+    val X: ImageVector by lazy {
+        buildIcon(
+            name = "X",
+            autoMirror = false,
+            d = "M480-424 284-228q-11 11-28 11t-28-11q-11-11-11-28t11-28l196-196-196-196q-11-11-11-28t11-28q11-11 28-11t28 11l196 196 196-196q11-11 28-11t28 11q11 11 11 28t-11 28L536-480l196 196q11 11 11 28t-11 28q-11 11-28 11t-28-11L480-424Z",
+        )
+    }
 
-    val Plus: ImageVector by lazy { buildIcon("Plus", autoMirror = false) {
-                moveTo(222f, 128f)
-                arcTo(6f, 6f, 0f, false, true, 216f, 134f)
-                lineTo(134f, 134f)
-                lineTo(134f, 216f)
-                arcTo(6f, 6f, 0f, false, true, 122f, 216f)
-                lineTo(122f, 134f)
-                lineTo(40f, 134f)
-                arcTo(6f, 6f, 0f, false, true, 40f, 122f)
-                lineTo(122f, 122f)
-                lineTo(122f, 40f)
-                arcTo(6f, 6f, 0f, false, true, 134f, 40f)
-                lineTo(134f, 122f)
-                lineTo(216f, 122f)
-                arcTo(6f, 6f, 0f, false, true, 222f, 128f)
-                close()
-    } }
+    val Plus: ImageVector by lazy {
+        buildIcon(
+            name = "Plus",
+            autoMirror = false,
+            d = "M440-440H240q-17 0-28.5-11.5T200-480q0-17 11.5-28.5T240-520h200v-200q0-17 11.5-28.5T480-760q17 0 28.5 11.5T520-720v200h200q17 0 28.5 11.5T760-480q0 17-11.5 28.5T720-440H520v200q0 17-11.5 28.5T480-200q-17 0-28.5-11.5T440-240v-200Z",
+        )
+    }
 
-    val PaperPlaneTilt: ImageVector by lazy { buildIcon("PaperPlaneTilt", autoMirror = true) {
-                moveTo(225.88f, 30.12f)
-                arcTo(13.83f, 13.83f, 0f, false, false, 212.18f, 26.54f)
-                lineTo(212.07f, 26.54f)
-                lineTo(20.14f, 84.77f)
-                arcTo(14f, 14f, 0f, false, false, 18f, 110.85f)
-                lineTo(103.56f, 152.49f)
-                lineTo(145.12f, 238f)
-                arcTo(13.87f, 13.87f, 0f, false, false, 157.73f, 246f)
-                curveTo(158.13f, 246f, 158.54f, 246f, 158.94f, 245.95f)
-                arcTo(13.9f, 13.9f, 0f, false, false, 171.23f, 235.86f)
-                lineTo(229.43f, 43.93f)
-                lineTo(229.43f, 43.82f)
-                arcTo(13.83f, 13.83f, 0f, false, false, 225.88f, 30.12f)
-                close()
-                moveTo(217.88f, 40.52f)
-                lineTo(159.73f, 232.43f)
-                lineTo(159.73f, 232.54f)
-                arcTo(2f, 2f, 0f, false, true, 155.97f, 232.8f)
-                lineTo(115.29f, 149.22f)
-                lineTo(164.29f, 100.22f)
-                arcTo(6f, 6f, 0f, true, false, 155.8f, 91.73f)
-                lineTo(106.8f, 140.73f)
-                lineTo(23.15f, 100f)
-                arcTo(2f, 2f, 0f, false, true, 23.46f, 96.26f)
-                lineTo(23.57f, 96.26f)
-                lineTo(215.48f, 38.08f)
-                arcTo(1.94f, 1.94f, 0f, false, true, 217.4f, 38.6f)
-                arcTo(2f, 2f, 0f, false, true, 217.92f, 40.52f)
-                close()
-    } }
+    val PaperPlaneTilt: ImageVector by lazy {
+        buildIcon(
+            name = "PaperPlaneTilt",
+            autoMirror = true,
+            d = "M792-443 176-183q-20 8-38-3.5T120-220v-520q0-22 18-33.5t38-3.5l616 260q25 11 25 37t-25 37ZM200-280l474-200-474-200v140l240 60-240 60v140Zm0 0v-400 400Z",
+        )
+    }
 
-    val List: ImageVector by lazy { buildIcon("List", autoMirror = true) {
-                moveTo(222f, 128f)
-                arcTo(6f, 6f, 0f, false, true, 216f, 134f)
-                lineTo(40f, 134f)
-                arcTo(6f, 6f, 0f, false, true, 40f, 122f)
-                lineTo(216f, 122f)
-                arcTo(6f, 6f, 0f, false, true, 222f, 128f)
-                close()
-                moveTo(40f, 70f)
-                lineTo(216f, 70f)
-                arcTo(6f, 6f, 0f, false, false, 216f, 58f)
-                lineTo(40f, 58f)
-                arcTo(6f, 6f, 0f, false, false, 40f, 70f)
-                close()
-                moveTo(216f, 186f)
-                lineTo(40f, 186f)
-                arcTo(6f, 6f, 0f, false, false, 40f, 198f)
-                lineTo(216f, 198f)
-                arcTo(6f, 6f, 0f, false, false, 216f, 186f)
-                close()
-    } }
+    val List: ImageVector by lazy {
+        buildIcon(
+            name = "List",
+            autoMirror = true,
+            d = "M160-280q-17 0-28.5-11.5T120-320q0-17 11.5-28.5T160-360h480q17 0 28.5 11.5T680-320q0 17-11.5 28.5T640-280H160Zm0-160q-17 0-28.5-11.5T120-480q0-17 11.5-28.5T160-520h480q17 0 28.5 11.5T680-480q0 17-11.5 28.5T640-440H160Zm0-160q-17 0-28.5-11.5T120-640q0-17 11.5-28.5T160-680h480q17 0 28.5 11.5T680-640q0 17-11.5 28.5T640-600H160Zm640 320q-17 0-28.5-11.5T760-320q0-17 11.5-28.5T800-360q17 0 28.5 11.5T840-320q0 17-11.5 28.5T800-280Zm0-160q-17 0-28.5-11.5T760-480q0-17 11.5-28.5T800-520q17 0 28.5 11.5T840-480q0 17-11.5 28.5T800-440Zm0-160q-17 0-28.5-11.5T760-640q0-17 11.5-28.5T800-680q17 0 28.5 11.5T840-640q0 17-11.5 28.5T800-600Z",
+        )
+    }
 
-    val Article: ImageVector by lazy { buildIcon("Article", autoMirror = true) {
-                moveTo(216f, 42f)
-                lineTo(40f, 42f)
-                arcTo(14f, 14f, 0f, false, false, 26f, 56f)
-                lineTo(26f, 200f)
-                arcTo(14f, 14f, 0f, false, false, 40f, 214f)
-                lineTo(216f, 214f)
-                arcTo(14f, 14f, 0f, false, false, 230f, 200f)
-                lineTo(230f, 56f)
-                arcTo(14f, 14f, 0f, false, false, 216f, 42f)
-                close()
-                moveTo(218f, 200f)
-                arcTo(2f, 2f, 0f, false, true, 216f, 202f)
-                lineTo(40f, 202f)
-                arcTo(2f, 2f, 0f, false, true, 38f, 200f)
-                lineTo(38f, 56f)
-                arcTo(2f, 2f, 0f, false, true, 40f, 54f)
-                lineTo(216f, 54f)
-                arcTo(2f, 2f, 0f, false, true, 218f, 56f)
-                close()
-                moveTo(182f, 96f)
-                arcTo(6f, 6f, 0f, false, true, 176f, 102f)
-                lineTo(80f, 102f)
-                arcTo(6f, 6f, 0f, false, true, 80f, 90f)
-                lineTo(176f, 90f)
-                arcTo(6f, 6f, 0f, false, true, 182f, 96f)
-                close()
-                moveTo(182f, 128f)
-                arcTo(6f, 6f, 0f, false, true, 176f, 134f)
-                lineTo(80f, 134f)
-                arcTo(6f, 6f, 0f, false, true, 80f, 122f)
-                lineTo(176f, 122f)
-                arcTo(6f, 6f, 0f, false, true, 182f, 128f)
-                close()
-                moveTo(182f, 160f)
-                arcTo(6f, 6f, 0f, false, true, 176f, 166f)
-                lineTo(80f, 166f)
-                arcTo(6f, 6f, 0f, false, true, 80f, 154f)
-                lineTo(176f, 154f)
-                arcTo(6f, 6f, 0f, false, true, 182f, 160f)
-                close()
-    } }
+    val Article: ImageVector by lazy {
+        buildIcon(
+            name = "Article",
+            autoMirror = true,
+            d = "M200-120q-33 0-56.5-23.5T120-200v-560q0-33 23.5-56.5T200-840h560q33 0 56.5 23.5T840-760v560q0 33-23.5 56.5T760-120H200Zm0-80h560v-560H200v560Zm0-560v560-560Zm120 480h200q17 0 28.5-11.5T560-320q0-17-11.5-28.5T520-360H320q-17 0-28.5 11.5T280-320q0 17 11.5 28.5T320-280Zm0-160h320q17 0 28.5-11.5T680-480q0-17-11.5-28.5T640-520H320q-17 0-28.5 11.5T280-480q0 17 11.5 28.5T320-440Zm0-160h320q17 0 28.5-11.5T680-640q0-17-11.5-28.5T640-680H320q-17 0-28.5 11.5T280-640q0 17 11.5 28.5T320-600Z",
+        )
+    }
 
-    val Tag: ImageVector by lazy { buildIcon("Tag", autoMirror = false) {
-                // phosphor-icons/core tag-light, viewBox 0 0 256 256
-                moveTo(241.91f, 137.42f)
-                lineTo(142.59f, 38.1f)
-                arcToRelative(13.94f, 13.94f, 0f, false, false, -9.9f, -4.1f)
-                horizontalLineTo(40f)
-                arcToRelative(6f, 6f, 0f, false, false, -6f, 6f)
-                verticalLineToRelative(92.69f)
-                arcToRelative(13.94f, 13.94f, 0f, false, false, 4.1f, 9.9f)
-                lineToRelative(99.32f, 99.32f)
-                arcToRelative(14f, 14f, 0f, false, false, 19.8f, 0f)
-                lineToRelative(84.69f, -84.69f)
-                arcTo(14f, 14f, 0f, false, false, 241.91f, 137.42f)
-                close()
-                moveTo(233.42f, 148.73f)
-                lineToRelative(-84.69f, 84.69f)
-                arcToRelative(2f, 2f, 0f, false, true, -2.83f, 0f)
-                lineTo(46.59f, 134.1f)
-                arcToRelative(2f, 2f, 0f, false, true, -0.59f, -1.41f)
-                verticalLineTo(46f)
-                horizontalLineToRelative(86.69f)
-                arcToRelative(2f, 2f, 0f, false, true, 1.41f, 0.59f)
-                lineToRelative(99.32f, 99.31f)
-                arcTo(2f, 2f, 0f, false, true, 233.42f, 148.73f)
-                close()
-                moveTo(94f, 84f)
-                arcTo(10f, 10f, 0f, true, true, 84f, 74f)
-                arcTo(10f, 10f, 0f, false, true, 94f, 84f)
-                close()
-    } }
+    val Tag: ImageVector by lazy {
+        buildIcon(
+            name = "Tag",
+            autoMirror = false,
+            d = "M856-390 570-104q-12 12-27 18t-30 6q-15 0-30-6t-27-18L103-457q-11-11-17-25.5T80-513v-287q0-33 23.5-56.5T160-880h287q16 0 31 6.5t26 17.5l352 353q12 12 17.5 27t5.5 30q0 15-5.5 29.5T856-390ZM513-160l286-286-353-354H160v286l353 354ZM260-640q25 0 42.5-17.5T320-700q0-25-17.5-42.5T260-760q-25 0-42.5 17.5T200-700q0 25 17.5 42.5T260-640Zm220 160Z",
+        )
+    }
 
-    val Check: ImageVector by lazy { buildIcon("Check", autoMirror = false) {
-                // phosphor-icons/core check-light, viewBox 0 0 256 256
-                moveTo(228.24f, 76.24f)
-                lineToRelative(-128f, 128f)
-                arcToRelative(6f, 6f, 0f, false, true, -8.48f, 0f)
-                lineToRelative(-56f, -56f)
-                arcToRelative(6f, 6f, 0f, true, true, 8.48f, -8.48f)
-                lineTo(96f, 191.51f)
-                lineTo(219.76f, 67.76f)
-                arcToRelative(6f, 6f, 0f, false, true, 8.48f, 8.48f)
-                close()
-    } }
+    val Check: ImageVector by lazy {
+        buildIcon(
+            name = "Check",
+            autoMirror = false,
+            d = "m382-354 339-339q12-12 28-12t28 12q12 12 12 28.5T777-636L410-268q-12 12-28 12t-28-12L182-440q-12-12-11.5-28.5T183-497q12-12 28.5-12t28.5 12l142 143Z",
+        )
+    }
 
-    val CaretRight: ImageVector by lazy { buildIcon("CaretRight", autoMirror = false) {
-                // phosphor-icons/core caret-right-light, viewBox 0 0 256 256
-                moveTo(180.24f, 132.24f)
-                lineToRelative(-80f, 80f)
-                arcToRelative(6f, 6f, 0f, false, true, -8.48f, -8.48f)
-                lineTo(167.51f, 128f)
-                lineTo(91.76f, 52.24f)
-                arcToRelative(6f, 6f, 0f, false, true, 8.48f, -8.48f)
-                lineToRelative(80f, 80f)
-                arcTo(6f, 6f, 0f, false, true, 180.24f, 132.24f)
-                close()
-    } }
+    val CaretRight: ImageVector by lazy {
+        buildIcon(
+            name = "CaretRight",
+            autoMirror = false,
+            d = "M504-480 348-636q-11-11-11-28t11-28q11-11 28-11t28 11l184 184q6 6 8.5 13t2.5 15q0 8-2.5 15t-8.5 13L404-268q-11 11-28 11t-28-11q-11-11-11-28t11-28l156-156Z",
+        )
+    }
 
-    val CaretUp: ImageVector by lazy { buildIcon("CaretUp", autoMirror = false) {
-                // phosphor-icons/core caret-up-light, viewBox 0 0 256 256
-                moveTo(212.24f, 164.24f)
-                arcToRelative(6f, 6f, 0f, false, true, -8.48f, 0f)
-                lineTo(128f, 88.49f)
-                lineTo(52.24f, 164.24f)
-                arcToRelative(6f, 6f, 0f, false, true, -8.48f, -8.48f)
-                lineToRelative(80f, -80f)
-                arcToRelative(6f, 6f, 0f, false, true, 8.48f, 0f)
-                lineToRelative(80f, 80f)
-                arcTo(6f, 6f, 0f, false, true, 212.24f, 164.24f)
-                close()
-    } }
+    val CaretUp: ImageVector by lazy {
+        buildIcon(
+            name = "CaretUp",
+            autoMirror = false,
+            d = "M480-528 324-372q-11 11-28 11t-28-11q-11-11-11-28t11-28l184-184q12-12 28-12t28 12l184 184q11 11 11 28t-11 28q-11 11-28 11t-28-11L480-528Z",
+        )
+    }
 
-    val CaretDown: ImageVector by lazy { buildIcon("CaretDown", autoMirror = false) {
-                // phosphor-icons/core caret-down-light, viewBox 0 0 256 256
-                moveTo(212.24f, 100.24f)
-                arcToRelative(6f, 6f, 0f, false, false, -8.48f, 0f)
-                lineTo(128f, 175.51f)
-                lineTo(52.24f, 100.24f)
-                arcToRelative(6f, 6f, 0f, false, false, -8.48f, 8.48f)
-                lineToRelative(80f, 80f)
-                arcToRelative(6f, 6f, 0f, false, false, 8.48f, 0f)
-                lineToRelative(80f, -80f)
-                arcTo(6f, 6f, 0f, false, false, 212.24f, 100.24f)
-                close()
-    } }
-
-
+    val CaretDown: ImageVector by lazy {
+        buildIcon(
+            name = "CaretDown",
+            autoMirror = false,
+            d = "M480-361q-8 0-15-2.5t-13-8.5L268-556q-11-11-11-28t11-28q11-11 28-11t28 11l156 156 156-156q11-11 28-11t28 11q11 11 11 28t-11 28L508-372q-6 6-13 8.5t-15 2.5Z",
+        )
+    }
 }

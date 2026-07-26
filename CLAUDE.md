@@ -45,7 +45,7 @@ Single module, MVVM. Package: `com.peng.markdownviewer`.
 - `ui/component/` — `MarkdownContent.kt` (MMR full-page + shared render config/components), `LazyMarkdownContent.kt` (node-level lazy rendering for docs >48K chars), `PdfView.kt` (PdfRenderer pinch/double-tap zoom, page pill + jump), `ImageViewerDialog.kt` (full-screen zoomable image), `DocumentIcon.kt`, `ReadingSettings.kt` (shared theme/font/reading-theme controls), `TocModels.kt`
 - `ui/util/` — `ComposeCapture.kt` (offscreen long-image capture, Choreographer frame-polling until composed), `PdfExporter.kt` (WebView → PrintManager), `TextSearch.kt`, `DateGrouping.kt`
 - `ui/theme/` — Material 3 theme seeded from #007AFF; `ReadingTheme.kt` (4 reading-surface themes 白纸/暖纸/雾灰/墨黑 + ExportPalette mapping); `MarkdownTheme.kt` (MMR colors/typography with reading-theme override)
-- `ui/icon/` — `AppIcons.kt` (Phosphor Light/Fill vector paths)
+- `ui/icon/` — `AppIcons.kt` (Material Symbols Rounded vector paths, viewport 960 + translationY 960)
 
 ## Key Design Decisions
 

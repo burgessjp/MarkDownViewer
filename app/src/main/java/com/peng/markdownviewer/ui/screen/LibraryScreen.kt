@@ -258,9 +258,6 @@ fun LibraryScreen(
                                         sortMenuOpened = false
                                         onNavigateToSettings()
                                     },
-                                    leadingIcon = {
-                                        Icon(AppIcons.GearSix, contentDescription = null)
-                                    },
                                 )
                             }
                         }

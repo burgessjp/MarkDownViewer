@@ -49,9 +49,9 @@ class ThemePreferenceRepository(private val context: Context) {
 
     val appFont: Flow<AppFont> = context.dataStore.data.map { prefs ->
         try {
-            AppFont.valueOf(prefs[fontFamilyKey] ?: "SERIF")
+            AppFont.valueOf(prefs[fontFamilyKey] ?: "SANS_SERIF")
         } catch (_: IllegalArgumentException) {
-            AppFont.SERIF
+            AppFont.SANS_SERIF
         }
     }
 

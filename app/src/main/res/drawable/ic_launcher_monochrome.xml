@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Themed-icon silhouette: document with fold / # / eye punched out via evenOdd.
+         The # is a single union-outline subpath so hole regions never overlap.
+         System tints by alpha; fillColor value is ignored. -->
+    <group
+        android:translateX="18"
+        android:translateY="14">
+
+        <path
+            android:fillColor="#000000"
+            android:fillType="evenOdd"
+            android:pathData="M20,12 L52,12 C54.2,12 56,13.8 56,16 L56,68 C56,70.2 54.2,72 52,72 L20,72 C17.8,72 16,70.2 16,68 L16,16 C16,13.8 17.8,12 20,12 Z M44,12 L56,24 L56,16 C56,13.8 54.2,12 52,12 Z M24,27 C24,26.17 24.67,25.5 25.5,25.5 C26.33,25.5 27,26.17 27,27 L27,30.5 L32,30.5 L32,27 C32,26.17 32.67,25.5 33.5,25.5 C34.33,25.5 35,26.17 35,27 L35,30.5 L36,30.5 C36.83,30.5 37.5,31.17 37.5,32 C37.5,32.83 36.83,33.5 36,33.5 L35,33.5 L35,36.5 L36,36.5 C36.83,36.5 37.5,37.17 37.5,38 C37.5,38.83 36.83,39.5 36,39.5 L35,39.5 L35,41 C35,41.83 34.33,42.5 33.5,42.5 C32.67,42.5 32,41.83 32,41 L32,39.5 L27,39.5 L27,41 C27,41.83 26.33,42.5 25.5,42.5 C24.67,42.5 24,41.83 24,41 L24,39.5 L23,39.5 C22.17,39.5 21.5,38.83 21.5,38 C21.5,37.17 22.17,36.5 23,36.5 L24,36.5 L24,33.5 L23,33.5 C22.17,33.5 21.5,32.83 21.5,32 C21.5,31.17 22.17,30.5 23,30.5 L24,30.5 Z M27,33.5 L32,33.5 L32,36.5 L27,36.5 Z M48,52 C48,52 44.5,47 39.5,47 C34.5,47 31,52 31,52 C31,52 34.5,57 39.5,57 C44.5,57 48,52 48,52 Z M39.5,49 C37.84,49 36.5,50.34 36.5,52 C36.5,53.66 37.84,55 39.5,55 C41.16,55 42.5,53.66 42.5,52 C42.5,50.34 41.16,49 39.5,49 Z" />
+    </group>
+</vector>

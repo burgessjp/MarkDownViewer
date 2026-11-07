@@ -33,8 +33,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -43,17 +41,20 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -65,6 +66,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -79,6 +81,7 @@ import com.peng.markdownviewer.data.db.FolderEntity
 import com.peng.markdownviewer.data.db.HistoryEntity
 import com.peng.markdownviewer.ui.component.DocumentTypeIcon
 import com.peng.markdownviewer.ui.icon.AppIcons
+import com.peng.markdownviewer.ui.theme.brandTitle
 import com.peng.markdownviewer.ui.util.groupByDate
 import com.peng.markdownviewer.viewmodel.DocumentMatch
 import com.peng.markdownviewer.viewmodel.LibraryEvent
@@ -205,7 +208,10 @@ fun LibraryScreen(
         )
     }
 
+    val topBarBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+
     Scaffold(
+        modifier = Modifier.nestedScroll(topBarBehavior.nestedScrollConnection),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             if (selectionMode) {
@@ -219,10 +225,14 @@ fun LibraryScreen(
                 )
             } else {
                 TopAppBar(
-                    title = { Text("文档库") },
+                    title = { Text("文档库", style = MaterialTheme.typography.brandTitle()) },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background,
+                        scrolledContainerColor = MaterialTheme.colorScheme.background,
+                    ),
                     actions = {
                         IconButton(onClick = onOpenFile) {
-                            Icon(AppIcons.Plus, contentDescription = "打开文件", tint = MaterialTheme.colorScheme.primary)
+                            Icon(AppIcons.Plus, contentDescription = "打开文件")
                         }
                         Box {
                             IconButton(onClick = { sortMenuOpened = true }) {
@@ -287,7 +297,7 @@ fun LibraryScreen(
                     Spacer(modifier = Modifier.height(12.dp))
                     Text(
                         text = "还没有文档\n点右上角「＋」打开文件",
-                        style = MaterialTheme.typography.bodyLarge,
+                        style = MaterialTheme.typography.brandTitle(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                     )
@@ -324,7 +334,7 @@ fun LibraryScreen(
                 item {
                     Text(
                         text = "${documents.size} 个文档",
-                        style = MaterialTheme.typography.bodySmall,
+                        style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
                     )
@@ -494,19 +504,15 @@ private fun DocumentRow(
     val record = match.document
     val context = LocalContext.current
 
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer
-            else MaterialTheme.colorScheme.surfaceContainerLow
-        ),
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 3.dp),
+    Column(
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .combinedClickable(onClick = onClick, onLongClick = onLongClick)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.Top,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             if (selectionMode) {
                 // 选择指示：已选实心对勾，未选空心圆
@@ -561,7 +567,7 @@ private fun DocumentRow(
                         text = previewText,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(top = 2.dp),
                     )
@@ -593,6 +599,10 @@ private fun DocumentRow(
                 }
             }
         }
+        HorizontalDivider(
+            modifier = Modifier.padding(start = 16.dp),
+            color = MaterialTheme.colorScheme.outlineVariant,
+        )
     }
 }
 
@@ -602,18 +612,15 @@ private fun LibraryFileRow(
     match: LibraryFileMatch,
     onClick: () -> Unit,
 ) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-        ),
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 3.dp),
+    Column(
+        modifier = Modifier.fillMaxWidth(),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable(onClick = onClick)
                 .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.Top,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             DocumentTypeIcon(fileName = match.file.displayName)
             Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
@@ -645,13 +652,17 @@ private fun LibraryFileRow(
                 Text(
                     text = "${match.folderName} · ${match.file.relativePath}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 2.dp),
                 )
             }
         }
+        HorizontalDivider(
+            modifier = Modifier.padding(start = 16.dp),
+            color = MaterialTheme.colorScheme.outlineVariant,
+        )
     }
 }
 
@@ -679,7 +690,7 @@ private fun highlightSnippet(snippet: String): AnnotatedString {
     }
 }
 
-/** 「继续阅读」卡片：最近一本有阅读进度的文档，点击回到上次位置。 */
+/** 「继续阅读」书签条：accent 竖线 + 文件名 + 细进度线，替代原大色块卡。 */
 @Composable
 private fun ContinueReadingCard(
     document: HistoryEntity,
@@ -688,47 +699,56 @@ private fun ContinueReadingCard(
     val progress = if (document.contentLength > 0) {
         (document.scrollPosition.toFloat() / document.contentLength).coerceIn(0f, 1f)
     } else 0f
+    val accent = MaterialTheme.colorScheme.primary
 
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer
-        ),
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp)
-            .padding(bottom = 8.dp)
-            .clickable(onClick = onClick),
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .clip(MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.surfaceContainerLow)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(3.dp, 32.dp)
+                    .background(accent, RoundedCornerShape(2.dp)),
+            )
+            Spacer(modifier = Modifier.width(12.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = "继续阅读",
                     style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                    color = accent,
                 )
-                Spacer(modifier = Modifier.height(2.dp))
                 Text(
                     text = document.fileName,
                     style = MaterialTheme.typography.bodyLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                Spacer(modifier = Modifier.height(8.dp))
-                LinearProgressIndicator(
-                    progress = { progress },
-                    modifier = Modifier.fillMaxWidth(),
-                )
             }
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = "${(progress * 100).toInt()}%",
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.primary,
+                color = accent,
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.5.dp)
+                .background(accent.copy(alpha = 0.15f)),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(progress)
+                    .height(1.5.dp)
+                    .background(accent),
             )
         }
     }
@@ -774,29 +794,20 @@ private fun SearchAndFilters(
             ),
         )
         Spacer(modifier = Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            FilterChip(
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            SegmentedButton(
                 selected = !showFavoritesOnly,
                 onClick = { if (showFavoritesOnly) onToggleFavorites() },
-                label = { Text("全部") },
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(0.dp, Color.Transparent),
-                colors = chipColors,
-            )
-            FilterChip(
+                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+            ) { Text("全部") }
+            SegmentedButton(
                 selected = showFavoritesOnly,
                 onClick = { if (!showFavoritesOnly) onToggleFavorites() },
-                label = { Text("收藏") },
-                leadingIcon = {
-                    Icon(AppIcons.Star, contentDescription = null, modifier = Modifier.size(FilterChipDefaults.IconSize))
+                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                icon = {
+                    Icon(AppIcons.Star, contentDescription = null, modifier = Modifier.size(16.dp))
                 },
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(0.dp, Color.Transparent),
-                colors = chipColors,
-            )
+            ) { Text("收藏") }
         }
         // 文件夹 chips：点击查看详情（作用说明/重新扫描/移除）
         Spacer(modifier = Modifier.height(8.dp))
@@ -823,7 +834,7 @@ private fun SearchAndFilters(
                         }
                     },
                     shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(0.dp, Color.Transparent),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     colors = chipColors,
                 )
             }
@@ -842,7 +853,7 @@ private fun SearchAndFilters(
                     }
                 },
                 shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(0.dp, Color.Transparent),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 colors = chipColors,
             )
         }
@@ -850,8 +861,8 @@ private fun SearchAndFilters(
         // 未挂载任何文件夹时，给一句用途说明
         if (folders.isEmpty()) {
             Text(
-                text = "添加文件夹后，其中的 Markdown/TXT 会自动纳入全文搜索",
-                style = MaterialTheme.typography.bodySmall,
+                text = "添加文件夹，自动全文搜索 Markdown/TXT",
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 6.dp),
             )

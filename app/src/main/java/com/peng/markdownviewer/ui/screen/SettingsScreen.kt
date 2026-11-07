@@ -12,18 +12,21 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -46,6 +49,7 @@ import com.peng.markdownviewer.ui.component.FontSelectionRow
 import com.peng.markdownviewer.ui.component.FontSizeSlider
 import com.peng.markdownviewer.ui.component.ThemeModeSelector
 import com.peng.markdownviewer.ui.icon.AppIcons
+import com.peng.markdownviewer.ui.theme.brandTitle
 import com.peng.markdownviewer.ui.theme.fontFamily
 import com.peng.markdownviewer.viewmodel.ThemeViewModel
 
@@ -85,7 +89,11 @@ fun SettingsScreen(
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("设置") },
+                title = { Text("设置", style = MaterialTheme.typography.brandTitle()) },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.background,
+                ),
                 navigationIcon = {
                     IconButton(onClick = onNavigateBack) {
                         Icon(
@@ -107,24 +115,16 @@ fun SettingsScreen(
             // === Appearance ===
             SettingsSectionHeader("外观")
 
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                ),
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = "主题",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    ThemeModeSelector(
-                        themeMode = themeMode,
-                        onThemeModeChange = { themeViewModel.setThemeMode(it) },
-                    )
-                }
-            }
+            Text(
+                text = "主题",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            ThemeModeSelector(
+                themeMode = themeMode,
+                onThemeModeChange = { themeViewModel.setThemeMode(it) },
+            )
 
             Spacer(modifier = Modifier.height(24.dp))
 
@@ -133,22 +133,22 @@ fun SettingsScreen(
 
             FontPreviewCard(appFont = appFont, fontSize = fontSize)
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                ),
-            ) {
-                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    FontSizeSlider(
-                        fontSize = fontSize,
-                        onFontSizeChange = { themeViewModel.setFontSize(it) }
-                    )
-                }
-            }
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant,
+                modifier = Modifier.padding(vertical = 12.dp),
+            )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            FontSizeSlider(
+                fontSize = fontSize,
+                onFontSizeChange = { themeViewModel.setFontSize(it) }
+            )
+
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant,
+                modifier = Modifier.padding(vertical = 12.dp),
+            )
 
             FontSelectionRow(
                 appFont = appFont,
@@ -160,75 +160,55 @@ fun SettingsScreen(
             // === Rendering ===
             SettingsSectionHeader("渲染")
 
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                ),
-            ) {
-                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                    RenderModeSelector(
-                        renderMode = renderMode,
-                        onRenderModeChange = { themeViewModel.setRenderMode(it) },
-                    )
-                }
-            }
+            RenderModeSelector(
+                renderMode = renderMode,
+                onRenderModeChange = { themeViewModel.setRenderMode(it) },
+            )
 
             Spacer(modifier = Modifier.height(24.dp))
 
             // === Data ===
             SettingsSectionHeader("数据")
 
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                ),
-            ) {
-                ListItem(
-                    headlineContent = {
-                        Text("清空全部文档", color = MaterialTheme.colorScheme.error)
-                    },
-                    leadingContent = {
-                        Icon(
-                            imageVector = AppIcons.Trash,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                        )
-                    },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    modifier = Modifier.clickable { showClearAllDialog = true },
-                )
-            }
+            ListItem(
+                headlineContent = {
+                    Text("清空全部文档", color = MaterialTheme.colorScheme.error)
+                },
+                leadingContent = {
+                    Icon(
+                        imageVector = AppIcons.Trash,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.error,
+                    )
+                },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                modifier = Modifier.clickable { showClearAllDialog = true },
+            )
 
             Spacer(modifier = Modifier.height(24.dp))
 
             // === About ===
             SettingsSectionHeader("关于")
 
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
-                ),
-            ) {
-                ListItem(
-                    headlineContent = { Text("开源许可") },
-                    supportingContent = { Text("查看第三方库与许可协议") },
-                    leadingContent = {
-                        Icon(
-                            imageVector = AppIcons.Scale,
-                            contentDescription = null,
-                        )
-                    },
-                    trailingContent = {
-                        Icon(
-                            imageVector = AppIcons.CaretRight,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    },
-                    colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    modifier = Modifier.clickable { onNavigateToLicenses() },
-                )
-            }
+            ListItem(
+                headlineContent = { Text("开源许可") },
+                supportingContent = { Text("查看第三方库与许可协议") },
+                leadingContent = {
+                    Icon(
+                        imageVector = AppIcons.Scale,
+                        contentDescription = null,
+                    )
+                },
+                trailingContent = {
+                    Icon(
+                        imageVector = AppIcons.CaretRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                modifier = Modifier.clickable { onNavigateToLicenses() },
+            )
 
             Spacer(modifier = Modifier.height(8.dp))
 
@@ -257,38 +237,13 @@ private fun RenderModeSelector(
             color = MaterialTheme.colorScheme.onSurface,
         )
         Spacer(modifier = Modifier.height(12.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            RenderMode.entries.forEach { mode ->
-                val selected = mode == renderMode
-                Card(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable { onRenderModeChange(mode) },
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (selected) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHigh
-                        }
-                    ),
-                ) {
-                    Text(
-                        text = mode.label,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (selected) {
-                            MaterialTheme.colorScheme.onPrimaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 10.dp),
-                        textAlign = TextAlign.Center,
-                    )
-                }
+        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+            RenderMode.entries.forEachIndexed { index, mode ->
+                SegmentedButton(
+                    selected = mode == renderMode,
+                    onClick = { onRenderModeChange(mode) },
+                    shape = SegmentedButtonDefaults.itemShape(index = index, count = RenderMode.entries.size),
+                ) { Text(mode.label) }
             }
         }
         Spacer(modifier = Modifier.height(8.dp))
@@ -305,8 +260,8 @@ private fun RenderModeSelector(
 private fun SettingsSectionHeader(title: String) {
     Text(
         text = title,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
     )
 }
@@ -316,41 +271,32 @@ private fun FontPreviewCard(appFont: AppFont, fontSize: FontSize) {
     val fontFamily = appFont.fontFamily
     val fontLabel = appFont.displayName + " · " + fontSize.label
 
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
-        ),
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "预览",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    letterSpacing = 2.sp
-                )
-                Text(
-                    text = fontLabel,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Spacer(modifier = Modifier.height(8.dp))
+    Column(modifier = Modifier.padding(vertical = 8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Text(
-                text = "风急天高猿啸哀，\n渚清沙白鸟飞回。",
-                style = MaterialTheme.typography.bodyLarge.copy(
-                    fontFamily = fontFamily,
-                    fontSize = fontSize.plainTextSp.sp
-                ),
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 16.dp)
+                text = "预览",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                letterSpacing = 2.sp
+            )
+            Text(
+                text = fontLabel,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = "风急天高猿啸哀，\n渚清沙白鸟飞回。",
+            style = MaterialTheme.typography.bodyLarge.copy(
+                fontFamily = fontFamily,
+                fontSize = fontSize.plainTextSp.sp
+            ),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+        )
     }
 }

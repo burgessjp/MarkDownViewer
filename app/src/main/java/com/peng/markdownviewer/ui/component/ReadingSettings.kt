@@ -30,6 +30,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.peng.markdownviewer.data.AppFont
@@ -82,46 +84,16 @@ fun FontSelectionRow(
         Triple(AppFont.MONOSPACE, AppIcons.Code, "等宽"),
     )
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        fonts.forEach { (font, icon, label) ->
-            val selected = appFont == font
-            Card(
-                shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = if (selected) MaterialTheme.colorScheme.secondaryContainer
-                    else MaterialTheme.colorScheme.surfaceContainerLow
-                ),
-                border = if (selected) BorderStroke(1.dp, MaterialTheme.colorScheme.primary) else null,
-                modifier = Modifier
-                    .weight(1f)
-                    .clickable { onFontChange(font) }
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        modifier = Modifier.size(20.dp),
-                        tint = if (selected) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = label,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (selected) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurface,
-                        textAlign = TextAlign.Center
-                    )
-                }
-            }
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+        fonts.forEachIndexed { index, (font, icon, label) ->
+            SegmentedButton(
+                selected = appFont == font,
+                onClick = { onFontChange(font) },
+                shape = SegmentedButtonDefaults.itemShape(index = index, count = fonts.size),
+                icon = {
+                    Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(16.dp))
+                },
+            ) { Text(label) }
         }
     }
 }
@@ -192,7 +164,10 @@ fun ReadingSettingsSheet(
         ) {
             Text(
                 text = "阅读设置",
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontFamily = FontFamily.Serif,
+                    fontWeight = FontWeight.SemiBold,
+                ),
                 modifier = Modifier.padding(bottom = 16.dp)
             )
 

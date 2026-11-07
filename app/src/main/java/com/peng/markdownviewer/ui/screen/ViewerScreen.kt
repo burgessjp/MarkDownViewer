@@ -689,6 +689,7 @@ fun ViewerScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .background(readingColors.background)
                             .padding(horizontal = 16.dp, vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

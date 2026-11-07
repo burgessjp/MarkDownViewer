@@ -27,7 +27,6 @@ import com.mikepenz.markdown.compose.MarkdownElement
 import com.mikepenz.markdown.model.NoOpImageTransformerImpl
 import com.mikepenz.markdown.model.State
 import com.mikepenz.markdown.model.markdownAnimations
-import com.mikepenz.markdown.model.markdownAnnotator
 import com.mikepenz.markdown.model.markdownExtendedSpans
 import com.mikepenz.markdown.model.markdownInlineContent
 import com.peng.markdownviewer.ui.theme.ReadingTheme
@@ -72,7 +71,7 @@ fun LazyMarkdownContent(
         LocalMarkdownPadding provides appMarkdownPadding(),
         LocalMarkdownDimens provides appMarkdownDimens(),
         LocalImageTransformer provides NoOpImageTransformerImpl(),
-        LocalMarkdownAnnotator provides markdownAnnotator(),
+        LocalMarkdownAnnotator provides markdownMathAnnotator(),
         LocalMarkdownExtendedSpans provides markdownExtendedSpans(),
         LocalMarkdownInlineContent provides markdownInlineContent(),
         LocalMarkdownComponents provides components,

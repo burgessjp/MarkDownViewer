@@ -29,7 +29,9 @@ import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.material3.Text
 import coil.compose.AsyncImage
+import com.mikepenz.markdown.compose.LocalMarkdownAnnotator
 import com.mikepenz.markdown.compose.components.MarkdownComponent
 import com.mikepenz.markdown.compose.components.MarkdownComponentModel
 import com.mikepenz.markdown.compose.components.MarkdownComponents
@@ -190,6 +192,14 @@ internal fun markdownRenderingComponents(
             MarkdownParagraph(content = model.content, node = model.node)
         }
     },
+    checkbox = { model ->
+        // markdown-jvm 0.7.3 把 `- [x]` 解析为 LIST_ITEM 下的 CHECK_BOX token（不经过内联
+        // 文本遍历），MMR 默认渲染为裸 "x" 文本；这里替换为纸感勾选框 glyph
+        Text(
+            text = taskMarkGlyph(model.content, model.node) ?: "☐ ",
+            style = model.typography.text,
+        )
+    },
     codeFence = {
         MarkdownHighlightedCodeFence(
             content = it.content,
@@ -226,7 +236,12 @@ fun MarkdownContent(
     val config = rememberMarkdownRenderConfig(themeViewModel, readingTheme)
     val uriHandler = rememberMarkdownUriHandler()
 
-    CompositionLocalProvider(LocalUriHandler provides uriHandler) {
+    CompositionLocalProvider(
+        LocalUriHandler provides uriHandler,
+        // MMR 内联遍历对 INLINE_MATH/BLOCK_MATH 无兜底（公式内容静默消失），
+        // 用 annotator 接管并还原为原文
+        LocalMarkdownAnnotator provides markdownMathAnnotator(),
+    ) {
         SelectionContainer {
             Markdown(
                 content = markdown,

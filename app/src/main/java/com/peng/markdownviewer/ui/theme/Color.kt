@@ -4,116 +4,123 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
-// Material 3 配色，以品牌蓝 #007AFF 为 seed 展开 tonal palette。
-// tertiary 保留橙色族，用于收藏星标等强调场景。
+// 纸感配色（spec: docs/superpowers/specs/2026-11-07-paper-design-system-design.md）：
+// 暖纸底 + 墨色文字 + 单一墨蓝强调；tertiary 暖金留给收藏星标。
 
-// Light tones
-private val Blue40 = Color(0xFF0057C9)
-private val Blue80 = Color(0xFFA9C7FF)
-private val Blue90 = Color(0xFFD6E3FF)
-private val Blue10 = Color(0xFF001C3E)
+// --- 浅色「纸」 ---
+private val Paper = Color(0xFFFAF7F2)
+private val PaperLowest = Color(0xFFFDFCF9)
+private val PaperSunken = Color(0xFFF4F0E8)
+private val PaperContainer = Color(0xFFEFEAE0)
+private val PaperContainerHigh = Color(0xFFEAE4D8)
+private val PaperContainerHighest = Color(0xFFE4DED1)
+private val Ink = Color(0xFF2B2620)
+private val InkSecondary = Color(0xFF6E675C)
+private val Hairline = Color(0xFFE5DFD3)
+private val InkOutline = Color(0xFFA9A195)
+private val InkBlue = Color(0xFF3A6EA5)
+private val OnInkBlue = Color(0xFFFDFCF9)
+private val InkBlueSubtle = Color(0xFFE3EAF2)
+private val OnInkBlueSubtle = Color(0xFF1E3A5C)
+private val PaperSecondaryContainer = Color(0xFFE7E2D6)
+private val OnPaperSecondaryContainer = Color(0xFF26221C)
+private val PaperRed = Color(0xFFA5423A)
+private val PaperRedContainer = Color(0xFFF2DDD8)
+private val OnPaperRedContainer = Color(0xFF4A1410)
+private val PaperGold = Color(0xFFA87B2E)
+private val PaperGoldContainer = Color(0xFFF2E7CF)
+private val OnPaperGoldContainer = Color(0xFF3E2E0F)
 
-private val Slate40 = Color(0xFF515F70)
-private val Slate80 = Color(0xFFB9C7DB)
-private val Slate90 = Color(0xFFD5E3F6)
-private val Slate20 = Color(0xFF253140)
-private val Slate10 = Color(0xFF131C2B)
-private val Slate30_ = Color(0xFF3B4858)
-
-private val Orange40 = Color(0xFF8C5000)
-private val Orange80 = Color(0xFFFFB871)
-private val Orange90 = Color(0xFFFFDCBE)
-private val Orange20 = Color(0xFF4A2800)
-private val Orange10 = Color(0xFF2E1600)
-private val Orange30 = Color(0xFF6B3A00)
-
-// Neutral surface ramp (light)
-private val Neutral99 = Color(0xFFFAF9FD)
-private val Neutral98 = Color(0xFFF4F3F7)
-private val Neutral95 = Color(0xFFEEEDF2)
-private val Neutral92 = Color(0xFFE8E7EC)
-private val Neutral90 = Color(0xFFE3E2E6)
-
-// Neutral surface ramp (dark)
-private val Neutral10 = Color(0xFF1A1C1E)
-private val Neutral12 = Color(0xFF1E2022)
-private val Neutral15 = Color(0xFF282A2D)
-private val Neutral20 = Color(0xFF333538)
-private val Neutral4 = Color(0xFF0D0E11)
-private val Neutral6 = Color(0xFF121316)
-
-// Neutral variant (content/outline)
-private val NV30 = Color(0xFF44474E)
-private val NV50 = Color(0xFF74777F)
-private val NV60 = Color(0xFF8E9099)
-private val NV80 = Color(0xFFC4C6CF)
+// --- 深色「夜纸」 ---
+private val NightPaper = Color(0xFF1B1916)
+private val NightLowest = Color(0xFF161310)
+private val NightSunken = Color(0xFF24211C)
+private val NightContainer = Color(0xFF2A2620)
+private val NightContainerHigh = Color(0xFF312D26)
+private val NightContainerHighest = Color(0xFF3A352D)
+private val NightInk = Color(0xFFE8E2D6)
+private val NightInkSecondary = Color(0xFFA39C8F)
+private val NightHairline = Color(0xFF33302A)
+private val NightOutline = Color(0xFF857F72)
+private val NightBlue = Color(0xFF7FA8D9)
+private val OnNightBlue = Color(0xFF12253C)
+private val NightBlueSubtle = Color(0xFF2A3542)
+private val OnNightBlueSubtle = Color(0xFFD6E3F6)
+private val NightSecondaryContainer = Color(0xFF33302A)
+private val OnNightSecondaryContainer = Color(0xFFE7E2D6)
+private val NightRed = Color(0xFFE08B84)
+private val NightRedContainer = Color(0xFF5A2A25)
+private val OnNightRedContainer = Color(0xFFF6DDD8)
+private val NightGold = Color(0xFFC9A35C)
+private val NightGoldContainer = Color(0xFF4A3A1E)
+private val OnNightGoldContainer = Color(0xFFE8D5AC)
 
 val LightColorScheme = lightColorScheme(
-    primary = Blue40,
-    onPrimary = Color.White,
-    primaryContainer = Blue90,
-    onPrimaryContainer = Blue10,
-    secondary = Slate40,
-    onSecondary = Color.White,
-    secondaryContainer = Slate90,
-    onSecondaryContainer = Slate10,
-    tertiary = Orange40,
-    onTertiary = Color.White,
-    tertiaryContainer = Orange90,
-    onTertiaryContainer = Orange10,
-    error = Color(0xFFBA1A1A),
-    onError = Color.White,
-    errorContainer = Color(0xFFFFDAD6),
-    onErrorContainer = Color(0xFF410002),
-    background = Neutral99,
-    onBackground = Neutral10,
-    surface = Neutral99,
-    onSurface = Neutral10,
-    surfaceVariant = Neutral90,
-    onSurfaceVariant = NV30,
-    surfaceContainerLowest = Color.White,
-    surfaceContainerLow = Neutral98,
-    surfaceContainer = Neutral95,
-    surfaceContainerHigh = Neutral92,
-    surfaceContainerHighest = Neutral90,
-    inverseSurface = Neutral20,
-    inverseOnSurface = Neutral95,
-    inversePrimary = Blue80,
-    outline = NV50,
-    outlineVariant = NV80,
+    primary = InkBlue,
+    onPrimary = OnInkBlue,
+    primaryContainer = InkBlueSubtle,
+    onPrimaryContainer = OnInkBlueSubtle,
+    secondary = InkSecondary,
+    onSecondary = Paper,
+    secondaryContainer = PaperSecondaryContainer,
+    onSecondaryContainer = OnPaperSecondaryContainer,
+    tertiary = PaperGold,
+    onTertiary = Paper,
+    tertiaryContainer = PaperGoldContainer,
+    onTertiaryContainer = OnPaperGoldContainer,
+    error = PaperRed,
+    onError = Paper,
+    errorContainer = PaperRedContainer,
+    onErrorContainer = OnPaperRedContainer,
+    background = Paper,
+    onBackground = Ink,
+    surface = Paper,
+    onSurface = Ink,
+    surfaceVariant = PaperContainerHigh,
+    onSurfaceVariant = InkSecondary,
+    surfaceContainerLowest = PaperLowest,
+    surfaceContainerLow = PaperSunken,
+    surfaceContainer = PaperContainer,
+    surfaceContainerHigh = PaperContainerHigh,
+    surfaceContainerHighest = PaperContainerHighest,
+    inverseSurface = Color(0xFF33302A),
+    inverseOnSurface = Paper,
+    inversePrimary = NightBlue,
+    outline = InkOutline,
+    outlineVariant = Hairline,
 )
 
 val DarkColorScheme = darkColorScheme(
-    primary = Blue80,
-    onPrimary = Color(0xFF003064),
-    primaryContainer = Color(0xFF004689),
-    onPrimaryContainer = Blue90,
-    secondary = Slate80,
-    onSecondary = Slate20,
-    secondaryContainer = Slate30_,
-    onSecondaryContainer = Slate90,
-    tertiary = Orange80,
-    onTertiary = Orange20,
-    tertiaryContainer = Orange30,
-    onTertiaryContainer = Orange90,
-    error = Color(0xFFFFB4AB),
-    onError = Color(0xFF690005),
-    errorContainer = Color(0xFF93000A),
-    onErrorContainer = Color(0xFFFFDAD6),
-    background = Neutral6,
-    onBackground = Neutral90,
-    surface = Neutral6,
-    onSurface = Neutral90,
-    surfaceVariant = NV30,
-    onSurfaceVariant = NV80,
-    surfaceContainerLowest = Neutral4,
-    surfaceContainerLow = Neutral10,
-    surfaceContainer = Neutral12,
-    surfaceContainerHigh = Neutral15,
-    surfaceContainerHighest = Neutral20,
-    inverseSurface = Neutral90,
-    inverseOnSurface = Neutral10,
-    inversePrimary = Blue40,
-    outline = NV60,
-    outlineVariant = NV30,
+    primary = NightBlue,
+    onPrimary = OnNightBlue,
+    primaryContainer = NightBlueSubtle,
+    onPrimaryContainer = OnNightBlueSubtle,
+    secondary = NightInkSecondary,
+    onSecondary = NightPaper,
+    secondaryContainer = NightSecondaryContainer,
+    onSecondaryContainer = OnNightSecondaryContainer,
+    tertiary = NightGold,
+    onTertiary = NightPaper,
+    tertiaryContainer = NightGoldContainer,
+    onTertiaryContainer = OnNightGoldContainer,
+    error = NightRed,
+    onError = NightPaper,
+    errorContainer = NightRedContainer,
+    onErrorContainer = OnNightRedContainer,
+    background = NightPaper,
+    onBackground = NightInk,
+    surface = NightPaper,
+    onSurface = NightInk,
+    surfaceVariant = NightContainerHigh,
+    onSurfaceVariant = NightInkSecondary,
+    surfaceContainerLowest = NightLowest,
+    surfaceContainerLow = NightSunken,
+    surfaceContainer = NightContainer,
+    surfaceContainerHigh = NightContainerHigh,
+    surfaceContainerHighest = NightContainerHighest,
+    inverseSurface = NightInk,
+    inverseOnSurface = Ink,
+    inversePrimary = InkBlue,
+    outline = NightOutline,
+    outlineVariant = NightHairline,
 )

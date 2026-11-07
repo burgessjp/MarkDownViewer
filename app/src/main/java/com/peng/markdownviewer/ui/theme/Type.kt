@@ -126,3 +126,9 @@ fun appTypography(fontFamily: FontFamily = FontFamily.SansSerif) = Typography(
         letterSpacing = 0.5.sp,
     ),
 )
+
+/** 纸感页面大标题：衬线半粗（chrome 层专用，正文/列表仍无衬线）。 */
+fun Typography.brandTitle() = titleLarge.copy(
+    fontFamily = FontFamily.Serif,
+    fontWeight = FontWeight.SemiBold,
+)

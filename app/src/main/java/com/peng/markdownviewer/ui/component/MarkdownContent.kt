@@ -31,7 +31,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.material3.Text
 import coil.compose.AsyncImage
-import com.mikepenz.markdown.compose.LocalMarkdownAnnotator
 import com.mikepenz.markdown.compose.components.MarkdownComponent
 import com.mikepenz.markdown.compose.components.MarkdownComponentModel
 import com.mikepenz.markdown.compose.components.MarkdownComponents
@@ -58,6 +57,7 @@ import dev.snipme.highlights.model.SyntaxThemes
 import org.intellij.markdown.MarkdownElementTypes
 import org.intellij.markdown.MarkdownTokenTypes
 import org.intellij.markdown.ast.ASTNode
+import org.intellij.markdown.ast.getTextInNode
 
 /** 渲染配置：阅读主题/字号/字体/高亮，整页渲染与分块懒渲染共用。 */
 internal data class MarkdownRenderConfig(
@@ -194,9 +194,11 @@ internal fun markdownRenderingComponents(
     },
     checkbox = { model ->
         // markdown-jvm 0.7.3 把 `- [x]` 解析为 LIST_ITEM 下的 CHECK_BOX token（不经过内联
-        // 文本遍历），MMR 默认渲染为裸 "x" 文本；这里替换为纸感勾选框 glyph
+        // 文本遍历），MMR 默认渲染为裸 "x" 文本；这里替换为纸感勾选框 glyph。
+        // 兜底用节点原文：识别失败时保留原貌，不误标勾选状态
         Text(
-            text = taskMarkGlyph(model.content, model.node) ?: "☐ ",
+            text = taskMarkGlyph(model.content, model.node)
+                ?: model.node.getTextInNode(model.content).toString(),
             style = model.typography.text,
         )
     },
@@ -235,13 +237,12 @@ fun MarkdownContent(
 ) {
     val config = rememberMarkdownRenderConfig(themeViewModel, readingTheme)
     val uriHandler = rememberMarkdownUriHandler()
+    // MMR 内联遍历对 INLINE_MATH/BLOCK_MATH 无兜底（公式内容静默消失）；
+    // 必须经参数显式传入 annotator——m3 Markdown 会无条件重新 provide
+    // LocalMarkdownAnnotator，外层 provider 会被遮蔽失效
+    val mathAnnotator = remember { markdownMathAnnotator() }
 
-    CompositionLocalProvider(
-        LocalUriHandler provides uriHandler,
-        // MMR 内联遍历对 INLINE_MATH/BLOCK_MATH 无兜底（公式内容静默消失），
-        // 用 annotator 接管并还原为原文
-        LocalMarkdownAnnotator provides markdownMathAnnotator(),
-    ) {
+    CompositionLocalProvider(LocalUriHandler provides uriHandler) {
         SelectionContainer {
             Markdown(
                 content = markdown,
@@ -250,6 +251,7 @@ fun MarkdownContent(
                 typography = appMarkdownTypography(baseFontSize = config.baseFontSize, fontFamily = config.fontFamily),
                 padding = appMarkdownPadding(),
                 dimens = appMarkdownDimens(),
+                annotator = mathAnnotator,
                 components = markdownRenderingComponents(
                     highlightsBuilder = config.highlightsBuilder,
                     headings = headings,

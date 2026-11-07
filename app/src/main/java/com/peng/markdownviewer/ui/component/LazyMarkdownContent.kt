@@ -51,6 +51,7 @@ fun LazyMarkdownContent(
 ) {
     val config = rememberMarkdownRenderConfig(themeViewModel, readingTheme)
     val uriHandler = rememberMarkdownUriHandler()
+    val mathAnnotator = remember { markdownMathAnnotator() }
     val components = remember(config.highlightsBuilder) {
         markdownRenderingComponents(
             highlightsBuilder = config.highlightsBuilder,
@@ -71,7 +72,7 @@ fun LazyMarkdownContent(
         LocalMarkdownPadding provides appMarkdownPadding(),
         LocalMarkdownDimens provides appMarkdownDimens(),
         LocalImageTransformer provides NoOpImageTransformerImpl(),
-        LocalMarkdownAnnotator provides markdownMathAnnotator(),
+        LocalMarkdownAnnotator provides mathAnnotator,
         LocalMarkdownExtendedSpans provides markdownExtendedSpans(),
         LocalMarkdownInlineContent provides markdownInlineContent(),
         LocalMarkdownComponents provides components,

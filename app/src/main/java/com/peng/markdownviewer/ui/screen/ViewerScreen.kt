@@ -8,12 +8,14 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -22,6 +24,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -35,10 +38,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -46,6 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -87,6 +91,7 @@ import com.mikepenz.markdown.model.rememberMarkdownState
 import com.peng.markdownviewer.data.AppFont
 import com.peng.markdownviewer.data.HtmlRenderRepository
 import com.peng.markdownviewer.data.RenderMode
+import com.peng.markdownviewer.data.ThemeMode
 import com.peng.markdownviewer.ui.component.HtmlViewerController
 import com.peng.markdownviewer.ui.component.HtmlWebViewContent
 import com.peng.markdownviewer.ui.component.ImageViewerDialog
@@ -99,6 +104,7 @@ import com.peng.markdownviewer.ui.component.nodeIndexForOffset
 import com.peng.markdownviewer.ui.icon.AppIcons
 import com.peng.markdownviewer.ui.theme.AppTheme
 import com.peng.markdownviewer.ui.theme.fontFamily
+import com.peng.markdownviewer.ui.theme.ReadingTheme
 import com.peng.markdownviewer.ui.theme.resolveColors
 import com.peng.markdownviewer.ui.theme.toExportPalette
 import com.peng.markdownviewer.ui.util.PdfExporter
@@ -265,6 +271,29 @@ fun ViewerScreen(
 
     // --- 沉浸阅读：顶栏完全收起时连状态栏一起隐藏，展开即恢复 ---
     val activity = context as? ComponentActivity
+    // 状态栏图标明暗随阅读面（暖纸=深图标、墨黑=浅图标），离开查看器恢复 app 主题逻辑
+    val systemDark = isSystemInDarkTheme()
+    DisposableEffect(readingTheme, themeMode) {
+        val window = activity?.window
+        val controller = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
+        val readingLight = when (readingTheme) {
+            ReadingTheme.PAPER -> when (themeMode) {
+                ThemeMode.LIGHT -> true
+                ThemeMode.DARK -> false
+                ThemeMode.SYSTEM -> !systemDark
+            }
+            else -> !readingTheme.darkHint
+        }
+        controller?.isAppearanceLightStatusBars = readingLight
+        onDispose {
+            val appLight = when (themeMode) {
+                ThemeMode.LIGHT -> true
+                ThemeMode.DARK -> false
+                ThemeMode.SYSTEM -> !systemDark
+            }
+            controller?.isAppearanceLightStatusBars = appLight
+        }
+    }
     LaunchedEffect(Unit) {
         snapshotFlow { topBarBehavior.state.collapsedFraction >= 0.99f }
             .collect { hidden ->
@@ -511,6 +540,13 @@ fun ViewerScreen(
             Column {
                 TopAppBar(
                     title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = readingColors.background,
+                        scrolledContainerColor = readingColors.background,
+                        titleContentColor = readingColors.onBackground,
+                        navigationIconContentColor = readingColors.onBackground,
+                        actionIconContentColor = readingColors.onBackground,
+                    ),
                     navigationIcon = {
                         IconButton(onClick = onNavigateBack) {
                             Icon(
@@ -661,8 +697,18 @@ fun ViewerScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .focusRequester(searchFocusRequester),
-                            placeholder = { Text("在文档中查找") },
+                            placeholder = { Text("在文档中查找", color = readingColors.onBackground.copy(alpha = 0.5f)) },
                             singleLine = true,
+                            shape = RoundedCornerShape(20.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = readingColors.onBackground.copy(alpha = 0.06f),
+                                unfocusedContainerColor = readingColors.onBackground.copy(alpha = 0.06f),
+                                focusedBorderColor = Color.Transparent,
+                                unfocusedBorderColor = Color.Transparent,
+                                cursorColor = readingColors.link,
+                                focusedTextColor = readingColors.onBackground,
+                                unfocusedTextColor = readingColors.onBackground,
+                            ),
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(
                                 onSearch = {
@@ -679,7 +725,7 @@ fun ViewerScreen(
                         Text(
                             text = if (searchTotal == 0) "0/0" else "${searchCurrent + 1}/$searchTotal",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = readingColors.onBackground.copy(alpha = 0.65f),
                             modifier = Modifier.padding(horizontal = 8.dp),
                         )
                         IconButton(
@@ -694,7 +740,11 @@ fun ViewerScreen(
                             },
                             enabled = searchTotal > 0,
                         ) {
-                            Icon(AppIcons.CaretUp, contentDescription = "上一个")
+                            Icon(
+                                AppIcons.CaretUp,
+                                contentDescription = "上一个",
+                                tint = readingColors.onBackground.copy(alpha = 0.65f),
+                            )
                         }
                         IconButton(
                             onClick = {
@@ -708,34 +758,57 @@ fun ViewerScreen(
                             },
                             enabled = searchTotal > 0,
                         ) {
-                            Icon(AppIcons.CaretDown, contentDescription = "下一个")
+                            Icon(
+                                AppIcons.CaretDown,
+                                contentDescription = "下一个",
+                                tint = readingColors.onBackground.copy(alpha = 0.65f),
+                            )
                         }
                         IconButton(onClick = {
                             searchActive = false
                             searchQuery = ""
                         }) {
-                            Icon(AppIcons.X, contentDescription = "关闭搜索")
+                            Icon(
+                                AppIcons.X,
+                                contentDescription = "关闭搜索",
+                                tint = readingColors.onBackground.copy(alpha = 0.65f),
+                            )
                         }
                     }
                     LaunchedEffect(Unit) { searchFocusRequester.requestFocus() }
                 }
 
-                // 阅读进度细线（PDF 走页码体系，不显示）
+                // 阅读进度细线：1.5dp，onBackground 8% 轨道 + link 色进度（PDF 走页码体系，不显示）
                 if (searchable) {
-                    LinearProgressIndicator(
-                        progress = { readingProgress },
-                        modifier = Modifier.fillMaxWidth(),
-                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.5.dp)
+                            .background(readingColors.onBackground.copy(alpha = 0.08f))
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(readingProgress)
+                                .height(1.5.dp)
+                                .background(readingColors.link),
+                        )
+                    }
                 }
             }
         },
         bottomBar = {
             if (contentReady) {
                 BottomAppBar(
+                    containerColor = readingColors.background,
+                    contentColor = readingColors.onBackground,
                     actions = {
                         if (uiState is MarkdownUiState.Success && headings.isNotEmpty()) {
                             IconButton(onClick = { showTocSheet = true }) {
-                                Icon(AppIcons.List, contentDescription = "目录")
+                                Icon(
+                                    AppIcons.List,
+                                    contentDescription = "目录",
+                                    tint = readingColors.onBackground.copy(alpha = 0.65f),
+                                )
                             }
                         }
                         if (searchable) {
@@ -743,7 +816,11 @@ fun ViewerScreen(
                                 searchActive = !searchActive
                                 if (!searchActive) searchQuery = ""
                             }) {
-                                Icon(AppIcons.MagnifyingGlass, contentDescription = "页内搜索")
+                                Icon(
+                                    AppIcons.MagnifyingGlass,
+                                    contentDescription = "页内搜索",
+                                    tint = readingColors.onBackground.copy(alpha = 0.65f),
+                                )
                             }
                         }
                         IconButton(onClick = { markdownViewModel.toggleFavorite() }) {
@@ -751,11 +828,15 @@ fun ViewerScreen(
                                 imageVector = if (isFavorited) AppIcons.Star else AppIcons.StarBorder,
                                 contentDescription = if (isFavorited) "取消收藏" else "收藏",
                                 tint = if (isFavorited) MaterialTheme.colorScheme.tertiary
-                                else MaterialTheme.colorScheme.onSurfaceVariant,
+                                else readingColors.onBackground.copy(alpha = 0.65f),
                             )
                         }
                         IconButton(onClick = { markdownViewModel.shareFile() }) {
-                            Icon(AppIcons.ShareNetwork, contentDescription = "分享文件")
+                            Icon(
+                                AppIcons.ShareNetwork,
+                                contentDescription = "分享文件",
+                                tint = readingColors.onBackground.copy(alpha = 0.65f),
+                            )
                         }
                     },
                     scrollBehavior = bottomBarBehavior,

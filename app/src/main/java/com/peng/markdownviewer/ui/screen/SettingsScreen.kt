@@ -40,6 +40,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.peng.markdownviewer.BuildConfig
 import com.peng.markdownviewer.data.AppFont
 import com.peng.markdownviewer.data.FontSize
+import com.peng.markdownviewer.data.RenderMode
 import com.peng.markdownviewer.data.ThemeMode
 import com.peng.markdownviewer.ui.component.FontSelectionRow
 import com.peng.markdownviewer.ui.component.FontSizeSlider
@@ -59,6 +60,7 @@ fun SettingsScreen(
     val themeMode by themeViewModel.themeMode.collectAsState()
     val fontSize by themeViewModel.fontSize.collectAsState()
     val appFont by themeViewModel.appFont.collectAsState()
+    val renderMode by themeViewModel.renderMode.collectAsState()
 
     var showClearAllDialog by remember { mutableStateOf(false) }
     if (showClearAllDialog) {
@@ -155,6 +157,24 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
+            // === Rendering ===
+            SettingsSectionHeader("渲染")
+
+            Card(
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                ),
+            ) {
+                Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    RenderModeSelector(
+                        renderMode = renderMode,
+                        onRenderModeChange = { themeViewModel.setRenderMode(it) },
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(24.dp))
+
             // === Data ===
             SettingsSectionHeader("数据")
 
@@ -222,6 +242,62 @@ fun SettingsScreen(
 
             Spacer(modifier = Modifier.height(32.dp))
         }
+    }
+}
+
+@Composable
+private fun RenderModeSelector(
+    renderMode: RenderMode,
+    onRenderModeChange: (RenderMode) -> Unit,
+) {
+    Column(modifier = Modifier.padding(vertical = 8.dp)) {
+        Text(
+            text = "文档渲染方式",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        Spacer(modifier = Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            RenderMode.entries.forEach { mode ->
+                val selected = mode == renderMode
+                Card(
+                    modifier = Modifier
+                        .weight(1f)
+                        .clickable { onRenderModeChange(mode) },
+                    colors = CardDefaults.cardColors(
+                        containerColor = if (selected) {
+                            MaterialTheme.colorScheme.primaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerHigh
+                        }
+                    ),
+                ) {
+                    Text(
+                        text = mode.label,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (selected) {
+                            MaterialTheme.colorScheme.onPrimaryContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 10.dp),
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = "HTML 模式支持数学公式与内嵌 HTML。行内公式请写作 \$E=mc^2\$（内容不含空格），" +
+                "避免价格类美元符号被误判；块级公式用 \$\$。切换后重新打开文档生效。",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 

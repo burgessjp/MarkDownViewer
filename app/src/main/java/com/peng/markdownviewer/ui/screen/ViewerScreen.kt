@@ -50,6 +50,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -84,6 +85,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mikepenz.markdown.model.State
 import com.mikepenz.markdown.model.rememberMarkdownState
 import com.peng.markdownviewer.data.AppFont
+import com.peng.markdownviewer.data.HtmlRenderRepository
+import com.peng.markdownviewer.data.RenderMode
+import com.peng.markdownviewer.ui.component.HtmlViewerController
+import com.peng.markdownviewer.ui.component.HtmlWebViewContent
+import com.peng.markdownviewer.ui.component.ImageViewerDialog
 import com.peng.markdownviewer.ui.component.LazyMarkdownContent
 import com.peng.markdownviewer.ui.component.MarkdownContent
 import com.peng.markdownviewer.ui.component.PdfView
@@ -103,6 +109,8 @@ import com.peng.markdownviewer.viewmodel.MarkdownViewModel
 import com.peng.markdownviewer.viewmodel.ShareState
 import com.peng.markdownviewer.viewmodel.ThemeViewModel
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
 
@@ -128,6 +136,7 @@ fun ViewerScreen(
     val fontSize by themeViewModel.fontSize.collectAsState()
     val appFont by themeViewModel.appFont.collectAsState()
     val readingTheme by themeViewModel.readingTheme.collectAsState()
+    val renderMode by themeViewModel.renderMode.collectAsState()
     val readingColors = readingTheme.resolveColors()
 
     val fontFamilyCss = when (appFont) {
@@ -147,6 +156,18 @@ fun ViewerScreen(
     var showRawSource by remember { mutableStateOf(false) }
     var showTocSheet by remember { mutableStateOf(false) }
     var showSettingsSheet by remember { mutableStateOf(false) }
+
+    // --- HTML 渲染模式（add-html-render-mode）---
+    // 全局设置分流：仅 Markdown 文档、非源码视图时启用 WebView 路径
+    val htmlMode = renderMode == RenderMode.HTML &&
+            uiState is MarkdownUiState.Success && !showRawSource
+    val htmlController = remember { HtmlViewerController() }
+    val htmlRenderRepository = remember(context) { HtmlRenderRepository(context) }
+    var htmlPage by remember(currentUri) {
+        mutableStateOf<Pair<String, List<android.net.Uri>>?>(null)
+    }
+    var webviewGeneration by remember(currentUri) { mutableIntStateOf(0) }
+    var htmlImageUrl by remember { mutableStateOf<String?>(null) }
 
     // MD 渲染与 TXT 共用一个滚动容器，阅读进度/搜索定位因此统一
     val contentScrollState = rememberScrollState()
@@ -170,16 +191,19 @@ fun ViewerScreen(
     val matches = remember(searchQuery, documentContent) {
         documentContent?.let { findMatches(it, searchQuery) } ?: emptyList()
     }
+    // 搜索计数/导航统一入口：HTML 模式来自 JS 桥，原生模式来自 Kotlin 匹配
+    val searchTotal = if (htmlMode) htmlController.matchCount else matches.size
+    val searchCurrent = if (htmlMode) htmlController.currentMatch else currentMatchIndex
 
     val headings = remember(uiState) {
         val state = uiState
         if (state is MarkdownUiState.Success) extractHeadings(state.content) else emptyList()
     }
 
-    // 长文档（懒渲染）：整文一次解析，渲染按顶层节点懒加载
+    // 长文档（懒渲染）：整文一次解析，渲染按顶层节点懒加载；HTML 模式不走懒渲染
     val bigContent = (uiState as? MarkdownUiState.Success)
         ?.content
-        ?.takeIf { it.length > LAZY_RENDER_THRESHOLD_CHARS }
+        ?.takeIf { renderMode == RenderMode.NATIVE && it.length > LAZY_RENDER_THRESHOLD_CHARS }
     val lazyStateHolder = if (bigContent != null) {
         rememberMarkdownState(content = bigContent)
     } else null
@@ -191,6 +215,10 @@ fun ViewerScreen(
     val currentMatchHighlightColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f)
 
     fun jumpToMatch(index: Int) {
+        if (htmlMode) {
+            if (index in 0 until htmlController.matchCount) htmlController.gotoMatch(index)
+            return
+        }
         if (matches.isEmpty() || index !in matches.indices) return
         val offset = matches[index]
         when (uiState) {
@@ -225,10 +253,10 @@ fun ViewerScreen(
         }
     }
 
-    // 匹配集合变化时回到第一条
-    LaunchedEffect(matches) {
+    // 匹配集合变化时回到第一条（HTML 模式由 JS 侧自动跳首条，无需这里处理）
+    LaunchedEffect(matches, htmlMode) {
         currentMatchIndex = 0
-        if (searchActive && matches.isNotEmpty()) jumpToMatch(0)
+        if (!htmlMode && searchActive && matches.isNotEmpty()) jumpToMatch(0)
     }
 
     // --- chrome 自动隐藏（M3 滚动行为）---
@@ -285,19 +313,83 @@ fun ViewerScreen(
                 markdownViewModel.saveReadingProgress(index, nodes.size)
             }
     }
-    val readingProgress by remember {
+    val readingProgress by remember(htmlMode) {
         derivedStateOf {
-            val nodes = lazyNodes
-            if (nodes != null && nodes.isNotEmpty()) {
-                ((lazyListState.firstVisibleItemIndex + 1).toFloat() / nodes.size)
-                    .coerceIn(0f, 1f)
-            } else {
-                val max = contentScrollState.maxValue
-                if (max > 0 && max != Int.MAX_VALUE) {
-                    contentScrollState.value.toFloat() / max
-                } else 0f
+            when {
+                htmlMode -> htmlController.scrollFraction
+                else -> {
+                    val nodes = lazyNodes
+                    if (nodes != null && nodes.isNotEmpty()) {
+                        ((lazyListState.firstVisibleItemIndex + 1).toFloat() / nodes.size)
+                            .coerceIn(0f, 1f)
+                    } else {
+                        val max = contentScrollState.maxValue
+                        if (max > 0 && max != Int.MAX_VALUE) {
+                            contentScrollState.value.toFloat() / max
+                        } else 0f
+                    }
+                }
             }
         }
+    }
+
+    // --- HTML 模式：页面构建（含进度恢复分数）→ 主题热更 → 进度防抖保存 → 图片点击 ---
+
+    val htmlThemeVars = remember(readingColors, fontSize, appFont, matchHighlightColor, currentMatchHighlightColor) {
+        val palette = readingColors.toExportPalette()
+        HtmlRenderRepository.ThemeVars(
+            background = palette.background,
+            text = palette.text,
+            secondary = palette.secondary,
+            codeBackground = palette.codeBackground,
+            link = palette.link,
+            highlight = matchHighlightColor.toCssRgba(),
+            highlightCurrent = currentMatchHighlightColor.toCssRgba(),
+            fontSizePx = fontSize.markdownSp.toInt(),
+            lineHeight = 1.6f,
+            fontFamilyCss = fontFamilyCss,
+        )
+    }
+
+    LaunchedEffect(documentContent, currentUri, htmlMode) {
+        if (!htmlMode) {
+            htmlPage = null
+            return@LaunchedEffect
+        }
+        val content = documentContent ?: return@LaunchedEffect
+        val saved = savedProgress
+        val fraction = if (saved != null && saved.maxValue > 0) {
+            (saved.position.toFloat() / saved.maxValue).coerceIn(0f, 1f)
+        } else 0f
+        val (body, imageUris) = htmlRenderRepository.prepareBody(content, currentUri)
+        htmlPage = htmlRenderRepository.buildDocument(body, htmlThemeVars, fraction) to imageUris
+    }
+
+    // 主题/字号/阅读主题切换：CSS 变量热更新，不 reload、滚动位置保持（spec: 主题即时切换）
+    LaunchedEffect(htmlThemeVars, htmlPage) {
+        if (htmlMode && htmlPage != null) htmlController.applyTheme(htmlThemeVars.toJson())
+    }
+
+    // 页内搜索：输入防抖后下发 JS（spec: 搜索与遍历 / 关闭清除高亮）
+    LaunchedEffect(searchQuery, htmlMode, htmlPage) {
+        if (!htmlMode || htmlPage == null) return@LaunchedEffect
+        delay(300)
+        if (searchQuery.isBlank()) htmlController.clearSearch() else htmlController.search(searchQuery)
+    }
+
+    // 进度保存：JS 上报 → 600ms 防抖落库（与原生节奏一致）
+    LaunchedEffect(Unit) {
+        var saveJob: Job? = null
+        htmlController.onScrollChange = { position, maxValue ->
+            if (maxValue > 0) {
+                saveJob?.cancel()
+                saveJob = scope.launch {
+                    delay(600)
+                    markdownViewModel.saveReadingProgress(position, maxValue)
+                }
+            }
+        }
+        htmlController.onImageClick = { url -> htmlImageUrl = url }
     }
 
     // --- 导出长图（离屏 Compose 渲染，MD/TXT 统一）---
@@ -442,6 +534,27 @@ fun ViewerScreen(
                                 ) {
                                     if (uiState is MarkdownUiState.Success) {
                                         DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    if (renderMode == RenderMode.HTML) "切换为原生渲染"
+                                                    else "切换为 HTML 渲染"
+                                                )
+                                            },
+                                            onClick = {
+                                                menuExpanded = false
+                                                themeViewModel.setRenderMode(
+                                                    if (renderMode == RenderMode.HTML) RenderMode.NATIVE
+                                                    else RenderMode.HTML
+                                                )
+                                            },
+                                            leadingIcon = {
+                                                Icon(
+                                                    imageVector = AppIcons.Code,
+                                                    contentDescription = null
+                                                )
+                                            }
+                                        )
+                                        DropdownMenuItem(
                                             text = { Text(if (showRawSource) "查看渲染" else "查看源码") },
                                             onClick = {
                                                 menuExpanded = false
@@ -478,6 +591,8 @@ fun ViewerScreen(
                                                 menuExpanded = false
                                                 requestExportAsImage()
                                             },
+                                            // HTML 模式下长图导出为原生专属能力（spec: 降级明示）
+                                            enabled = !htmlMode,
                                             leadingIcon = {
                                                 Icon(imageVector = AppIcons.FloppyDisk, contentDescription = null)
                                             }
@@ -551,41 +666,47 @@ fun ViewerScreen(
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             keyboardActions = KeyboardActions(
                                 onSearch = {
-                                    if (matches.isNotEmpty()) {
-                                        val next = (currentMatchIndex + 1) % matches.size
-                                        currentMatchIndex = next
-                                        jumpToMatch(next)
+                                    if (searchTotal > 0) {
+                                        val next = (searchCurrent + 1) % searchTotal
+                                        if (htmlMode) htmlController.gotoMatch(next) else {
+                                            currentMatchIndex = next
+                                            jumpToMatch(next)
+                                        }
                                     }
                                 }
                             ),
                         )
                         Text(
-                            text = if (matches.isEmpty()) "0/0" else "${currentMatchIndex + 1}/${matches.size}",
+                            text = if (searchTotal == 0) "0/0" else "${searchCurrent + 1}/$searchTotal",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 8.dp),
                         )
                         IconButton(
                             onClick = {
-                                if (matches.isNotEmpty()) {
-                                    val prev = (currentMatchIndex - 1 + matches.size) % matches.size
-                                    currentMatchIndex = prev
-                                    jumpToMatch(prev)
+                                if (searchTotal > 0) {
+                                    val prev = (searchCurrent - 1 + searchTotal) % searchTotal
+                                    if (htmlMode) htmlController.gotoMatch(prev) else {
+                                        currentMatchIndex = prev
+                                        jumpToMatch(prev)
+                                    }
                                 }
                             },
-                            enabled = matches.isNotEmpty(),
+                            enabled = searchTotal > 0,
                         ) {
                             Icon(AppIcons.CaretUp, contentDescription = "上一个")
                         }
                         IconButton(
                             onClick = {
-                                if (matches.isNotEmpty()) {
-                                    val next = (currentMatchIndex + 1) % matches.size
-                                    currentMatchIndex = next
-                                    jumpToMatch(next)
+                                if (searchTotal > 0) {
+                                    val next = (searchCurrent + 1) % searchTotal
+                                    if (htmlMode) htmlController.gotoMatch(next) else {
+                                        currentMatchIndex = next
+                                        jumpToMatch(next)
+                                    }
                                 }
                             },
-                            enabled = matches.isNotEmpty(),
+                            enabled = searchTotal > 0,
                         ) {
                             Icon(AppIcons.CaretDown, contentDescription = "下一个")
                         }
@@ -674,6 +795,36 @@ fun ViewerScreen(
                                     fontFamily = FontFamily.Monospace,
                                     color = readingColors.onBackground,
                                     style = MaterialTheme.typography.bodyMedium,
+                                )
+                            }
+                        }
+                    } else if (htmlMode) {
+                        // HTML 渲染模式：WebView 路径（生成完成后加载）
+                        val page = htmlPage
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(readingColors.background)
+                        ) {
+                            if (page != null) {
+                                key(webviewGeneration) {
+                                    HtmlWebViewContent(
+                                        html = page.first,
+                                        imageUris = page.second,
+                                        controller = htmlController,
+                                        backgroundColor = backgroundColor,
+                                        onRenderCrash = {
+                                            webviewGeneration++
+                                            scope.launch {
+                                                snackbarHostState.showSnackbar("渲染进程异常，已重新加载")
+                                            }
+                                        },
+                                    )
+                                }
+                            } else {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.align(Alignment.Center),
+                                    color = MaterialTheme.colorScheme.primary,
                                 )
                             }
                         }
@@ -874,6 +1025,10 @@ fun ViewerScreen(
                                 .fillMaxWidth()
                                 .clickable {
                                     showTocSheet = false
+                                    if (htmlMode) {
+                                        htmlController.gotoHeading(heading.index)
+                                        return@clickable
+                                    }
                                     val nodes = lazyNodes
                                     if (nodes != null) {
                                         scope.launch {
@@ -934,5 +1089,24 @@ fun ViewerScreen(
                 onDismiss = { showSettingsSheet = false },
             )
         }
+
+        // HTML 模式图片全屏缩放（复用原生查看器，coil 直读真实 URI）
+        htmlImageUrl?.let { url ->
+            ImageViewerDialog(
+                imageUrl = url,
+                onDismiss = { htmlImageUrl = null },
+            )
+        }
     }
+}
+
+/** Compose Color → CSS #RRGGBBAA（搜索高亮两档色）。 */
+private fun Color.toCssRgba(): String {
+    val argb = toArgb()
+    return "#%02X%02X%02X%02X".format(
+        (argb shr 16) and 0xFF,
+        (argb shr 8) and 0xFF,
+        argb and 0xFF,
+        (argb shr 24) and 0xFF,
+    )
 }

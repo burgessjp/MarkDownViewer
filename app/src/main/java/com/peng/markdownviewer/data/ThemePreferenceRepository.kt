@@ -25,6 +25,12 @@ enum class AppFont(val displayName: String) {
     MONOSPACE("等宽")
 }
 
+/** 文档渲染方式：原生 Compose（默认）/ HTML(WebView+KaTeX)。全局设置，非 per-document。 */
+enum class RenderMode(val label: String) {
+    NATIVE("原生"),
+    HTML("HTML")
+}
+
 class ThemePreferenceRepository(private val context: Context) {
 
     private val themeKey = stringPreferencesKey("theme_mode")
@@ -91,6 +97,24 @@ class ThemePreferenceRepository(private val context: Context) {
     suspend fun setReadingTheme(theme: ReadingTheme) {
         context.dataStore.edit { prefs ->
             prefs[readingThemeKey] = theme.name
+        }
+    }
+
+    // --- 渲染方式（全局，add-html-render-mode）---
+
+    private val renderModeKey = stringPreferencesKey("render_mode")
+
+    val renderMode: Flow<RenderMode> = context.dataStore.data.map { prefs ->
+        try {
+            RenderMode.valueOf(prefs[renderModeKey] ?: "NATIVE")
+        } catch (_: IllegalArgumentException) {
+            RenderMode.NATIVE
+        }
+    }
+
+    suspend fun setRenderMode(mode: RenderMode) {
+        context.dataStore.edit { prefs ->
+            prefs[renderModeKey] = mode.name
         }
     }
 }

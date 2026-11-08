@@ -1169,11 +1169,9 @@ fun ViewerScreen(
         // 阅读设置
         if (showSettingsSheet) {
             ReadingSettingsSheet(
-                themeMode = themeMode,
                 fontSize = fontSize,
                 appFont = appFont,
                 readingTheme = readingTheme,
-                onThemeModeChange = { themeViewModel.setThemeMode(it) },
                 onFontSizeChange = { themeViewModel.setFontSize(it) },
                 onFontChange = { themeViewModel.setAppFont(it) },
                 onReadingThemeChange = { themeViewModel.setReadingTheme(it) },

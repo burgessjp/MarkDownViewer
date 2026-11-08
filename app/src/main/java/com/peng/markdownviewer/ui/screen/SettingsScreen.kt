@@ -1,23 +1,21 @@
 package com.peng.markdownviewer.ui.screen
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
@@ -35,22 +33,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.peng.markdownviewer.BuildConfig
-import com.peng.markdownviewer.data.AppFont
-import com.peng.markdownviewer.data.FontSize
 import com.peng.markdownviewer.data.RenderMode
-import com.peng.markdownviewer.data.ThemeMode
 import com.peng.markdownviewer.ui.component.FontSelectionRow
 import com.peng.markdownviewer.ui.component.FontSizeSlider
 import com.peng.markdownviewer.ui.component.ThemeModeSelector
+import com.peng.markdownviewer.ui.component.inkSegmentedColors
 import com.peng.markdownviewer.ui.icon.AppIcons
 import com.peng.markdownviewer.ui.theme.brandTitle
-import com.peng.markdownviewer.ui.theme.fontFamily
 import com.peng.markdownviewer.viewmodel.ThemeViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -70,8 +64,8 @@ fun SettingsScreen(
     if (showClearAllDialog) {
         AlertDialog(
             onDismissRequest = { showClearAllDialog = false },
-            title = { Text("清空全部文档") },
-            text = { Text("将删除文档库中所有记录，此操作不可撤销。") },
+            title = { Text("清空文档") },
+            text = { Text("删除全部文档记录？不可撤销。") },
             confirmButton = {
                 TextButton(onClick = {
                     onDeleteAll()
@@ -109,150 +103,76 @@ fun SettingsScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(paddingValues)
-                .padding(horizontal = 16.dp)
+                .padding(paddingValues),
         ) {
-            // === Appearance ===
             SettingsSectionHeader("外观")
+            SettingsGroupCard {
+                SettingsRow(label = "主题") {
+                    ThemeModeSelector(
+                        themeMode = themeMode,
+                        onThemeModeChange = { themeViewModel.setThemeMode(it) },
+                    )
+                }
+            }
 
-            Text(
-                text = "主题",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-            ThemeModeSelector(
-                themeMode = themeMode,
-                onThemeModeChange = { themeViewModel.setThemeMode(it) },
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // === Typography ===
             SettingsSectionHeader("排版")
+            SettingsGroupCard {
+                SettingsRow(label = "字体") {
+                    FontSelectionRow(appFont = appFont, onFontChange = { themeViewModel.setAppFont(it) })
+                }
+                RowDivider()
+                SettingsRow(label = "字号") {
+                    FontSizeSlider(fontSize = fontSize, onFontSizeChange = { themeViewModel.setFontSize(it) })
+                }
+            }
 
-            FontPreviewCard(appFont = appFont, fontSize = fontSize)
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant,
-                modifier = Modifier.padding(vertical = 12.dp),
-            )
-
-            FontSizeSlider(
-                fontSize = fontSize,
-                onFontSizeChange = { themeViewModel.setFontSize(it) }
-            )
-
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant,
-                modifier = Modifier.padding(vertical = 12.dp),
-            )
-
-            FontSelectionRow(
-                appFont = appFont,
-                onFontChange = { themeViewModel.setAppFont(it) }
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // === Rendering ===
             SettingsSectionHeader("渲染")
+            SettingsGroupCard {
+                SettingsRow(label = "渲染方式") {
+                    SingleChoiceSegmentedButtonRow {
+                        RenderMode.entries.forEachIndexed { index, mode ->
+                            SegmentedButton(
+                                selected = mode == renderMode,
+                                onClick = { themeViewModel.setRenderMode(mode) },
+                                shape = SegmentedButtonDefaults.itemShape(index = index, count = RenderMode.entries.size),
+                                colors = inkSegmentedColors(),
+                            ) { Text(mode.label) }
+                        }
+                    }
+                }
+            }
 
-            RenderModeSelector(
-                renderMode = renderMode,
-                onRenderModeChange = { themeViewModel.setRenderMode(it) },
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // === Data ===
-            SettingsSectionHeader("数据")
-
-            ListItem(
-                headlineContent = {
-                    Text("清空全部文档", color = MaterialTheme.colorScheme.error)
-                },
-                leadingContent = {
-                    Icon(
-                        imageVector = AppIcons.Trash,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.error,
-                    )
-                },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                modifier = Modifier.clickable { showClearAllDialog = true },
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // === About ===
-            SettingsSectionHeader("关于")
-
-            ListItem(
-                headlineContent = { Text("开源许可") },
-                supportingContent = { Text("查看第三方库与许可协议") },
-                leadingContent = {
-                    Icon(
-                        imageVector = AppIcons.Scale,
-                        contentDescription = null,
-                    )
-                },
-                trailingContent = {
-                    Icon(
-                        imageVector = AppIcons.CaretRight,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                modifier = Modifier.clickable { onNavigateToLicenses() },
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
+            SettingsSectionHeader("通用")
+            SettingsGroupCard {
+                SettingsRow(
+                    label = "清空文档",
+                    labelColor = MaterialTheme.colorScheme.error,
+                    onClick = { showClearAllDialog = true },
+                )
+                RowDivider()
+                SettingsRow(
+                    label = "开源许可",
+                    onClick = onNavigateToLicenses,
+                    trailing = {
+                        Icon(
+                            imageVector = AppIcons.CaretRight,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    },
+                )
+            }
 
             Text(
-                text = "Markdown Viewer · v${BuildConfig.VERSION_NAME}",
-                style = MaterialTheme.typography.bodySmall,
+                text = "v${BuildConfig.VERSION_NAME}",
+                style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 24.dp),
                 textAlign = TextAlign.Center,
             )
-
-            Spacer(modifier = Modifier.height(32.dp))
         }
-    }
-}
-
-@Composable
-private fun RenderModeSelector(
-    renderMode: RenderMode,
-    onRenderModeChange: (RenderMode) -> Unit,
-) {
-    Column(modifier = Modifier.padding(vertical = 8.dp)) {
-        Text(
-            text = "文档渲染方式",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            RenderMode.entries.forEachIndexed { index, mode ->
-                SegmentedButton(
-                    selected = mode == renderMode,
-                    onClick = { onRenderModeChange(mode) },
-                    shape = SegmentedButtonDefaults.itemShape(index = index, count = RenderMode.entries.size),
-                ) { Text(mode.label) }
-            }
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = "HTML 模式支持数学公式与内嵌 HTML。行内公式请写作 \$E=mc^2\$（内容不含空格），" +
-                "避免价格类美元符号被误判；块级公式用 \$\$。切换后重新打开文档生效。",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
     }
 }
 
@@ -260,43 +180,57 @@ private fun RenderModeSelector(
 private fun SettingsSectionHeader(title: String) {
     Text(
         text = title,
-        style = MaterialTheme.typography.labelLarge,
+        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.5.sp),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 4.dp, bottom = 8.dp),
+        modifier = Modifier.padding(start = 20.dp, top = 24.dp, bottom = 8.dp),
     )
 }
 
 @Composable
-private fun FontPreviewCard(appFont: AppFont, fontSize: FontSize) {
-    val fontFamily = appFont.fontFamily
-    val fontLabel = appFont.displayName + " · " + fontSize.label
-
-    Column(modifier = Modifier.padding(vertical = 8.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "预览",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                letterSpacing = 2.sp
-            )
-            Text(
-                text = fontLabel,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = "风急天高猿啸哀，\n渚清沙白鸟飞回。",
-            style = MaterialTheme.typography.bodyLarge.copy(
-                fontFamily = fontFamily,
-                fontSize = fontSize.plainTextSp.sp
-            ),
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
-        )
+private fun SettingsGroupCard(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    androidx.compose.material3.Surface(
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp),
+    ) {
+        Column(content = content)
     }
+}
+
+@Composable
+private fun SettingsRow(
+    label: String,
+    labelColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface,
+    onClick: (() -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    content: (@Composable () -> Unit)? = null,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .heightIn(min = 52.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            color = labelColor,
+            modifier = Modifier.weight(1f),
+        )
+        content?.invoke()
+        trailing?.invoke()
+    }
+}
+
+@Composable
+private fun RowDivider() {
+    HorizontalDivider(
+        color = MaterialTheme.colorScheme.outlineVariant,
+        modifier = Modifier.padding(start = 16.dp),
+    )
 }

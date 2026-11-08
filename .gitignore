@@ -17,3 +17,4 @@ keystore/
 # 开发草稿 / AI 工作流产物（不随开源仓库发布）
 docs/superpowers/
 openspec/
+design/

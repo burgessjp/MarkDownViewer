@@ -4,53 +4,53 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
-// 纸感配色（spec: docs/superpowers/specs/2026-11-07-paper-design-system-design.md）：
-// 暖纸底 + 墨色文字 + 单一墨蓝强调；tertiary 暖金留给收藏星标。
+// 冷白/石墨配色（spec: docs/superpowers/specs/2026-11-08-ui-reduction-design.md）：
+// 冷白底 + 墨色文字 + 单一墨蓝强调（蓝只做主行动与状态色）；tertiary 暖金留给收藏星标。
 
-// --- 浅色「纸」 ---
-private val Paper = Color(0xFFFAF7F2)
-private val PaperLowest = Color(0xFFFDFCF9)
-private val PaperSunken = Color(0xFFF4F0E8)
-private val PaperContainer = Color(0xFFEFEAE0)
-private val PaperContainerHigh = Color(0xFFEAE4D8)
-private val PaperContainerHighest = Color(0xFFE4DED1)
-private val Ink = Color(0xFF2B2620)
-private val InkSecondary = Color(0xFF6E675C)
-private val Hairline = Color(0xFFE5DFD3)
-private val InkOutline = Color(0xFFA9A195)
+// --- 浅色「冷白」 ---
+private val Paper = Color(0xFFFAFAFA)
+private val PaperLowest = Color(0xFFFFFFFF)
+private val PaperSunken = Color(0xFFF4F4F5)
+private val PaperContainer = Color(0xFFF0F0F2)
+private val PaperContainerHigh = Color(0xFFEBEBEE)
+private val PaperContainerHighest = Color(0xFFE4E4E7)
+private val Ink = Color(0xFF18181B)
+private val InkSecondary = Color(0xFF71717A)
+private val Hairline = Color(0xFFE4E4E7)
+private val InkOutline = Color(0xFFA1A1AA)
 private val InkBlue = Color(0xFF3A6EA5)
 private val OnInkBlue = Color(0xFFFDFCF9)
 private val InkBlueSubtle = Color(0xFFE3EAF2)
 private val OnInkBlueSubtle = Color(0xFF1E3A5C)
-private val PaperSecondaryContainer = Color(0xFFE7E2D6)
+private val PaperSecondaryContainer = Color(0xFFE4E4E7)
 private val OnPaperSecondaryContainer = Color(0xFF26221C)
-private val PaperRed = Color(0xFFA5423A)
-private val PaperRedContainer = Color(0xFFF2DDD8)
+private val PaperRed = Color(0xFFC0453E)
+private val PaperRedContainer = Color(0xFFF6DEDC)
 private val OnPaperRedContainer = Color(0xFF4A1410)
-private val PaperGold = Color(0xFFA87B2E)
+private val PaperGold = Color(0xFFB8892F)
 private val PaperGoldContainer = Color(0xFFF2E7CF)
 private val OnPaperGoldContainer = Color(0xFF3E2E0F)
 
-// --- 深色「夜纸」 ---
-private val NightPaper = Color(0xFF1B1916)
-private val NightLowest = Color(0xFF161310)
-private val NightSunken = Color(0xFF24211C)
-private val NightContainer = Color(0xFF2A2620)
-private val NightContainerHigh = Color(0xFF312D26)
-private val NightContainerHighest = Color(0xFF3A352D)
-private val NightInk = Color(0xFFE8E2D6)
-private val NightInkSecondary = Color(0xFFA39C8F)
-private val NightHairline = Color(0xFF33302A)
-private val NightOutline = Color(0xFF857F72)
+// --- 深色「石墨」 ---
+private val NightPaper = Color(0xFF131316)
+private val NightLowest = Color(0xFF17171A)
+private val NightSunken = Color(0xFF212125)
+private val NightContainer = Color(0xFF1F1F23)
+private val NightContainerHigh = Color(0xFF232327)
+private val NightContainerHighest = Color(0xFF27272C)
+private val NightInk = Color(0xFFE9E9EC)
+private val NightInkSecondary = Color(0xFF8E8E96)
+private val NightHairline = Color(0xFF27272C)
+private val NightOutline = Color(0xFF52525B)
 private val NightBlue = Color(0xFF7FA8D9)
-private val OnNightBlue = Color(0xFF12253C)
+private val OnNightBlue = Color(0xFF10151C)
 private val NightBlueSubtle = Color(0xFF2A3542)
 private val OnNightBlueSubtle = Color(0xFFD6E3F6)
-private val NightSecondaryContainer = Color(0xFF33302A)
-private val OnNightSecondaryContainer = Color(0xFFE7E2D6)
-private val NightRed = Color(0xFFE08B84)
-private val NightRedContainer = Color(0xFF5A2A25)
-private val OnNightRedContainer = Color(0xFFF6DDD8)
+private val NightSecondaryContainer = Color(0xFF27272C)
+private val OnNightSecondaryContainer = Color(0xFFE9E9EC)
+private val NightRed = Color(0xFFE5484D)
+private val NightRedContainer = Color(0xFF4A1D20)
+private val OnNightRedContainer = Color(0xFFF6D9DA)
 private val NightGold = Color(0xFFC9A35C)
 private val NightGoldContainer = Color(0xFF4A3A1E)
 private val OnNightGoldContainer = Color(0xFFE8D5AC)
@@ -83,7 +83,7 @@ val LightColorScheme = lightColorScheme(
     surfaceContainer = PaperContainer,
     surfaceContainerHigh = PaperContainerHigh,
     surfaceContainerHighest = PaperContainerHighest,
-    inverseSurface = Color(0xFF33302A),
+    inverseSurface = Color(0xFF1B1B1E),
     inverseOnSurface = Paper,
     inversePrimary = NightBlue,
     outline = InkOutline,

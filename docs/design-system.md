@@ -67,15 +67,14 @@ M3 标准 spec 值，`appTypography(fontFamily)` 随全局字体设置。专用�
 |---|---|
 | 顶栏 | containerColor = background（滚动不变色）；brandTitle 标题；动作仅 ⋮；`enterAlwaysScrollBehavior` 且**必须**挂到 TopAppBar（孤儿 nestedScroll 连接会吞手势——2026-11 滚动回归根因） |
 | FAB | 56dp，primary 底 / onPrimary 图标，M3 默认形状；空库态隐藏；列表尾 padding ≥88dp |
-| 文字页签 | 选中 = onSurface 文字 + 2dp primary 下划线；未选中 onSurfaceVariant；`width(IntrinsicSize.Max)`（Min 会把 CJK 挤成单字换行）；`Role.Tab` |
-| 文件夹 pill | hairline 描边 + folder 14dp 图标 + 名；多文件夹横滑，「＋ 文件夹」收末位 |
-| 书签行 | 3dp primary 竖线 · 标题 bodyLarge · 相对时间 bodySmall · 百分比 titleMedium(primary) · 底部 1.5dp 进度线（track hairline / progress primary）。零文字标签 |
-| 文档行 | 标题 titleMedium + 相对时间 bodySmall，约 60dp 行高，hairline 分隔（start 缩进 16dp 对齐标题）。无图标/摘要/大小；**搜索态**恢复摘要行（FTS 命中高亮） |
+| 筛选行 | 统一页签语言：全部/收藏 选中 = onSurface + 2dp primary 下划线（`width(IntrinsicSize.Max)`——Min 会把 CJK 挤成单字换行；`Role.Tab`）；文件夹入口 = FolderTab（folder 13dp 图标 + 名，无选中态）；「＋」= 行尾 36dp 圆形图标钮（contentDescription「添加文件夹」）；整行横滑 |
+| 书签行 | **并入列表首行**（搜索态隐藏）：3dp primary 竖线 · 标题 bodyLarge · 相对时间 bodySmall · 百分比 titleMedium(primary)。无进度线（百分比已自述）；浏览态列表不再重复渲染该书签文档 |
+| 文档行 | 标题 bodyLarge Medium + 相对时间 bodySmall（标题下方），vertical 14dp，**无分隔线**（纯间距分层）。无图标/摘要/大小；**搜索态**恢复摘要行（FTS 命中高亮） |
 | 收藏星 | 常驻：已收藏 tertiary 实心，未收藏描边灰 |
 | 多选顶栏 | ✕ + N + 全选/收藏/分享/删除五动作；行首 22dp 圆形选择圈（14dp check），选中 primary 实心 |
 | 溢出底单 | ModalBottomSheet：排序项 54dp 行（选中 = primary + SemiBold + Check）→ divider → 设置行（CaretRight） |
 | 空库态 | 64dp hairline 圆圈（内 + 图标 onSurfaceVariant）+ 蓝底「打开文件」按钮，零引导文案 |
-| 搜索框 | surfaceContainerLow 底 · 12dp 圆角 · 42dp 高 · placeholder「搜索」 |
+| 搜索框 | surfaceContainerLow 底 · 12dp 圆角 · 42dp 高 · placeholder「搜索」；**位于列表首项**（书签、分组头随其后） |
 
 ### 设置 SettingsScreen
 

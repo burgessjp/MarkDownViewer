@@ -300,14 +300,6 @@ fun LibraryScreen(
         ) {
             if (!selectionMode) {
                 item {
-                    lastReading?.let { doc ->
-                        ContinueReadingRow(
-                            document = doc,
-                            onClick = { onOpenRecord(doc) },
-                        )
-                    }
-                }
-                item {
                     SearchAndFilters(
                         searchQuery = searchQuery,
                         onSearchChange = { libraryViewModel.setSearchQuery(it) },
@@ -317,6 +309,15 @@ fun LibraryScreen(
                         onAddFolder = { treeLauncher.launch(null) },
                         onFolderClick = { folderDetail = it },
                     )
+                }
+                // 书签并入列表首行（搜索态隐藏，书签属浏览态内容）
+                item {
+                    lastReading?.takeIf { searchQuery.isBlank() }?.let { doc ->
+                        ContinueReadingRow(
+                            document = doc,
+                            onClick = { onOpenRecord(doc) },
+                        )
+                    }
                 }
             }
 
@@ -341,9 +342,16 @@ fun LibraryScreen(
                 }
             }
 
+            // 书签已并入列表首行，浏览态不再重复渲染同一文档
+            val renderDocs = if (searchQuery.isBlank()) {
+                documents.filterNot { it.document.id == lastReading?.id }
+            } else {
+                documents
+            }
+
             if (sortMode == SortMode.TIME) {
                 val now = System.currentTimeMillis()
-                val grouped = groupByDate(documents.map { it.document.timestamp }, now)
+                val grouped = groupByDate(renderDocs.map { it.document.timestamp }, now)
                 grouped.forEach { group ->
                     item(key = "header_${group.bucket}") {
                         Text(
@@ -354,7 +362,7 @@ fun LibraryScreen(
                         )
                     }
                     val bucketTimestamps = group.timestamps.toSet()
-                    val bucketDocs = documents.filter { it.document.timestamp in bucketTimestamps }
+                    val bucketDocs = renderDocs.filter { it.document.timestamp in bucketTimestamps }
                     items(
                         items = bucketDocs,
                         key = { "doc_${it.document.id}" },
@@ -381,7 +389,7 @@ fun LibraryScreen(
                 }
             } else {
                 items(
-                    items = documents,
+                    items = renderDocs,
                     key = { "doc_${it.document.id}" },
                 ) { match ->
                     DocumentRow(
@@ -560,96 +568,88 @@ private fun DocumentRow(
 ) {
     val record = match.document
 
-    Column(
-        modifier = Modifier.fillMaxWidth(),
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            if (selectionMode) {
-                // 选择指示：已选实心对勾，未选空心圆
-                Box(
-                    modifier = Modifier
-                        .size(22.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (selected) MaterialTheme.colorScheme.primary
-                            else Color.Transparent
-                        )
-                        .border(
-                            BorderStroke(
-                                1.5.dp,
-                                if (selected) Color.Transparent
-                                else MaterialTheme.colorScheme.onSurfaceVariant
-                            ),
-                            CircleShape,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    if (selected) {
-                        Icon(
-                            AppIcons.Check,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(14.dp),
-                        )
-                    }
-                }
-            }
-
-            Column(modifier = Modifier.weight(1f).padding(start = if (selectionMode) 12.dp else 0.dp)) {
-                Text(
-                    text = record.fileName,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-
-                // 搜索命中摘要（砍装饰性预览，保功能性摘要）
-                match.snippet?.let { snippet ->
-                    Text(
-                        text = highlightSnippet(snippet),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 2.dp),
+        if (selectionMode) {
+            // 选择指示：已选实心对勾，未选空心圆
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(
+                        if (selected) MaterialTheme.colorScheme.primary
+                        else Color.Transparent
                     )
-                }
-
-                Text(
-                    text = DateUtils.getRelativeTimeSpanString(
-                        record.timestamp, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS,
-                    ).toString(),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
-
-            if (!selectionMode) {
-                IconButton(
-                    onClick = onToggleFavorite,
-                    modifier = Modifier.align(Alignment.Top),
-                ) {
+                    .border(
+                        BorderStroke(
+                            1.5.dp,
+                            if (selected) Color.Transparent
+                            else MaterialTheme.colorScheme.onSurfaceVariant
+                        ),
+                        CircleShape,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (selected) {
                     Icon(
-                        imageVector = if (record.isFavorited) AppIcons.Star else AppIcons.StarBorder,
-                        contentDescription = if (record.isFavorited) "取消收藏" else "收藏",
-                        tint = if (record.isFavorited) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
+                        AppIcons.Check,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                        modifier = Modifier.size(14.dp),
                     )
                 }
             }
         }
-        HorizontalDivider(
-            modifier = Modifier.padding(start = 16.dp),
-            color = MaterialTheme.colorScheme.outlineVariant,
-        )
+
+        Column(modifier = Modifier.weight(1f).padding(start = if (selectionMode) 12.dp else 0.dp)) {
+            Text(
+                text = record.fileName,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+
+            // 搜索命中摘要（砍装饰性预览，保功能性摘要）
+            match.snippet?.let { snippet ->
+                Text(
+                    text = highlightSnippet(snippet),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+
+            Text(
+                text = DateUtils.getRelativeTimeSpanString(
+                    record.timestamp, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS,
+                ).toString(),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+
+        if (!selectionMode) {
+            IconButton(
+                onClick = onToggleFavorite,
+                modifier = Modifier.align(Alignment.Top),
+            ) {
+                Icon(
+                    imageVector = if (record.isFavorited) AppIcons.Star else AppIcons.StarBorder,
+                    contentDescription = if (record.isFavorited) "取消收藏" else "收藏",
+                    tint = if (record.isFavorited) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
     }
 }
 
@@ -659,48 +659,40 @@ private fun LibraryFileRow(
     match: LibraryFileMatch,
     onClick: () -> Unit,
 ) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = match.file.displayName,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (match.snippet != null) {
                 Text(
-                    text = match.file.displayName,
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 1,
+                    text = highlightSnippet(match.snippet),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
                 )
-                if (match.snippet != null) {
-                    Text(
-                        text = highlightSnippet(match.snippet),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                } else if (match.file.preview.isNotBlank()) {
-                    Text(
-                        text = match.file.preview,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
+            } else if (match.file.preview.isNotBlank()) {
+                Text(
+                    text = match.file.preview,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
             }
         }
-        HorizontalDivider(
-            modifier = Modifier.padding(start = 16.dp),
-            color = MaterialTheme.colorScheme.outlineVariant,
-        )
     }
 }
 
@@ -728,7 +720,7 @@ private fun highlightSnippet(snippet: String): AnnotatedString {
     }
 }
 
-/** 首行书签：accent 竖线 + 文件名 + 相对时间 + 百分比 + 底部进度线，无文字标签。 */
+/** 首行书签：accent 竖线 + 文件名 + 相对时间 + 百分比，并入列表首行（搜索态隐藏）。 */
 @Composable
 private fun ContinueReadingRow(
     document: HistoryEntity,
@@ -742,60 +734,41 @@ private fun ContinueReadingRow(
         document.timestamp, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS,
     ).toString()
 
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(3.dp, 30.dp)
-                    .background(accent, RoundedCornerShape(2.dp)),
-            )
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 12.dp),
-            ) {
-                Text(
-                    text = document.fileName,
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    text = timeStr,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
-            Text(
-                text = "${(progress * 100).toInt()}%",
-                style = MaterialTheme.typography.titleMedium,
-                color = accent,
-            )
-        }
         Box(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp)
-                .height(1.5.dp)
-                .background(MaterialTheme.colorScheme.outlineVariant),
+                .size(3.dp, 30.dp)
+                .background(accent, RoundedCornerShape(2.dp)),
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 12.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(progress)
-                    .height(1.5.dp)
-                    .background(accent),
+            Text(
+                text = document.fileName,
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = timeStr,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp),
             )
         }
+        Text(
+            text = "${(progress * 100).toInt()}%",
+            style = MaterialTheme.typography.titleMedium,
+            color = accent,
+        )
     }
 }
 
@@ -849,10 +822,24 @@ private fun SearchAndFilters(
             }
             Spacer(modifier = Modifier.width(20.dp))
             folders.forEach { folder ->
-                FolderPill(folder.displayName, AppIcons.FolderOpen) { onFolderClick(folder) }
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(16.dp))
+                FolderTab(folder.displayName, AppIcons.FolderOpen) { onFolderClick(folder) }
             }
-            FolderPill("文件夹", AppIcons.Plus) { onAddFolder() }
+            Spacer(modifier = Modifier.width(16.dp))
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onAddFolder, role = Role.Button),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = AppIcons.Plus,
+                    contentDescription = "添加文件夹",
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
         }
     }
 }
@@ -886,26 +873,26 @@ private fun ScopeTab(label: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
+/** 文件夹入口：与 ScopeTab 同语言（入口非筛选位，无选中态）。 */
 @Composable
-private fun FolderPill(text: String, icon: ImageVector, onClick: () -> Unit) {
+private fun FolderTab(text: String, icon: ImageVector, onClick: () -> Unit) {
     Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(99.dp))
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(99.dp))
-            .clickable(onClick = onClick, role = Role.Button)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick, role = Role.Button)
+            .padding(vertical = 6.dp),
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(14.dp),
+            modifier = Modifier.size(13.dp),
         )
         Spacer(modifier = Modifier.width(5.dp))
         Text(
             text = text,
-            style = MaterialTheme.typography.labelMedium,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }

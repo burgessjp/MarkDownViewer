@@ -30,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -63,8 +64,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -204,16 +207,22 @@ fun LibraryScreen(
 
     val topBarBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
+    // 是否激活了任何筛选：区分"库真空"与"筛选无结果"
+    val hasActiveFilter = showFavoritesOnly || searchQuery.isNotBlank()
+    val isLibraryEmpty = documents.isEmpty() && !hasActiveFilter
+
     Scaffold(
         modifier = Modifier.nestedScroll(topBarBehavior.nestedScrollConnection),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = onOpenFile,
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-            ) {
-                Icon(AppIcons.Plus, contentDescription = "打开文件")
+            if (!isLibraryEmpty) {
+                FloatingActionButton(
+                    onClick = onOpenFile,
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ) {
+                    Icon(AppIcons.Plus, contentDescription = "打开文件")
+                }
             }
         },
         topBar = {
@@ -276,10 +285,6 @@ fun LibraryScreen(
             }
         },
     ) { paddingValues ->
-        // 是否激活了任何筛选：区分"库真空"与"筛选无结果"
-        val hasActiveFilter = showFavoritesOnly || searchQuery.isNotBlank()
-        val isLibraryEmpty = documents.isEmpty() && !hasActiveFilter
-
         if (isLibraryEmpty) {
             Box(
                 modifier = Modifier
@@ -545,6 +550,7 @@ private fun DocumentRow(
                 Text(
                     text = record.fileName,
                     style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -802,7 +808,7 @@ private fun ScopeTab(label: String, selected: Boolean, onClick: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
             .width(IntrinsicSize.Min)
-            .clickable(onClick = onClick)
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
             .padding(top = 2.dp),
     ) {
         Text(
@@ -826,12 +832,12 @@ private fun ScopeTab(label: String, selected: Boolean, onClick: () -> Unit) {
 }
 
 @Composable
-private fun FolderPill(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+private fun FolderPill(text: String, icon: ImageVector, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(99.dp))
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(99.dp))
-            .clickable(onClick = onClick)
+            .clickable(onClick = onClick, role = Role.Button)
             .padding(horizontal = 12.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

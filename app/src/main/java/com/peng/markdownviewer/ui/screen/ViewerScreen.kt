@@ -33,8 +33,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.BottomAppBar
 import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -70,6 +68,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -220,8 +219,9 @@ fun ViewerScreen(
     val lazyState = lazyParseState?.value
     val lazyNodes = (lazyState as? State.Success)?.node?.children
 
+    // 页内搜索高亮：蓝 = 状态（四色职责）；当前匹配加深透明度区分
     val matchHighlightColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)
-    val currentMatchHighlightColor = MaterialTheme.colorScheme.tertiary.copy(alpha = 0.55f)
+    val currentMatchHighlightColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.60f)
 
     fun jumpToMatch(index: Int) {
         if (htmlMode) {
@@ -579,93 +579,47 @@ fun ViewerScreen(
                                         contentDescription = "更多选项",
                                     )
                                 }
-                                DropdownMenu(
-                                    expanded = menuExpanded,
-                                    onDismissRequest = { menuExpanded = false }
-                                ) {
-                                    if (uiState is MarkdownUiState.Success) {
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(
-                                                    if (renderMode == RenderMode.HTML) "切换为原生渲染"
-                                                    else "切换为 HTML 渲染"
-                                                )
-                                            },
-                                            onClick = {
-                                                menuExpanded = false
+                                if (menuExpanded) {
+                                    val actions = buildList {
+                                        if (uiState is MarkdownUiState.Success) {
+                                            add(SheetAction(
+                                                label = if (renderMode == RenderMode.HTML) "切换为原生渲染" else "切换为 HTML 渲染",
+                                                icon = AppIcons.Code,
+                                            ) {
                                                 themeViewModel.setRenderMode(
                                                     if (renderMode == RenderMode.HTML) RenderMode.NATIVE
                                                     else RenderMode.HTML
                                                 )
-                                            },
-                                            leadingIcon = {
-                                                Icon(
-                                                    imageVector = AppIcons.Code,
-                                                    contentDescription = null
-                                                )
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text(if (showRawSource) "查看渲染" else "查看源码") },
-                                            onClick = {
-                                                menuExpanded = false
-                                                showRawSource = !showRawSource
-                                            },
-                                            leadingIcon = {
-                                                Icon(
-                                                    imageVector = if (showRawSource) AppIcons.Article else AppIcons.Code,
-                                                    contentDescription = null
-                                                )
-                                            }
-                                        )
-                                    }
-                                    if (searchable) {
-                                        DropdownMenuItem(
-                                            text = { Text("复制全文") },
-                                            onClick = {
-                                                menuExpanded = false
-                                                val content = documentContent ?: return@DropdownMenuItem
+                                            })
+                                            add(SheetAction(
+                                                label = if (showRawSource) "查看渲染" else "查看源码",
+                                                icon = if (showRawSource) AppIcons.Article else AppIcons.Code,
+                                            ) { showRawSource = !showRawSource })
+                                        }
+                                        if (searchable) {
+                                            add(SheetAction("复制全文", AppIcons.Copy) {
+                                                val content = documentContent ?: return@SheetAction
                                                 scope.launch {
                                                     clipboard.setClipEntry(
                                                         android.content.ClipData.newPlainText("content", content).toClipEntry()
                                                     )
                                                     snackbarHostState.showSnackbar("已复制到剪贴板")
                                                 }
-                                            },
-                                            leadingIcon = {
-                                                Icon(imageVector = AppIcons.Copy, contentDescription = null)
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text("导出为图片") },
-                                            onClick = {
-                                                menuExpanded = false
-                                                requestExportAsImage()
-                                            },
-                                            // HTML 模式下长图导出为原生专属能力（spec: 降级明示）
-                                            enabled = !htmlMode,
-                                            leadingIcon = {
-                                                Icon(imageVector = AppIcons.FloppyDisk, contentDescription = null)
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text("导出为 HTML") },
-                                            onClick = {
-                                                menuExpanded = false
+                                            })
+                                            add(SheetAction(
+                                                label = "导出为图片",
+                                                icon = AppIcons.FloppyDisk,
+                                                // HTML 模式下长图导出为原生专属能力（spec: 降级明示）
+                                                enabled = !htmlMode,
+                                            ) { requestExportAsImage() })
+                                            add(SheetAction("导出为 HTML", AppIcons.Code) {
                                                 markdownViewModel.exportAsHtml(
                                                     palette = readingColors.toExportPalette(),
                                                     fontSizeCss = fontSize.markdownSp,
                                                     fontFamilyCss = fontFamilyCss,
                                                 )
-                                            },
-                                            leadingIcon = {
-                                                Icon(imageVector = AppIcons.Code, contentDescription = null)
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text("导出为 PDF") },
-                                            onClick = {
-                                                menuExpanded = false
+                                            })
+                                            add(SheetAction("导出为 PDF", AppIcons.FilePdf) {
                                                 val html = markdownViewModel.buildHtml(
                                                     palette = readingColors.toExportPalette(),
                                                     fontSizeCss = fontSize.markdownSp,
@@ -675,12 +629,10 @@ fun ViewerScreen(
                                                 if (html != null && activity != null) {
                                                     PdfExporter.export(activity, html, title)
                                                 }
-                                            },
-                                            leadingIcon = {
-                                                Icon(imageVector = AppIcons.FilePdf, contentDescription = null)
-                                            }
-                                        )
+                                            })
+                                        }
                                     }
+                                    ViewerActionSheet(actions = actions, onDismiss = { menuExpanded = false })
                                 }
                             }
                         }
@@ -734,12 +686,15 @@ fun ViewerScreen(
                                 }
                             ),
                         )
-                        Text(
-                            text = if (searchTotal == 0) "0/0" else "${searchCurrent + 1}/$searchTotal",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = readingColors.onBackground.copy(alpha = 0.65f),
-                            modifier = Modifier.padding(horizontal = 8.dp),
-                        )
+                        // 空查询不显示计数（0/0 是无意义信息）
+                        if (searchQuery.isNotBlank()) {
+                            Text(
+                                text = "${searchCurrent + 1}/$searchTotal",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = readingColors.onBackground.copy(alpha = 0.65f),
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                            )
+                        }
                         IconButton(
                             onClick = {
                                 if (searchTotal > 0) {
@@ -1119,7 +1074,7 @@ fun ViewerScreen(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(8.dp))
                                 .background(
-                                    if (isActive) MaterialTheme.colorScheme.primaryContainer
+                                    if (isActive) MaterialTheme.colorScheme.surfaceContainerHigh
                                     else Color.Transparent
                                 )
                                 .clickable {
@@ -1204,4 +1159,60 @@ private fun Color.toCssRgba(): String {
         argb and 0xFF,
         (argb shr 24) and 0xFF,
     )
+}
+
+/** 底部动作单项。 */
+private data class SheetAction(
+    val label: String,
+    val icon: ImageVector,
+    val enabled: Boolean = true,
+    val onClick: () -> Unit,
+)
+
+/** 查看器底部动作单：与文档库溢出单同一语言（54dp 行、置灰禁用、无分组）。 */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ViewerActionSheet(
+    actions: List<SheetAction>,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 24.dp),
+        ) {
+            actions.forEach { action ->
+                val contentColor = if (action.enabled) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 54.dp)
+                        .clickable(enabled = action.enabled, onClickLabel = action.label) {
+                            action.onClick()
+                            onDismiss()
+                        }
+                        .padding(horizontal = 26.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = action.icon,
+                        contentDescription = null,
+                        tint = contentColor,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Spacer(modifier = Modifier.width(14.dp))
+                    Text(
+                        text = action.label,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = contentColor,
+                    )
+                }
+            }
+        }
+    }
 }

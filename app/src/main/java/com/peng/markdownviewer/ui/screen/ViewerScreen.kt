@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -46,6 +47,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -558,6 +560,19 @@ fun ViewerScreen(
                     },
                     actions = {
                         if (contentReady) {
+                            TextButton(
+                                onClick = { showSettingsSheet = true },
+                                contentPadding = PaddingValues(horizontal = 10.dp),
+                            ) {
+                                Text(
+                                    text = "Aa",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = FontFamily.Serif,
+                                        fontWeight = FontWeight.SemiBold,
+                                    ),
+                                    color = readingColors.onBackground,
+                                )
+                            }
                             Box {
                                 IconButton(onClick = { menuExpanded = true }) {
                                     Icon(
@@ -667,16 +682,6 @@ fun ViewerScreen(
                                             }
                                         )
                                     }
-                                    DropdownMenuItem(
-                                        text = { Text("阅读设置") },
-                                        onClick = {
-                                            menuExpanded = false
-                                            showSettingsSheet = true
-                                        },
-                                        leadingIcon = {
-                                            Icon(imageVector = AppIcons.TextAa, contentDescription = null)
-                                        }
-                                    )
                                 }
                             }
                         }
@@ -699,7 +704,6 @@ fun ViewerScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .focusRequester(searchFocusRequester),
-                            placeholder = { Text("在文档中查找", color = readingColors.onBackground.copy(alpha = 0.5f)) },
                             singleLine = true,
                             shape = RoundedCornerShape(20.dp),
                             colors = OutlinedTextFieldDefaults.colors(

@@ -5,7 +5,8 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
 // 冷白/石墨配色（spec: docs/superpowers/specs/2026-11-08-ui-reduction-design.md）：
-// 冷白底 + 墨色文字 + 单一墨蓝强调（蓝只做主行动与状态色）；tertiary 暖金留给收藏星标。
+// 冷白底 + 墨色文字 + 单一蓝强调（蓝只做主行动与状态色）；tertiary 暖金留给收藏星标。
+// 强调蓝与桌面图标同源：浅色直接取 icon 的 #0057C9（M3 Blue40），深色为同色相提亮变体。
 
 // --- 浅色「冷白」 ---
 private val Paper = Color(0xFFFAFAFA)
@@ -18,10 +19,10 @@ private val Ink = Color(0xFF18181B)
 private val InkSecondary = Color(0xFF71717A)
 private val Hairline = Color(0xFFE4E4E7)
 private val InkOutline = Color(0xFFA1A1AA)
-private val InkBlue = Color(0xFF3A6EA5)
+private val InkBlue = Color(0xFF0057C9)
 private val OnInkBlue = Color(0xFFFDFCF9)
-private val InkBlueSubtle = Color(0xFFE3EAF2)
-private val OnInkBlueSubtle = Color(0xFF1E3A5C)
+private val InkBlueSubtle = Color(0xFFDCE6F6)
+private val OnInkBlueSubtle = Color(0xFF10305C)
 private val PaperSecondaryContainer = Color(0xFFE4E4E7)
 private val OnPaperSecondaryContainer = Color(0xFF26221C)
 private val PaperRed = Color(0xFFC0453E)
@@ -42,9 +43,9 @@ private val NightInk = Color(0xFFE9E9EC)
 private val NightInkSecondary = Color(0xFF8E8E96)
 private val NightHairline = Color(0xFF27272C)
 private val NightOutline = Color(0xFF52525B)
-private val NightBlue = Color(0xFF7FA8D9)
+private val NightBlue = Color(0xFF7CA4DE)
 private val OnNightBlue = Color(0xFF10151C)
-private val NightBlueSubtle = Color(0xFF2A3542)
+private val NightBlueSubtle = Color(0xFF2A3A52)
 private val OnNightBlueSubtle = Color(0xFFD6E3F6)
 private val NightSecondaryContainer = Color(0xFF27272C)
 private val OnNightSecondaryContainer = Color(0xFFE9E9EC)

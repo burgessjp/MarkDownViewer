@@ -25,9 +25,9 @@ Component（组件 token，调用点组合）           accentSegmentedColors() 
 | Ink / NightInk | `#18181B` | `#E9E9EC` | 主文字、图标 |
 | InkSecondary | `#71717A` | `#8E8E96` | 次级文字、未选中图标 |
 | Hairline | `#E4E4E7` | `#27272C` | 分隔线、边框（outlineVariant） |
-| InkBlue / NightBlue | `#3A6EA5` | `#7FA8D9` | 唯一强调色（primary） |
+| InkBlue / NightBlue | `#0057C9` | `#7CA4DE` | 唯一强调色（primary）；浅色与桌面图标同源（icon Blue40），深色为同色相提亮变体 |
 | OnInkBlue / OnNightBlue | `#FDFCF9` | `#10151C` | primary 上文字 |
-| InkBlueSubtle | `#E3EAF2` / `#2A3542` | 同左 | 仅 M3 内部组件兜底，**不做选中态** |
+| InkBlueSubtle | `#DCE6F6` / `#2A3A52` | 同左 | 仅 M3 内部组件兜底，**不做选中态** |
 | PaperRed / NightRed | `#C0453E` | `#E5484D` | 破坏性动作 |
 | PaperGold / NightGold | `#B8892F` | `#C9A35C` | 收藏星（tertiary） |
 
@@ -42,7 +42,7 @@ Component（组件 token，调用点组合）           accentSegmentedColors() 
 | 红 | 破坏性（删除/清空/移除） | `error` |
 | 金 | 收藏 | `tertiary` |
 
-**蓝的允许用点（共 8 处，新增需先改本档）：** FAB、空态主按钮、页签下划线、书签竖线、进度线、书签行百分比数字、色签选中描边、正文链接。
+**蓝的允许用点（共 8 处，新增需先改本档）：** FAB、空态主按钮、页签下划线、书签竖线、书签行百分比数字、查看器进度线、色签选中描边、正文链接。
 
 其余一律墨色：分段选中是 primary 实底（历史遗留 accentSubtle 仅作 M3 组件兜底）；溢出底单选中项文字 primary。
 

@@ -29,7 +29,6 @@ import com.mikepenz.markdown.model.State
 import com.mikepenz.markdown.model.markdownAnimations
 import com.mikepenz.markdown.model.markdownExtendedSpans
 import com.mikepenz.markdown.model.markdownInlineContent
-import com.peng.markdownviewer.ui.theme.ReadingTheme
 import com.peng.markdownviewer.ui.theme.appMarkdownColor
 import com.peng.markdownviewer.ui.theme.appMarkdownDimens
 import com.peng.markdownviewer.ui.theme.appMarkdownPadding
@@ -47,9 +46,8 @@ fun LazyMarkdownContent(
     listState: LazyListState,
     modifier: Modifier = Modifier,
     themeViewModel: ThemeViewModel = viewModel(),
-    readingTheme: ReadingTheme = ReadingTheme.PAPER,
 ) {
-    val config = rememberMarkdownRenderConfig(themeViewModel, readingTheme)
+    val config = rememberMarkdownRenderConfig(themeViewModel)
     val uriHandler = rememberMarkdownUriHandler()
     val mathAnnotator = remember { markdownMathAnnotator() }
     val components = remember(config.highlightsBuilder) {

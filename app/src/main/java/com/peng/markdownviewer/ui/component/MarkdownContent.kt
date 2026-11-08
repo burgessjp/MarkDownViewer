@@ -44,13 +44,11 @@ import com.mikepenz.markdown.utils.getUnescapedTextInNode
 import com.peng.markdownviewer.data.AppFont
 import com.peng.markdownviewer.data.ThemeMode
 import com.peng.markdownviewer.ui.theme.ReadingColors
-import com.peng.markdownviewer.ui.theme.ReadingTheme
 import com.peng.markdownviewer.ui.theme.appMarkdownColor
 import com.peng.markdownviewer.ui.theme.fontFamily
 import com.peng.markdownviewer.ui.theme.appMarkdownDimens
 import com.peng.markdownviewer.ui.theme.appMarkdownPadding
 import com.peng.markdownviewer.ui.theme.appMarkdownTypography
-import com.peng.markdownviewer.ui.theme.resolveColors
 import com.peng.markdownviewer.viewmodel.ThemeViewModel
 import dev.snipme.highlights.Highlights
 import dev.snipme.highlights.model.SyntaxThemes
@@ -59,7 +57,7 @@ import org.intellij.markdown.MarkdownTokenTypes
 import org.intellij.markdown.ast.ASTNode
 import org.intellij.markdown.ast.getTextInNode
 
-/** 渲染配置：阅读主题/字号/字体/高亮，整页渲染与分块懒渲染共用。 */
+/** 渲染配置：字号/字体/高亮，整页渲染与分块懒渲染共用（阅读面跟随应用主题）。 */
 internal data class MarkdownRenderConfig(
     val baseFontSize: TextUnit,
     val fontFamily: FontFamily,
@@ -70,23 +68,16 @@ internal data class MarkdownRenderConfig(
 @Composable
 internal fun rememberMarkdownRenderConfig(
     themeViewModel: ThemeViewModel,
-    readingTheme: ReadingTheme,
 ): MarkdownRenderConfig {
     val themeMode by themeViewModel.themeMode.collectAsState()
     val fontSize by themeViewModel.fontSize.collectAsState()
     val appFont by themeViewModel.appFont.collectAsState()
     val systemDark = isSystemInDarkTheme()
-    // 阅读主题非默认（白纸=跟随主题）时，以其 darkHint 决定高亮/配色明暗
-    val isDark = when (readingTheme) {
-        ReadingTheme.PAPER -> when (themeMode) {
-            ThemeMode.LIGHT -> false
-            ThemeMode.DARK -> true
-            ThemeMode.SYSTEM -> systemDark
-        }
-        else -> readingTheme.darkHint
+    val isDark = when (themeMode) {
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+        ThemeMode.SYSTEM -> systemDark
     }
-    val readingColors = if (readingTheme == ReadingTheme.PAPER) null
-    else readingTheme.resolveColors()
 
     val highlightsBuilder = remember(isDark) {
         Highlights.Builder().theme(SyntaxThemes.atom(darkMode = isDark))
@@ -95,7 +86,7 @@ internal fun rememberMarkdownRenderConfig(
     return MarkdownRenderConfig(
         baseFontSize = fontSize.markdownSp.sp,
         fontFamily = appFont.fontFamily,
-        readingColors = readingColors,
+        readingColors = null,
         highlightsBuilder = highlightsBuilder,
     )
 }
@@ -231,11 +222,10 @@ fun MarkdownContent(
     markdown: String,
     modifier: Modifier = Modifier,
     themeViewModel: ThemeViewModel = viewModel(),
-    readingTheme: ReadingTheme = ReadingTheme.PAPER,
     headings: List<TocHeading> = emptyList(),
     onHeadingPositioned: (index: Int, yPosition: Int) -> Unit = { _, _ -> },
 ) {
-    val config = rememberMarkdownRenderConfig(themeViewModel, readingTheme)
+    val config = rememberMarkdownRenderConfig(themeViewModel)
     val uriHandler = rememberMarkdownUriHandler()
     // MMR 内联遍历对 INLINE_MATH/BLOCK_MATH 无兜底（公式内容静默消失）；
     // 必须经参数显式传入 annotator——m3 Markdown 会无条件重新 provide

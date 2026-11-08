@@ -108,9 +108,8 @@ import com.peng.markdownviewer.ui.component.extractHeadings
 import com.peng.markdownviewer.ui.component.nodeIndexForOffset
 import com.peng.markdownviewer.ui.icon.AppIcons
 import com.peng.markdownviewer.ui.theme.AppTheme
+import com.peng.markdownviewer.ui.theme.readingColors
 import com.peng.markdownviewer.ui.theme.fontFamily
-import com.peng.markdownviewer.ui.theme.ReadingTheme
-import com.peng.markdownviewer.ui.theme.resolveColors
 import com.peng.markdownviewer.ui.theme.toExportPalette
 import com.peng.markdownviewer.ui.util.PdfExporter
 import com.peng.markdownviewer.ui.util.captureComposable
@@ -146,9 +145,8 @@ fun ViewerScreen(
     val themeMode by themeViewModel.themeMode.collectAsState()
     val fontSize by themeViewModel.fontSize.collectAsState()
     val appFont by themeViewModel.appFont.collectAsState()
-    val readingTheme by themeViewModel.readingTheme.collectAsState()
     val renderMode by themeViewModel.renderMode.collectAsState()
-    val readingColors = readingTheme.resolveColors()
+    val readingColors = readingColors()
 
     val fontFamilyCss = when (appFont) {
         AppFont.SERIF -> "serif"
@@ -276,27 +274,19 @@ fun ViewerScreen(
 
     // --- 沉浸阅读：顶栏完全收起时连状态栏一起隐藏，展开即恢复 ---
     val activity = context as? ComponentActivity
-    // 状态栏图标明暗随阅读面（暖纸=深图标、墨黑=浅图标），离开查看器恢复 app 主题逻辑
+    // 状态栏图标明暗随应用主题（阅读面已无独立主题）
     val systemDark = isSystemInDarkTheme()
-    DisposableEffect(readingTheme, themeMode) {
+    DisposableEffect(themeMode, systemDark) {
         val window = activity?.window
         val controller = window?.let { WindowCompat.getInsetsController(it, it.decorView) }
-        val readingLight = when (readingTheme) {
-            ReadingTheme.PAPER -> when (themeMode) {
-                ThemeMode.LIGHT -> true
-                ThemeMode.DARK -> false
-                ThemeMode.SYSTEM -> !systemDark
-            }
-            else -> !readingTheme.darkHint
+        val light = when (themeMode) {
+            ThemeMode.LIGHT -> true
+            ThemeMode.DARK -> false
+            ThemeMode.SYSTEM -> !systemDark
         }
-        controller?.isAppearanceLightStatusBars = readingLight
+        controller?.isAppearanceLightStatusBars = light
         onDispose {
-            val appLight = when (themeMode) {
-                ThemeMode.LIGHT -> true
-                ThemeMode.DARK -> false
-                ThemeMode.SYSTEM -> !systemDark
-            }
-            controller?.isAppearanceLightStatusBars = appLight
+            controller?.isAppearanceLightStatusBars = light
         }
     }
     LaunchedEffect(Unit) {
@@ -445,7 +435,6 @@ fun ViewerScreen(
                             is MarkdownUiState.Success -> MarkdownContent(
                                 markdown = state.content,
                                 themeViewModel = themeViewModel,
-                                readingTheme = readingTheme,
                             )
                             is MarkdownUiState.PlainText -> Text(
                                 text = state.content,
@@ -942,7 +931,6 @@ fun ViewerScreen(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .background(readingColors.background),
-                                    readingTheme = readingTheme,
                                 )
                             }
                             is State.Error -> {
@@ -976,7 +964,6 @@ fun ViewerScreen(
                                     MarkdownContent(
                                         markdown = state.content,
                                         modifier = Modifier.fillMaxSize(),
-                                        readingTheme = readingTheme,
                                         headings = headings,
                                         onHeadingPositioned = { index, y ->
                                             headingPositions[index] = y - scrollContainerRootY + contentScrollState.value
@@ -1192,10 +1179,8 @@ fun ViewerScreen(
             ReadingSettingsSheet(
                 fontSize = fontSize,
                 appFont = appFont,
-                readingTheme = readingTheme,
                 onFontSizeChange = { themeViewModel.setFontSize(it) },
                 onFontChange = { themeViewModel.setAppFont(it) },
-                onReadingThemeChange = { themeViewModel.setReadingTheme(it) },
                 onDismiss = { showSettingsSheet = false },
             )
         }

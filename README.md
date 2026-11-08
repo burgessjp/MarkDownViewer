@@ -25,9 +25,9 @@
 
 ## 截图
 
-| 文档库 | 查看器 | 阅读主题（墨黑） | 设置 |
-|:---:|:---:|:---:|:---:|
-| ![文档库](docs/screenshots/01-library.png) | ![查看器](docs/screenshots/02-viewer.png) | ![阅读主题](docs/screenshots/03-reading-theme.png) | ![设置](docs/screenshots/04-settings.png) |
+| 文档库 | 查看器 | 设置 |
+|:---:|:---:|:---:|
+| ![文档库](docs/screenshots/01-library.png) | ![查看器](docs/screenshots/02-viewer.png) | ![设置](docs/screenshots/04-settings.png) |
 
 ## 功能
 
@@ -35,7 +35,6 @@
 - **HTML 渲染模式** — 设置中一键切换：数学公式（KaTeX 离线渲染）、内嵌 HTML、文档内图片全支持，主题字号与阅读进度无缝衔接
 - **多格式支持** — Markdown (.md)、PDF（捏合缩放、页码跳转）、TXT 文件
 - **沉浸式阅读** — 顶栏、底栏随滚动自动隐藏；细线指示阅读进度，重新打开自动回到上次位置
-- **阅读主题** — 白纸 / 暖纸 / 雾灰 / 墨黑四款配色，导出长图与 HTML 同步生效
 - **页内搜索** — 文档内查找，匹配计数、上下跳转，TXT 命中高亮
 - **图片查看** — 点击图片全屏查看，支持捏合缩放
 - **代码高亮** — 自动识别代码语言着色，清晰易读
@@ -98,7 +97,7 @@ app/src/main/java/com/peng/markdownviewer/
     ├── screen/      — 页面（LibraryScreen 文档库、ViewerScreen 查看器、SettingsScreen 设置）
     ├── component/   — 组件（MarkdownContent、LazyMarkdownContent、PdfView、ImageViewerDialog、ReadingSettings…）
     ├── util/        — 工具（离屏长图 ComposeCapture、PDF 导出、文本搜索、时间分组）
-    ├── theme/       — Material 3 主题（#007AFF seed）+ 阅读主题（白纸/暖纸/雾灰/墨黑）
+    ├── theme/       — Material 3 主题（冷白/石墨）+ 阅读面配色（跟随应用主题）
     └── icon/        — AppIcons（Material Symbols 矢量路径）
 ```
 

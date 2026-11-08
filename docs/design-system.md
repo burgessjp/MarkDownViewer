@@ -42,7 +42,7 @@ Component（组件 token，调用点组合）           accentSegmentedColors() 
 | 红 | 破坏性（删除/清空/移除） | `error` |
 | 金 | 收藏 | `tertiary` |
 
-**蓝的允许用点（共 8 处，新增需先改本档）：** FAB、空态主按钮、页签下划线、书签竖线、书签行百分比数字、查看器进度线、色签选中描边、正文链接。
+**蓝的允许用点（共 7 处，新增需先改本档）：** FAB、空态主按钮、页签下划线、书签竖线、书签行百分比数字、查看器进度线、正文链接。
 
 其余一律墨色：分段选中是 primary 实底（历史遗留 accentSubtle 仅作 M3 组件兜底）；溢出底单选中项文字 primary。
 
@@ -94,16 +94,15 @@ M3 标准 spec 值，`appTypography(fontFamily)` 随全局字体设置。专用�
 | 分段控件 | `accentSegmentedColors()`：选中 primary 实底 / onPrimary 字；未选中透明底 onSurfaceVariant |
 | 字体分段 | 选项文字以自身字形渲染（衬线项用 Serif、等宽项用 Monospace）——即预览 |
 | 字号滑杆 | `A-` ——滑杆—— `A+`（两端字形即刻度）；track hairline / activeTrack / thumb 均 primary；无刻度文字 |
-| 色签 | `weight(1f)` · 高 40dp · 10dp 圆角 · 真实阅读面色 + 内嵌「文」；选中 2dp primary 描边；名称只进 contentDescription |
-| Aa 面板 | 无标题无分组：色签行 → divider → 滑杆行 → divider → 字体分段 |
+| Aa 面板 | 无标题无分组：字号滑杆 → divider → 字体分段（阅读面跟随应用主题，无独立阅读主题） |
 
 ### 查看器 ViewerScreen
 
 顶栏：返回 · titleMedium 文件名 · **Aa**（衬线 SemiBold，直达阅读设置）· ⋮（菜单内不再有「阅读设置」项）。页内搜索条无 placeholder，放大镜图标 + 计数自述。底栏/进度线/沉浸/HTML 模式零特殊规格。
 
-## 边界：阅读主题不在此系统
+## 边界：阅读面已并入本系统
 
-`ReadingTheme` 四阅读面（白纸/暖纸/雾灰/墨黑）只染阅读面，不碰应用 chrome；`PAPER` 面回落 M3 自动继承冷白/石墨。改阅读面色去 `ReadingTheme.kt`，不进 Color.kt。
+阅读面（查看器内容 / TXT / 源码 / 导出图）直接从 M3 colorScheme 取色（`ReadingColors` = background / onBackground / surfaceContainerHigh / primary），即冷白/石墨本身；独立阅读主题（白纸/暖纸/雾灰/墨黑）已于 2026-11-08 移除。
 
 ## 纪律与审计
 

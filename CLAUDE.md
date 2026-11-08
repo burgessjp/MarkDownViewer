@@ -38,7 +38,7 @@ APK 输出：`app/build/outputs/apk/debug/app-debug.apk`
 - `ui/screen/` — `LibraryScreen`（文档库 + 继续阅读卡 + SAF 文件夹）、`ViewerScreen`（沉浸式 + 页内搜索 + 目录 + 阅读设置 + 导出 + 渲染模式分流）、`SettingsScreen`。
 - `ui/component/` — `MarkdownContent`（全页）、`LazyMarkdownContent`（>48K 字符懒渲染）、`HtmlWebViewContent`（HTML 模式 WebView + 虚拟域拦截 + JS 桥）、`PdfView`、`ImageViewerDialog`、`ReadingSettings`、`DocumentIcon`、`TocModels`。
 - `ui/util/` — `ComposeCapture`（离屏长图）、`PdfExporter`、`TextSearch`、`DateGrouping`。
-- `ui/theme/` — M3 主题（冷白/石墨 token，规则见 [docs/design-system.md](docs/design-system.md)）、`ReadingTheme`（4 阅读面配色）、`MarkdownTheme`。
+- `ui/theme/` — M3 主题（冷白/石墨 token，规则见 [docs/design-system.md](docs/design-system.md)）、`ReadingColors`（阅读面配色，跟随应用主题）、`MarkdownTheme`。
 - `ui/icon/` — `AppIcons`（Material Symbols Rounded 矢量路径）。
 - `assets/` — `katex/`（0.16.22 离线数学渲染，js+css+20 woff2）、`html_viewer.js`（HTML 模式运行时：公式/搜索/进度/主题/图片桥）。
 
@@ -50,7 +50,7 @@ APK 输出：`app/build/outputs/apk/debug/app-debug.apk`
 - **HTML 模式数学公式**：GFM flavour **自带 `$`/`$$` 解析**（输出 `<span class="math" inline="...">`），无需定界符扫描——生成侧把含 CJK 的 inline span 还原为 `$...$` 纯文本（防「$599 和 $799」被 GFM 误判成公式），其余 span 保留；JS 侧 `katex.render` 逐 span 渲染（displayMode 按 inline 属性）。
 - **HTML 模式 JS 桥**（assets/html_viewer.js ↔ `NativeBridge`，接口名 `Native`）：**`callNative` 必须 `bridge[fn].apply(bridge, args)` 绑定 this**——`apply(null)` 会被 JavaBridge 拒绝且异常被静默吞（曾致桥上行全断）；搜索/进度/图片点击全靠它。WebView 视口下 `scrollIntoView`/`scrollBy` 可能不生效，**滚动统一用 `window.scrollTo` 绝对坐标**。
 - **HTML 模式功能**：页内搜索（JS `<mark>` 高亮 + 桥回传计数，跳过 `.katex`）、图片点击缩放（虚拟 URL→真实 URI→coil 直读）、进度恢复（fraction + ResizeObserver 稳定后落位，跨模式按比例近似）、TOC（Kotlin AST 大纲 + DOM 标题序号跳转）、主题/字号 CSS 变量热更新（不 reload）。**长图导出与 node 级精确搜索为原生专属**，HTML 模式置灰。
-- **阅读主题**（`ReadingTheme`）只重绘阅读面（查看器内容 / TXT / 源码 / 导出图 / HTML），不碰应用 chrome；`PAPER` 跟随应用主题（不覆盖）。
+- **阅读面跟随应用主题**（`ReadingColors` 从 M3 colorScheme 解析）：查看器内容 / TXT / 源码 / 导出图与 chrome 同色；独立阅读主题（白纸/暖纸/雾灰/墨黑）已于 2026-11-08 移除，DataStore 旧键 `reading_theme` 不再读取。
 - **阅读进度双坐标系**：全页渲染用 px，懒渲染（>48K）用 node index；均存于 `HistoryEntity.scrollPosition`/`contentLength`；`Int.MAX_VALUE`（未测量）时不保存。
 - **懒渲染**：>48K 字符文档用 `rememberMarkdownState`（单次异步解析）+ LazyColumn 遍历顶层 AST 节点；**必须提供所有 MMR CompositionLocals**，否则崩溃。
 - **独立图片渲染**：MMR 0.39 的 `NoOpImageTransformer` 不会渲染段落内独立图片，故在 `paragraph` 组件里拦截"独立图片段落"，用 coil2 渲染 + 点击全屏缩放。需要 `INTERNET` 权限（已声明）。文本流内联图片仍只显示为 alt 文本。

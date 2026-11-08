@@ -38,7 +38,7 @@ APK 输出：`app/build/outputs/apk/debug/app-debug.apk`
 - `ui/screen/` — `LibraryScreen`（文档库 + 继续阅读卡 + SAF 文件夹）、`ViewerScreen`（沉浸式 + 页内搜索 + 目录 + 阅读设置 + 导出 + 渲染模式分流）、`SettingsScreen`。
 - `ui/component/` — `MarkdownContent`（全页）、`LazyMarkdownContent`（>48K 字符懒渲染）、`HtmlWebViewContent`（HTML 模式 WebView + 虚拟域拦截 + JS 桥）、`PdfView`、`ImageViewerDialog`、`ReadingSettings`、`DocumentIcon`、`TocModels`。
 - `ui/util/` — `ComposeCapture`（离屏长图）、`PdfExporter`、`TextSearch`、`DateGrouping`。
-- `ui/theme/` — M3 主题（seed `#007AFF`）、`ReadingTheme`（4 阅读面配色）、`MarkdownTheme`。
+- `ui/theme/` — M3 主题（冷白/石墨 token，规则见 [docs/design-system.md](docs/design-system.md)）、`ReadingTheme`（4 阅读面配色）、`MarkdownTheme`。
 - `ui/icon/` — `AppIcons`（Material Symbols Rounded 矢量路径）。
 - `assets/` — `katex/`（0.16.22 离线数学渲染，js+css+20 woff2）、`html_viewer.js`（HTML 模式运行时：公式/搜索/进度/主题/图片桥）。
 

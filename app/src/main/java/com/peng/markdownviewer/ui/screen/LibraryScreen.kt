@@ -4,7 +4,6 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.text.format.DateUtils
-import android.text.format.Formatter
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -19,6 +18,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,11 +33,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,9 +46,6 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -73,14 +70,12 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.peng.markdownviewer.data.db.FolderEntity
 import com.peng.markdownviewer.data.db.HistoryEntity
-import com.peng.markdownviewer.ui.component.DocumentTypeIcon
 import com.peng.markdownviewer.ui.icon.AppIcons
 import com.peng.markdownviewer.ui.theme.brandTitle
 import com.peng.markdownviewer.ui.util.groupByDate
@@ -107,7 +102,6 @@ fun LibraryScreen(
     val selectionMode by libraryViewModel.selectionMode.collectAsState()
     val lastReading by libraryViewModel.lastReading.collectAsState()
     val folders by libraryViewModel.folders.collectAsState()
-    val libraryFiles by libraryViewModel.libraryFiles.collectAsState()
     val libraryFileMatches by libraryViewModel.libraryFileMatches.collectAsState()
 
     val context = LocalContext.current
@@ -165,7 +159,7 @@ fun LibraryScreen(
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
             title = { Text("删除文档") },
-            text = { Text("确定要删除选中的 ${selectedIds.size} 个文档吗？此操作不可撤销。") },
+            text = { Text("删除 ${selectedIds.size} 个文档？不可撤销。") },
             confirmButton = {
                 TextButton(onClick = {
                     libraryViewModel.deleteSelected()
@@ -182,7 +176,7 @@ fun LibraryScreen(
         AlertDialog(
             onDismissRequest = { unmountTarget = null },
             title = { Text("移除文件夹") },
-            text = { Text("移除「${folder.displayName}」及其搜索索引？设备上的文件不会被删除。") },
+            text = { Text("移除「${folder.displayName}」及搜索索引？设备文件保留。") },
             confirmButton = {
                 TextButton(onClick = {
                     libraryViewModel.unmountFolder(folder.id)
@@ -199,7 +193,6 @@ fun LibraryScreen(
     folderDetail?.let { folder ->
         FolderDetailSheet(
             folder = folder,
-            documentCount = libraryFiles.count { it.folderId == folder.id },
             onRescan = { libraryViewModel.rescanFolder(folder.id) },
             onRemove = {
                 folderDetail = null
@@ -214,6 +207,15 @@ fun LibraryScreen(
     Scaffold(
         modifier = Modifier.nestedScroll(topBarBehavior.nestedScrollConnection),
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = onOpenFile,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+            ) {
+                Icon(AppIcons.Plus, contentDescription = "打开文件")
+            }
+        },
         topBar = {
             if (selectionMode) {
                 SelectionTopBar(
@@ -226,15 +228,12 @@ fun LibraryScreen(
                 )
             } else {
                 TopAppBar(
-                    title = { Text("文档库", style = MaterialTheme.typography.brandTitle()) },
+                    title = { Text("文档", style = MaterialTheme.typography.brandTitle()) },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = MaterialTheme.colorScheme.background,
                         scrolledContainerColor = MaterialTheme.colorScheme.background,
                     ),
                     actions = {
-                        IconButton(onClick = onOpenFile) {
-                            Icon(AppIcons.Plus, contentDescription = "打开文件")
-                        }
                         Box {
                             IconButton(onClick = { sortMenuOpened = true }) {
                                 Icon(AppIcons.DotsThreeVertical, contentDescription = "排序与更多")
@@ -245,7 +244,7 @@ fun LibraryScreen(
                             ) {
                                 SortMode.entries.forEach { mode ->
                                     DropdownMenuItem(
-                                        text = { Text("按${sortModeLabel(mode)}排序") },
+                                        text = { Text(sortModeLabel(mode)) },
                                         onClick = {
                                             libraryViewModel.setSortMode(mode)
                                             sortMenuOpened = false
@@ -289,19 +288,24 @@ fun LibraryScreen(
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        imageVector = AppIcons.FolderOpen,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(56.dp),
-                    )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(
-                        text = "还没有文档\n点右上角「＋」打开文件",
-                        style = MaterialTheme.typography.brandTitle(),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                    )
+                    Box(
+                        modifier = Modifier
+                            .size(64.dp)
+                            .clip(CircleShape)
+                            .border(1.5.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.Plus,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(16.dp))
+                    Button(onClick = onOpenFile) {
+                        Text("打开文件")
+                    }
                 }
             }
             return@Scaffold
@@ -315,7 +319,7 @@ fun LibraryScreen(
             if (!selectionMode) {
                 item {
                     lastReading?.let { doc ->
-                        ContinueReadingCard(
+                        ContinueReadingRow(
                             document = doc,
                             onClick = { onOpenRecord(doc) },
                         )
@@ -332,21 +336,13 @@ fun LibraryScreen(
                         onFolderClick = { folderDetail = it },
                     )
                 }
-                item {
-                    Text(
-                        text = "${documents.size} 个文档",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                        modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 4.dp),
-                    )
-                }
             }
 
             // 文件夹库搜索命中（第二来源，含从未打开过的文件）
             if (searchQuery.isNotBlank() && libraryFileMatches.isNotEmpty()) {
                 item(key = "lib_header") {
                     Text(
-                        text = "文件夹（${libraryFileMatches.size}）",
+                        text = "文件夹",
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 6.dp),
@@ -436,14 +432,14 @@ fun LibraryScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = "没有匹配的文档",
+                            text = "无结果",
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
             }
-            item { Spacer(modifier = Modifier.height(24.dp)) }
+            item { Spacer(modifier = Modifier.height(88.dp)) }
         }
     }
 }
@@ -459,7 +455,7 @@ private fun SelectionTopBar(
     onDelete: () -> Unit,
 ) {
     TopAppBar(
-        title = { Text("已选 $count 项") },
+        title = { Text("$count") },
         navigationIcon = {
             IconButton(onClick = onClose) {
                 Icon(AppIcons.X, contentDescription = "退出选择")
@@ -503,7 +499,6 @@ private fun DocumentRow(
     onToggleFavorite: () -> Unit,
 ) {
     val record = match.document
-    val context = LocalContext.current
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -544,11 +539,9 @@ private fun DocumentRow(
                         )
                     }
                 }
-            } else {
-                DocumentTypeIcon(fileName = record.fileName)
             }
 
-            Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
+            Column(modifier = Modifier.weight(1f).padding(start = if (selectionMode) 12.dp else 0.dp)) {
                 Text(
                     text = record.fileName,
                     style = MaterialTheme.typography.bodyLarge,
@@ -556,16 +549,10 @@ private fun DocumentRow(
                     overflow = TextOverflow.Ellipsis,
                 )
 
-                // 搜索命中摘要优先，其次文档预览
-                val snippet = match.snippet
-                val previewText = when {
-                    snippet != null -> highlightSnippet(snippet)
-                    record.preview.isNotBlank() -> AnnotatedString(record.preview)
-                    else -> null
-                }
-                if (previewText != null) {
+                // 搜索命中摘要（砍装饰性预览，保功能性摘要）
+                match.snippet?.let { snippet ->
                     Text(
-                        text = previewText,
+                        text = highlightSnippet(snippet),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
@@ -574,12 +561,10 @@ private fun DocumentRow(
                     )
                 }
 
-                val sizeStr = if (record.fileSize > 0) Formatter.formatShortFileSize(context, record.fileSize) else ""
-                val timeStr = DateUtils.getRelativeTimeSpanString(
-                    record.timestamp, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS,
-                ).toString()
                 Text(
-                    text = if (sizeStr.isNotEmpty()) "$sizeStr · $timeStr" else timeStr,
+                    text = DateUtils.getRelativeTimeSpanString(
+                        record.timestamp, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS,
+                    ).toString(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 2.dp),
@@ -607,7 +592,7 @@ private fun DocumentRow(
     }
 }
 
-/** 文件夹库搜索结果行：名称 + 路径/文件夹徽标 + 命中摘要。 */
+/** 文件夹库搜索结果行：名称 + 命中摘要/预览。 */
 @Composable
 private fun LibraryFileRow(
     match: LibraryFileMatch,
@@ -623,8 +608,7 @@ private fun LibraryFileRow(
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            DocumentTypeIcon(fileName = match.file.displayName)
-            Column(modifier = Modifier.weight(1f).padding(start = 12.dp)) {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = match.file.displayName,
                     style = MaterialTheme.typography.bodyLarge,
@@ -650,14 +634,6 @@ private fun LibraryFileRow(
                         modifier = Modifier.padding(top = 2.dp),
                     )
                 }
-                Text(
-                    text = "${match.folderName} · ${match.file.relativePath}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
             }
         }
         HorizontalDivider(
@@ -691,9 +667,9 @@ private fun highlightSnippet(snippet: String): AnnotatedString {
     }
 }
 
-/** 「继续阅读」书签条：accent 竖线 + 文件名 + 细进度线，替代原大色块卡。 */
+/** 首行书签：accent 竖线 + 文件名 + 相对时间 + 百分比 + 底部进度线，无文字标签。 */
 @Composable
-private fun ContinueReadingCard(
+private fun ContinueReadingRow(
     document: HistoryEntity,
     onClick: () -> Unit,
 ) {
@@ -701,49 +677,56 @@ private fun ContinueReadingCard(
         (document.scrollPosition.toFloat() / document.contentLength).coerceIn(0f, 1f)
     } else 0f
     val accent = MaterialTheme.colorScheme.primary
+    val timeStr = DateUtils.getRelativeTimeSpanString(
+        document.timestamp, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS,
+    ).toString()
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
-            .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .clickable(onClick = onClick),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             Box(
                 modifier = Modifier
-                    .size(3.dp, 32.dp)
+                    .size(3.dp, 30.dp)
                     .background(accent, RoundedCornerShape(2.dp)),
             )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "继续阅读",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = accent,
-                )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 12.dp),
+            ) {
                 Text(
                     text = document.fileName,
                     style = MaterialTheme.typography.bodyLarge,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                Text(
+                    text = timeStr,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
             }
-            Spacer(modifier = Modifier.width(8.dp))
             Text(
                 text = "${(progress * 100).toInt()}%",
                 style = MaterialTheme.typography.titleMedium,
                 color = accent,
             )
         }
-        Spacer(modifier = Modifier.height(8.dp))
         Box(
             modifier = Modifier
                 .fillMaxWidth()
+                .padding(horizontal = 16.dp)
                 .height(1.5.dp)
-                .background(accent.copy(alpha = 0.15f)),
+                .background(MaterialTheme.colorScheme.outlineVariant),
         ) {
             Box(
                 modifier = Modifier
@@ -765,17 +748,12 @@ private fun SearchAndFilters(
     onAddFolder: () -> Unit,
     onFolderClick: (FolderEntity) -> Unit,
 ) {
-    val chipColors = FilterChipDefaults.filterChipColors(
-        selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-        selectedLabelColor = MaterialTheme.colorScheme.primary,
-        selectedLeadingIconColor = MaterialTheme.colorScheme.primary,
-    )
     Column(modifier = Modifier.padding(horizontal = 16.dp)) {
         OutlinedTextField(
             value = searchQuery,
             onValueChange = onSearchChange,
             modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text("搜索文件名与内容...") },
+            placeholder = { Text("搜索") },
             leadingIcon = { Icon(AppIcons.MagnifyingGlass, contentDescription = null) },
             trailingIcon = {
                 if (searchQuery.isNotEmpty()) {
@@ -787,87 +765,88 @@ private fun SearchAndFilters(
             singleLine = true,
             shape = RoundedCornerShape(12.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
                 focusedBorderColor = Color.Transparent,
                 unfocusedBorderColor = Color.Transparent,
                 cursorColor = MaterialTheme.colorScheme.primary,
             ),
         )
-        Spacer(modifier = Modifier.height(8.dp))
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            SegmentedButton(
-                selected = !showFavoritesOnly,
-                onClick = { if (showFavoritesOnly) onToggleFavorites() },
-                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-            ) { Text("全部") }
-            SegmentedButton(
-                selected = showFavoritesOnly,
-                onClick = { if (!showFavoritesOnly) onToggleFavorites() },
-                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                icon = {
-                    Icon(AppIcons.Star, contentDescription = null, modifier = Modifier.size(16.dp))
-                },
-            ) { Text("收藏") }
-        }
-        // 文件夹 chips：点击查看详情（作用说明/重新扫描/移除）
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(12.dp))
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            folders.forEach { folder ->
-                FilterChip(
-                    selected = false,
-                    onClick = { onFolderClick(folder) },
-                    label = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                AppIcons.FolderOpen,
-                                contentDescription = null,
-                                modifier = Modifier.size(14.dp),
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(folder.displayName)
-                        }
-                    },
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                    colors = chipColors,
-                )
+            ScopeTab("全部", selected = !showFavoritesOnly) {
+                if (showFavoritesOnly) onToggleFavorites()
             }
-            FilterChip(
-                selected = false,
-                onClick = onAddFolder,
-                label = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            AppIcons.Plus,
-                            contentDescription = null,
-                            modifier = Modifier.size(14.dp),
-                        )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("文件夹")
-                    }
-                },
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                colors = chipColors,
-            )
+            Spacer(modifier = Modifier.width(20.dp))
+            ScopeTab("收藏", selected = showFavoritesOnly) {
+                if (!showFavoritesOnly) onToggleFavorites()
+            }
+            Spacer(modifier = Modifier.width(20.dp))
+            folders.forEach { folder ->
+                FolderPill(folder.displayName, AppIcons.FolderOpen) { onFolderClick(folder) }
+                Spacer(modifier = Modifier.width(8.dp))
+            }
+            FolderPill("文件夹", AppIcons.Plus) { onAddFolder() }
         }
+    }
+}
 
-        // 未挂载任何文件夹时，给一句用途说明
-        if (folders.isEmpty()) {
-            Text(
-                text = "添加文件夹，自动全文搜索 Markdown/TXT",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 6.dp),
-            )
-        }
+@Composable
+private fun ScopeTab(label: String, selected: Boolean, onClick: () -> Unit) {
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        modifier = Modifier
+            .width(IntrinsicSize.Min)
+            .clickable(onClick = onClick)
+            .padding(top = 2.dp),
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = if (selected) FontWeight.SemiBold else null,
+            color = if (selected) MaterialTheme.colorScheme.onSurface
+            else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(2.dp)
+                .background(
+                    if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                    RoundedCornerShape(1.dp),
+                ),
+        )
+    }
+}
+
+@Composable
+private fun FolderPill(text: String, icon: androidx.compose.ui.graphics.vector.ImageVector, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(99.dp))
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(99.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(14.dp),
+        )
+        Spacer(modifier = Modifier.width(5.dp))
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -885,14 +864,13 @@ private fun folderPathLabel(treeUri: String): String {
 }
 
 /**
- * 文件夹详情 sheet：说明这个挂载点的作用（多少文件已纳入搜索），
+ * 文件夹详情 sheet：展示挂载点路径，
  * 并提供重新扫描与移除入口（替代原来不可发现的长按移除）。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FolderDetailSheet(
     folder: FolderEntity,
-    documentCount: Int,
     onRescan: () -> Unit,
     onRemove: () -> Unit,
     onDismiss: () -> Unit,
@@ -929,14 +907,6 @@ private fun FolderDetailSheet(
                     )
                 }
             }
-
-            Spacer(modifier = Modifier.height(16.dp))
-
-            Text(
-                text = "该文件夹中的 $documentCount 个 Markdown/TXT 文件已纳入全文搜索。文件变动会在回到文档库时自动同步。",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
 
             Spacer(modifier = Modifier.height(20.dp))
 

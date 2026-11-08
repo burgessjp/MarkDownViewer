@@ -52,13 +52,14 @@ fun inkSegmentedColors() = SegmentedButtonDefaults.colors(
 fun ThemeModeSelector(
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val options = listOf(
         Triple(ThemeMode.SYSTEM, AppIcons.DeviceMobile, "系统"),
         Triple(ThemeMode.LIGHT, AppIcons.Sun, "浅色"),
         Triple(ThemeMode.DARK, AppIcons.Moon, "深色"),
     )
-    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+    SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
         options.forEachIndexed { index, (mode, icon, label) ->
             SegmentedButton(
                 selected = themeMode == mode,
@@ -83,6 +84,7 @@ fun ThemeModeSelector(
 fun FontSelectionRow(
     appFont: AppFont,
     onFontChange: (AppFont) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val fonts = listOf(
         AppFont.SERIF to "衬线",
@@ -90,7 +92,7 @@ fun FontSelectionRow(
         AppFont.MONOSPACE to "等宽",
     )
 
-    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+    SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
         fonts.forEachIndexed { index, (font, label) ->
             SegmentedButton(
                 selected = appFont == font,
@@ -115,12 +117,13 @@ fun FontSelectionRow(
 fun FontSizeSlider(
     fontSize: FontSize,
     onFontSizeChange: (FontSize) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val entries = FontSize.entries
     val currentIndex = entries.indexOf(fontSize)
 
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(

@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -111,6 +113,7 @@ fun SettingsScreen(
                     ThemeModeSelector(
                         themeMode = themeMode,
                         onThemeModeChange = { themeViewModel.setThemeMode(it) },
+                        modifier = Modifier.weight(1.4f),
                     )
                 }
             }
@@ -118,18 +121,26 @@ fun SettingsScreen(
             SettingsSectionHeader("排版")
             SettingsGroupCard {
                 SettingsRow(label = "字体") {
-                    FontSelectionRow(appFont = appFont, onFontChange = { themeViewModel.setAppFont(it) })
+                    FontSelectionRow(
+                        appFont = appFont,
+                        onFontChange = { themeViewModel.setAppFont(it) },
+                        modifier = Modifier.weight(1.4f),
+                    )
                 }
                 RowDivider()
                 SettingsRow(label = "字号") {
-                    FontSizeSlider(fontSize = fontSize, onFontSizeChange = { themeViewModel.setFontSize(it) })
+                    FontSizeSlider(
+                        fontSize = fontSize,
+                        onFontSizeChange = { themeViewModel.setFontSize(it) },
+                        modifier = Modifier.weight(1.4f),
+                    )
                 }
             }
 
             SettingsSectionHeader("渲染")
             SettingsGroupCard {
                 SettingsRow(label = "渲染方式") {
-                    SingleChoiceSegmentedButtonRow {
+                    SingleChoiceSegmentedButtonRow(modifier = Modifier.weight(1.4f)) {
                         RenderMode.entries.forEachIndexed { index, mode ->
                             SegmentedButton(
                                 selected = mode == renderMode,
@@ -206,7 +217,7 @@ private fun SettingsRow(
     labelColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface,
     onClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
-    content: (@Composable () -> Unit)? = null,
+    content: (@Composable RowScope.() -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
@@ -220,9 +231,13 @@ private fun SettingsRow(
             text = label,
             style = MaterialTheme.typography.bodyLarge,
             color = labelColor,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.padding(end = 16.dp),
         )
-        content?.invoke()
+        if (content != null) {
+            content()
+        } else {
+            Spacer(modifier = Modifier.weight(1f))
+        }
         trailing?.invoke()
     }
 }

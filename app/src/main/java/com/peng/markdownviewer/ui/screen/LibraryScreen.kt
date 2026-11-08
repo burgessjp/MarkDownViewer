@@ -35,8 +35,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
@@ -206,6 +204,16 @@ fun LibraryScreen(
         )
     }
 
+    // ⋮ 底部动作单：排序三选 + 设置
+    if (sortMenuOpened) {
+        OverflowSheet(
+            sortMode = sortMode,
+            onSortModeChange = { libraryViewModel.setSortMode(it) },
+            onNavigateToSettings = onNavigateToSettings,
+            onDismiss = { sortMenuOpened = false },
+        )
+    }
+
     val topBarBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
 
     // 是否激活了任何筛选：区分"库真空"与"筛选无结果"
@@ -246,42 +254,8 @@ fun LibraryScreen(
                     ),
                     scrollBehavior = topBarBehavior,
                     actions = {
-                        Box {
-                            IconButton(onClick = { sortMenuOpened = true }) {
-                                Icon(AppIcons.DotsThreeVertical, contentDescription = "排序与更多")
-                            }
-                            DropdownMenu(
-                                expanded = sortMenuOpened,
-                                onDismissRequest = { sortMenuOpened = false },
-                            ) {
-                                SortMode.entries.forEach { mode ->
-                                    DropdownMenuItem(
-                                        text = { Text(sortModeLabel(mode)) },
-                                        onClick = {
-                                            libraryViewModel.setSortMode(mode)
-                                            sortMenuOpened = false
-                                        },
-                                        trailingIcon = {
-                                            if (mode == sortMode) {
-                                                Icon(
-                                                    AppIcons.Check,
-                                                    contentDescription = null,
-                                                    tint = MaterialTheme.colorScheme.primary,
-                                                    modifier = Modifier.size(18.dp),
-                                                )
-                                            }
-                                        },
-                                    )
-                                }
-                                HorizontalDivider()
-                                DropdownMenuItem(
-                                    text = { Text("设置") },
-                                    onClick = {
-                                        sortMenuOpened = false
-                                        onNavigateToSettings()
-                                    },
-                                )
-                            }
+                        IconButton(onClick = { sortMenuOpened = true }) {
+                            Icon(AppIcons.DotsThreeVertical, contentDescription = "排序与更多")
                         }
                     },
                 )
@@ -498,6 +472,82 @@ private fun sortModeLabel(mode: SortMode): String = when (mode) {
     SortMode.SIZE -> "大小"
 }
 
+/** ⋮ 底部动作单：排序单选（选中=蓝字右勾）+ 分隔 + 设置行，无标题无说明。 */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun OverflowSheet(
+    sortMode: SortMode,
+    onSortModeChange: (SortMode) -> Unit,
+    onNavigateToSettings: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = 24.dp),
+        ) {
+            SortMode.entries.forEach { mode ->
+                val selected = mode == sortMode
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            onSortModeChange(mode)
+                            onDismiss()
+                        }
+                        .padding(horizontal = 26.dp)
+                        .height(54.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = sortModeLabel(mode),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = if (selected) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurface,
+                        fontWeight = if (selected) FontWeight.SemiBold else null,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (selected) {
+                        Icon(
+                            imageVector = AppIcons.Check,
+                            contentDescription = "当前排序",
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+            }
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        onDismiss()
+                        onNavigateToSettings()
+                    }
+                    .padding(horizontal = 26.dp)
+                    .height(54.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "设置",
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.weight(1f),
+                )
+                Icon(
+                    imageVector = AppIcons.CaretRight,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun DocumentRow(
@@ -524,7 +574,7 @@ private fun DocumentRow(
                 // 选择指示：已选实心对勾，未选空心圆
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
+                        .size(22.dp)
                         .clip(CircleShape)
                         .background(
                             if (selected) MaterialTheme.colorScheme.primary
@@ -545,7 +595,7 @@ private fun DocumentRow(
                             AppIcons.Check,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(14.dp),
                         )
                     }
                 }

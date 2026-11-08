@@ -53,6 +53,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -229,6 +230,7 @@ fun LibraryScreen(
             if (selectionMode) {
                 SelectionTopBar(
                     count = selectedIds.size,
+                    scrollBehavior = topBarBehavior,
                     onClose = { libraryViewModel.clearSelection() },
                     onSelectAll = { libraryViewModel.selectAll() },
                     onFavorite = { libraryViewModel.favoriteSelected() },
@@ -242,6 +244,7 @@ fun LibraryScreen(
                         containerColor = MaterialTheme.colorScheme.background,
                         scrolledContainerColor = MaterialTheme.colorScheme.background,
                     ),
+                    scrollBehavior = topBarBehavior,
                     actions = {
                         Box {
                             IconButton(onClick = { sortMenuOpened = true }) {
@@ -453,6 +456,7 @@ fun LibraryScreen(
 @Composable
 private fun SelectionTopBar(
     count: Int,
+    scrollBehavior: TopAppBarScrollBehavior,
     onClose: () -> Unit,
     onSelectAll: () -> Unit,
     onFavorite: () -> Unit,
@@ -460,6 +464,7 @@ private fun SelectionTopBar(
     onDelete: () -> Unit,
 ) {
     TopAppBar(
+        scrollBehavior = scrollBehavior,
         title = { Text("$count") },
         navigationIcon = {
             IconButton(onClick = onClose) {

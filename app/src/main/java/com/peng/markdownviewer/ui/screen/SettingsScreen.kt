@@ -107,7 +107,7 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(paddingValues),
         ) {
-            SettingsSectionHeader("外观")
+            SettingsSectionHeader("外观", isFirst = true)
             SettingsGroupCard {
                 SettingsRow(label = "主题") {
                     ThemeModeSelector(
@@ -116,10 +116,7 @@ fun SettingsScreen(
                         modifier = Modifier.weight(1.4f),
                     )
                 }
-            }
-
-            SettingsSectionHeader("排版")
-            SettingsGroupCard {
+                RowDivider()
                 SettingsRow(label = "字体") {
                     FontSelectionRow(
                         appFont = appFont,
@@ -135,10 +132,7 @@ fun SettingsScreen(
                         modifier = Modifier.weight(1.4f),
                     )
                 }
-            }
-
-            SettingsSectionHeader("渲染")
-            SettingsGroupCard {
+                RowDivider()
                 SettingsRow(label = "渲染方式") {
                     SingleChoiceSegmentedButtonRow(modifier = Modifier.weight(1.4f)) {
                         RenderMode.entries.forEachIndexed { index, mode ->
@@ -188,12 +182,12 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun SettingsSectionHeader(title: String) {
+private fun SettingsSectionHeader(title: String, isFirst: Boolean = false) {
     Text(
         text = title,
-        style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 1.5.sp),
+        style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.2.sp),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 20.dp, top = 24.dp, bottom = 8.dp),
+        modifier = Modifier.padding(start = 20.dp, top = if (isFirst) 16.dp else 24.dp, bottom = 8.dp),
     )
 }
 
@@ -224,7 +218,7 @@ private fun SettingsRow(
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 16.dp, vertical = 8.dp)
-            .heightIn(min = 52.dp),
+            .heightIn(min = 56.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(

@@ -80,9 +80,10 @@ M3 标准 spec 值，`appTypography(fontFamily)` 随全局字体设置。专用�
 
 | 组件 | 规格 |
 |---|---|
+| 分组 | 两组制（2026-11-08 评审）：「外观」= 主题/字体/字号/渲染方式 4 行一卡；「通用」= 清空文档/开源许可 |
 | 分组卡 | Surface：14dp 圆角 · 1dp outlineVariant 描边 · surfaceContainerLowest 底 · 水平 16dp 外边距 |
-| 行 | min 高 52dp · 水平 16dp 内边距 · label bodyLarge · 控件区 `weight(1.4f)` · 无控件时 `Spacer(weight(1f))` + trailing；卡内 hairline 分隔（start 缩进 16dp） |
-| 小节头 | labelSmall + 1.5sp 字距 + onSurfaceVariant，padding(20, 24, 8) |
+| 行 | min 高 56dp · 水平 16dp 内边距 · label bodyLarge · 控件区 `weight(1.4f)` · 无控件时 `Spacer(weight(1f))` + trailing；卡内 hairline 分隔（start 缩进 16dp） |
+| 小节头 | labelMedium + 1.2sp 字距 + onSurfaceVariant；首组 padding(20, 16, 8)，其余 (20, 24, 8) |
 | 破坏性行 | label 用 `error` 色（清空文档） |
 | 页脚 | `v{VERSION_NAME}` labelSmall 居中 |
 

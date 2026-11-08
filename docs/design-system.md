@@ -42,7 +42,7 @@ Component（组件 token，调用点组合）           accentSegmentedColors() 
 | 红 | 破坏性（删除/清空/移除） | `error` |
 | 金 | 收藏 | `tertiary` |
 
-**蓝的允许用点（共 7 处，新增需先改本档）：** FAB、空态主按钮、页签下划线、书签竖线、书签行百分比数字、查看器进度线、正文链接。
+**蓝的允许用点（共 8 处，新增需先改本档）：** FAB、空态主按钮、页签下划线、书签竖线、书签行百分比数字、查看器进度线、页内搜索高亮（普通 30% / 当前 60%）、正文链接。
 
 其余一律墨色：分段选中是 primary 实底（历史遗留 accentSubtle 仅作 M3 组件兜底）；溢出底单选中项文字 primary。
 
@@ -98,7 +98,11 @@ M3 标准 spec 值，`appTypography(fontFamily)` 随全局字体设置。专用�
 
 ### 查看器 ViewerScreen
 
-顶栏：返回 · titleMedium 文件名 · **Aa**（衬线 SemiBold，直达阅读设置）· ⋮（菜单内不再有「阅读设置」项）。页内搜索条无 placeholder，放大镜图标 + 计数自述。底栏/进度线/沉浸/HTML 模式零特殊规格。
+顶栏：返回 · titleMedium 文件名 · **Aa**（衬线 SemiBold，直达阅读设置）· ⋮。**溢出动作 = 底部动作单**（ViewerActionSheet：54dp 行、图标 18dp + bodyLarge、禁用项 onSurfaceVariant 40%，与文档库溢出单同一语言——全 app 唯一溢出范式）。页内搜索条无 placeholder，空查询不显示计数。TOC sheet 当前项 = surfaceContainerHigh 底 + 蓝点 + primary 文字（不用 primaryContainer）。底栏/进度线/沉浸/HTML 模式零特殊规格。
+
+### 开源许可 LicensesScreen
+
+AboutLibraries 组件但颜色全部经自定义 `LibraryColors` 中性化：license/funding/version chip = surfaceContainerHigh 底 + onSurfaceVariant 字（组件默认 Google 蓝违反四色职责）；顶栏 brandTitle；许可正文弹窗走系统色。
 
 ## 边界：阅读面已并入本系统
 

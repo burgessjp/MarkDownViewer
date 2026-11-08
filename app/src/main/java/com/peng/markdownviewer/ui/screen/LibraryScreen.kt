@@ -807,7 +807,7 @@ private fun ScopeTab(label: String, selected: Boolean, onClick: () -> Unit) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .width(IntrinsicSize.Min)
+            .width(IntrinsicSize.Max)
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)
             .padding(top = 2.dp),
     ) {

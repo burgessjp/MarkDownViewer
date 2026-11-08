@@ -544,7 +544,14 @@ fun ViewerScreen(
         topBar = {
             Column {
                 TopAppBar(
-                    title = { Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    title = {
+                        Text(
+                            title,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = readingColors.background,
                         scrolledContainerColor = readingColors.background,

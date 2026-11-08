@@ -40,11 +40,11 @@ import com.peng.markdownviewer.ui.theme.ReadingTheme
 import com.peng.markdownviewer.ui.theme.resolveColors
 import kotlin.math.roundToInt
 
-/** 分段选中态：墨底反白（蓝不进控件）。 */
+/** 分段选中态：primary 实底（与页签/FAB/滑杆同一选中语义，全局唯一强调色）。 */
 @Composable
-fun inkSegmentedColors() = SegmentedButtonDefaults.colors(
-    activeContainerColor = MaterialTheme.colorScheme.onSurface,
-    activeContentColor = MaterialTheme.colorScheme.background,
+fun accentSegmentedColors() = SegmentedButtonDefaults.colors(
+    activeContainerColor = MaterialTheme.colorScheme.primary,
+    activeContentColor = MaterialTheme.colorScheme.onPrimary,
     inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
 )
 
@@ -65,7 +65,7 @@ fun ThemeModeSelector(
                 selected = themeMode == mode,
                 onClick = { onThemeModeChange(mode) },
                 shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
-                colors = inkSegmentedColors(),
+                colors = accentSegmentedColors(),
                 icon = {
                     Icon(
                         imageVector = icon,
@@ -98,7 +98,7 @@ fun FontSelectionRow(
                 selected = appFont == font,
                 onClick = { onFontChange(font) },
                 shape = SegmentedButtonDefaults.itemShape(index = index, count = fonts.size),
-                colors = inkSegmentedColors(),
+                colors = accentSegmentedColors(),
             ) {
                 Text(
                     text = label,

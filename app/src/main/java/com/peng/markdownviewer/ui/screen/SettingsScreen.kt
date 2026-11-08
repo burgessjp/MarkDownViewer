@@ -44,7 +44,7 @@ import com.peng.markdownviewer.data.RenderMode
 import com.peng.markdownviewer.ui.component.FontSelectionRow
 import com.peng.markdownviewer.ui.component.FontSizeSlider
 import com.peng.markdownviewer.ui.component.ThemeModeSelector
-import com.peng.markdownviewer.ui.component.inkSegmentedColors
+import com.peng.markdownviewer.ui.component.accentSegmentedColors
 import com.peng.markdownviewer.ui.icon.AppIcons
 import com.peng.markdownviewer.ui.theme.brandTitle
 import com.peng.markdownviewer.viewmodel.ThemeViewModel
@@ -146,7 +146,7 @@ fun SettingsScreen(
                                 selected = mode == renderMode,
                                 onClick = { themeViewModel.setRenderMode(mode) },
                                 shape = SegmentedButtonDefaults.itemShape(index = index, count = RenderMode.entries.size),
-                                colors = inkSegmentedColors(),
+                                colors = accentSegmentedColors(),
                             ) { Text(mode.label) }
                         }
                     }

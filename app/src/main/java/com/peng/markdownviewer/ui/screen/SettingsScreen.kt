@@ -1,15 +1,15 @@
 package com.peng.markdownviewer.ui.screen
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -20,9 +20,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -41,10 +39,10 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.peng.markdownviewer.BuildConfig
 import com.peng.markdownviewer.data.RenderMode
+import com.peng.markdownviewer.data.ThemeMode
 import com.peng.markdownviewer.ui.component.FontSelectionRow
 import com.peng.markdownviewer.ui.component.FontSizeSlider
-import com.peng.markdownviewer.ui.component.ThemeModeSelector
-import com.peng.markdownviewer.ui.component.accentSegmentedColors
+import com.peng.markdownviewer.ui.component.PillSegmentedRow
 import com.peng.markdownviewer.ui.icon.AppIcons
 import com.peng.markdownviewer.ui.theme.brandTitle
 import com.peng.markdownviewer.viewmodel.ThemeViewModel
@@ -107,13 +105,16 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(paddingValues),
         ) {
-            SettingsSectionHeader("外观", isFirst = true)
-            SettingsGroupCard {
+            SettingsBlock(title = "外观") {
                 SettingsRow(label = "主题") {
-                    ThemeModeSelector(
-                        themeMode = themeMode,
-                        onThemeModeChange = { themeViewModel.setThemeMode(it) },
-                        modifier = Modifier.weight(1.4f),
+                    PillSegmentedRow(
+                        options = listOf(
+                            ThemeMode.SYSTEM to "系统",
+                            ThemeMode.LIGHT to "浅色",
+                            ThemeMode.DARK to "深色",
+                        ),
+                        selected = themeMode,
+                        onSelect = { themeViewModel.setThemeMode(it) },
                     )
                 }
                 RowDivider()
@@ -121,7 +122,6 @@ fun SettingsScreen(
                     FontSelectionRow(
                         appFont = appFont,
                         onFontChange = { themeViewModel.setAppFont(it) },
-                        modifier = Modifier.weight(1.4f),
                     )
                 }
                 RowDivider()
@@ -129,26 +129,21 @@ fun SettingsScreen(
                     FontSizeSlider(
                         fontSize = fontSize,
                         onFontSizeChange = { themeViewModel.setFontSize(it) },
-                        modifier = Modifier.weight(1.4f),
+                        modifier = Modifier.width(160.dp),
                     )
                 }
                 RowDivider()
                 SettingsRow(label = "渲染方式") {
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.weight(1.4f)) {
-                        RenderMode.entries.forEachIndexed { index, mode ->
-                            SegmentedButton(
-                                selected = mode == renderMode,
-                                onClick = { themeViewModel.setRenderMode(mode) },
-                                shape = SegmentedButtonDefaults.itemShape(index = index, count = RenderMode.entries.size),
-                                colors = accentSegmentedColors(),
-                            ) { Text(mode.label) }
-                        }
-                    }
+                    PillSegmentedRow(
+                        options = RenderMode.entries.map { it to it.label },
+                        selected = renderMode,
+                        onSelect = { themeViewModel.setRenderMode(it) },
+                    )
                 }
             }
 
-            SettingsSectionHeader("通用")
-            SettingsGroupCard {
+            Spacer(modifier = Modifier.height(16.dp))
+            SettingsBlock(title = "通用") {
                 SettingsRow(
                     label = "清空文档",
                     labelColor = MaterialTheme.colorScheme.error,
@@ -181,27 +176,28 @@ fun SettingsScreen(
     }
 }
 
+/** 纸阶分组块：sunken 色阶底、无边框、小节头收入块内（spec: docs/design-system.md 设置节）。 */
 @Composable
-private fun SettingsSectionHeader(title: String, isFirst: Boolean = false) {
-    Text(
-        text = title,
-        style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.2.sp),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 20.dp, top = if (isFirst) 16.dp else 24.dp, bottom = 8.dp),
-    )
-}
-
-@Composable
-private fun SettingsGroupCard(content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
-    androidx.compose.material3.Surface(
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+private fun SettingsBlock(
+    title: String,
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
     ) {
-        Column(content = content)
+        Column {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.2.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 6.dp),
+            )
+            content()
+        }
     }
 }
 
@@ -211,13 +207,12 @@ private fun SettingsRow(
     labelColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface,
     onClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
-    content: (@Composable RowScope.() -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = 20.dp, vertical = 8.dp)
             .heightIn(min = 56.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -225,21 +220,13 @@ private fun SettingsRow(
             text = label,
             style = MaterialTheme.typography.bodyLarge,
             color = labelColor,
-            modifier = Modifier.padding(end = 16.dp),
         )
-        if (content != null) {
-            content()
-        } else {
-            Spacer(modifier = Modifier.weight(1f))
-        }
+        Spacer(modifier = Modifier.weight(1f))
         trailing?.invoke()
     }
 }
 
 @Composable
 private fun RowDivider() {
-    HorizontalDivider(
-        color = MaterialTheme.colorScheme.outlineVariant,
-        modifier = Modifier.padding(start = 16.dp),
-    )
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }

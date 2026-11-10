@@ -117,30 +117,11 @@ object AppIcons {
         )
     }
 
-    val DeviceMobile: ImageVector by lazy {
-        buildIcon(
-            name = "DeviceMobile",
-            d = "M5 4a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2z" + circle(12f, 18f, 0.5f),
-        )
-    }
-
     val DotsThreeVertical: ImageVector by lazy {
         buildIcon(
             name = "DotsThreeVertical",
             d = circle(12f, 5f, 1f) + circle(12f, 12f, 1f) + circle(12f, 19f, 1f),
         )
-    }
-
-    val Sun: ImageVector by lazy {
-        buildIcon(
-            name = "Sun",
-            d = circle(12f, 12f, 4f) +
-                "M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41",
-        )
-    }
-
-    val Moon: ImageVector by lazy {
-        buildIcon(name = "Moon", d = "M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z")
     }
 
     val FolderOpen: ImageVector by lazy {

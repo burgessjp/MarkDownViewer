@@ -1,68 +1,62 @@
 package com.peng.markdownviewer.ui.component
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import com.peng.markdownviewer.data.AppFont
 import com.peng.markdownviewer.data.FontSize
-import com.peng.markdownviewer.data.ThemeMode
-import com.peng.markdownviewer.ui.icon.AppIcons
 import kotlin.math.roundToInt
 
-/** 分段选中态：primary 实底（与页签/FAB/滑杆同一选中语义，全局唯一强调色）。 */
+/** 胶囊分段（全局统一分段语言，spec: docs/design-system.md 共用控件节）：白底胶囊容器 + 选中段 primary 实底。 */
 @Composable
-fun accentSegmentedColors() = SegmentedButtonDefaults.colors(
-    activeContainerColor = MaterialTheme.colorScheme.primary,
-    activeContentColor = MaterialTheme.colorScheme.onPrimary,
-    inactiveContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-)
-
-@Composable
-fun ThemeModeSelector(
-    themeMode: ThemeMode,
-    onThemeModeChange: (ThemeMode) -> Unit,
+fun <T> PillSegmentedRow(
+    options: List<Pair<T, String>>,
+    selected: T,
+    onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
+    labelFontFamily: ((T) -> FontFamily?)? = null,
 ) {
-    val options = listOf(
-        Triple(ThemeMode.SYSTEM, AppIcons.DeviceMobile, "系统"),
-        Triple(ThemeMode.LIGHT, AppIcons.Sun, "浅色"),
-        Triple(ThemeMode.DARK, AppIcons.Moon, "深色"),
-    )
-    SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
-        options.forEachIndexed { index, (mode, icon, label) ->
-            SegmentedButton(
-                selected = themeMode == mode,
-                onClick = { onThemeModeChange(mode) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
-                colors = accentSegmentedColors(),
-                icon = {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                },
-            ) {
-                Text(label)
-            }
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        options.forEach { (value, label) ->
+            val active = value == selected
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                fontFamily = labelFontFamily?.invoke(value),
+                color = if (active) MaterialTheme.colorScheme.onPrimary
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .background(if (active) MaterialTheme.colorScheme.primary else Color.Transparent)
+                    .clickable { onSelect(value) }
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+            )
         }
     }
 }
@@ -73,31 +67,23 @@ fun FontSelectionRow(
     onFontChange: (AppFont) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val fonts = listOf(
-        AppFont.SERIF to "衬线",
-        AppFont.SANS_SERIF to "无衬线",
-        AppFont.MONOSPACE to "等宽",
-    )
-
-    SingleChoiceSegmentedButtonRow(modifier = modifier.fillMaxWidth()) {
-        fonts.forEachIndexed { index, (font, label) ->
-            SegmentedButton(
-                selected = appFont == font,
-                onClick = { onFontChange(font) },
-                shape = SegmentedButtonDefaults.itemShape(index = index, count = fonts.size),
-                colors = accentSegmentedColors(),
-            ) {
-                Text(
-                    text = label,
-                    fontFamily = when (font) {
-                        AppFont.SERIF -> FontFamily.Serif
-                        AppFont.MONOSPACE -> FontFamily.Monospace
-                        else -> null
-                    },
-                )
+    PillSegmentedRow(
+        options = listOf(
+            AppFont.SERIF to "衬线",
+            AppFont.SANS_SERIF to "无衬线",
+            AppFont.MONOSPACE to "等宽",
+        ),
+        selected = appFont,
+        onSelect = onFontChange,
+        modifier = modifier,
+        labelFontFamily = { font ->
+            when (font) {
+                AppFont.SERIF -> FontFamily.Serif
+                AppFont.MONOSPACE -> FontFamily.Monospace
+                else -> null
             }
-        }
-    }
+        },
+    )
 }
 
 @Composable
@@ -165,7 +151,12 @@ fun ReadingSettingsSheet(
                 color = MaterialTheme.colorScheme.outlineVariant,
                 modifier = Modifier.padding(vertical = 14.dp),
             )
-            FontSelectionRow(appFont = appFont, onFontChange = onFontChange)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+            ) {
+                FontSelectionRow(appFont = appFont, onFontChange = onFontChange)
+            }
         }
     }
 }

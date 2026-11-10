@@ -80,10 +80,11 @@ M3 标准 spec 值，`appTypography(fontFamily)` 随全局字体设置。专用�
 
 | 组件 | 规格 |
 |---|---|
-| 分组 | 两组制（2026-11-08 评审）：「外观」= 主题/字体/字号/渲染方式 4 行一卡；「通用」= 清空文档/开源许可 |
-| 分组卡 | Surface：14dp 圆角 · 1dp outlineVariant 描边 · surfaceContainerLowest 底 · 水平 16dp 外边距 |
-| 行 | min 高 56dp · 水平 16dp 内边距 · label bodyLarge · 控件区 `weight(1.4f)` · 无控件时 `Spacer(weight(1f))` + trailing；卡内 hairline 分隔（start 缩进 16dp） |
-| 小节头 | labelMedium + 1.2sp 字距 + onSurfaceVariant；首组 padding(20, 16, 8)，其余 (20, 24, 8) |
+| 分组 | 两组制不变：「外观」= 主题/字体/字号/渲染方式；「通用」= 清空文档/开源许可 |
+| 分组块（纸阶，2026-11-10） | Surface：20dp 圆角 · **无描边** · surfaceContainerLow 底 · 水平 16dp 外边距 · 块间距 16dp（分组靠色阶不靠线框） |
+| 小节头 | 收入块内：labelMedium + 1.2sp 字距 + onSurfaceVariant，padding(start 20, top 16, bottom 6) |
+| 行 | min 高 56dp · 水平 20dp 内边距 · label bodyLarge · 控件走 trailing（`Spacer(weight 1f)` 推右，字号滑杆定宽 160dp）；块内 hairline **全宽**分隔 |
+| 胶囊分段 | 共用 `PillSegmentedRow`（规格见共用控件节）；主题选项纯文字无图标 |
 | 破坏性行 | label 用 `error` 色（清空文档） |
 | 页脚 | `v{VERSION_NAME}` labelSmall 居中 |
 
@@ -91,10 +92,10 @@ M3 标准 spec 值，`appTypography(fontFamily)` 随全局字体设置。专用�
 
 | 组件 | 规格 |
 |---|---|
-| 分段控件 | `accentSegmentedColors()`：选中 primary 实底 / onPrimary 字；未选中透明底 onSurfaceVariant |
-| 字体分段 | 选项文字以自身字形渲染（衬线项用 Serif、等宽项用 Monospace）——即预览 |
+| 胶囊分段（`PillSegmentedRow`，全局唯一分段语言） | surfaceContainerLowest 胶囊容器（50% 圆角 · 3dp 内边距 · 2dp 段距）· 选中段 primary 实底 + onPrimary · 未选中 onSurfaceVariant · 段内边距(14, 9) 约 40dp 高。2026-11-10 起取代 M3 SegmentedButton（`accentSegmentedColors` 已随旧实现移除） |
+| 字体分段 | `FontSelectionRow`（设置页与 Aa 面板共用）：选项文字以自身字形渲染（衬线项 Serif、等宽项 Monospace）——即预览 |
 | 字号滑杆 | `A-` ——滑杆—— `A+`（两端字形即刻度）；track hairline / activeTrack / thumb 均 primary；无刻度文字 |
-| Aa 面板 | 无标题无分组：字号滑杆 → divider → 字体分段（阅读面跟随应用主题，无独立阅读主题） |
+| Aa 面板 | 无标题无分组：字号滑杆 → divider → 字体分段（胶囊行居中）；阅读面跟随应用主题，无独立阅读主题 |
 
 ### 查看器 ViewerScreen
 

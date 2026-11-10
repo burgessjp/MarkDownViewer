@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>设置页重设计 · 五个方向</title>
+<style>
+  :root{
+    --paper:#FAFAFA; --lowest:#FFFFFF; --sunken:#F4F4F5; --container:#F0F0F2;
+    --container-high:#EBEBEE; --hairline:#E4E4E7; --hairline-on-sunken:#E7E7EA;
+    --ink:#18181B; --ink-2:#71717A; --ink-3:#A1A1AA;
+    --blue:#0057C9; --on-blue:#FDFCF9; --red:#C0453E;
+    --night:#131316; --night-ink:#E9E9EC; --night-2:#8E8E96; --night-line:#27272C;
+    --serif:"Songti SC","STSong","Noto Serif SC","SimSun",serif;
+    --sans:-apple-system,"PingFang SC","HarmonyOS Sans SC","Noto Sans SC","Microsoft YaHei",sans-serif;
+    --mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-font-smoothing:antialiased}
+
+  /* ---------- 画廊外壳（石墨） ---------- */
+  body{background:var(--night);color:var(--night-ink);font-family:var(--sans)}
+  .gallery-head{padding:56px 48px 8px}
+  .gallery-head h1{font-family:var(--serif);font-size:30px;font-weight:600;letter-spacing:.5px}
+  .gallery-head p{margin-top:12px;color:var(--night-2);font-size:13px;letter-spacing:.3px}
+  .scroller{display:flex;gap:44px;padding:36px 48px 64px;overflow-x:auto;align-items:flex-start}
+  .frame{flex:0 0 auto;width:393px}
+  .frame-label{margin-bottom:18px;padding-right:8px}
+  .frame-label .no{font-family:var(--mono);font-size:12px;color:var(--night-2)}
+  .frame-label h2{font-family:var(--serif);font-size:21px;font-weight:600;margin-top:4px}
+  .frame-label .desc{margin-top:6px;font-size:13px;color:var(--night-ink);line-height:1.6}
+  .frame-label .traits{margin-top:8px;font-size:12px;color:var(--night-2);line-height:1.7}
+  .frame-label .traits span::before{content:"· "}
+
+  /* ---------- 手机壳 ---------- */
+  .phone{background:#0B0B0D;border-radius:52px;padding:11px;box-shadow:0 24px 60px rgba(0,0,0,.5),inset 0 0 0 1.5px #26262B}
+  .screen{width:371px;height:812px;border-radius:41px;overflow:hidden;background:var(--paper);
+    color:var(--ink);font-family:var(--sans);display:flex;flex-direction:column;position:relative}
+  .statusbar{height:44px;flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;
+    padding:10px 26px 0;color:var(--ink)}
+  .statusbar .time{font-size:14px;font-weight:600;letter-spacing:.2px}
+  .statusbar .icons{display:flex;align-items:center;gap:5px}
+  .appbar{height:56px;flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:0 8px}
+  .appbar .back{width:40px;height:40px;display:flex;align-items:center;justify-content:center;color:var(--ink)}
+  .appbar .title{font-family:var(--serif);font-size:17px;font-weight:600;letter-spacing:.4px}
+  .sbody{flex:1;overflow:hidden}
+  .verfoot{flex:0 0 auto;text-align:center;font-size:11px;color:var(--ink-2);padding:18px 0 26px}
+
+  /* 通用小件 */
+  .slider{position:relative;height:18px;display:flex;align-items:center}
+  .slider .track{position:relative;height:4px;border-radius:2px;background:var(--container-high);flex:1}
+  .slider .fill{position:absolute;left:0;top:0;bottom:0;border-radius:2px;background:var(--blue)}
+  .slider .thumb{position:absolute;top:50%;width:18px;height:18px;border-radius:50%;background:var(--blue);
+    transform:translate(-50%,-50%);box-shadow:0 0 0 4px rgba(0,87,201,.12)}
+  .a-end{font-size:13px;color:var(--ink-2);flex:0 0 auto}
+  .a-end.big{font-size:17px;color:var(--ink)}
+  [data-opt]{cursor:pointer;-webkit-tap-highlight-color:transparent}
+  [data-opt]:focus-visible{outline:2px solid var(--blue);outline-offset:2px;border-radius:8px}
+  @media (prefers-reduced-motion:no-preference){
+    [data-opt],.chip,.pill{transition:background-color .12s ease,color .12s ease,border-color .12s ease,box-shadow .12s ease}
+  }
+
+  /* ============ 方向 1 · 纸阶 ============ */
+  .d1-body{padding:14px 16px 0}
+  .d1-block{background:var(--sunken);border-radius:20px;margin-bottom:16px}
+  .d1-block .head{font-size:11px;letter-spacing:2px;color:var(--ink-2);padding:18px 20px 4px}
+  .d1-row{display:flex;align-items:center;justify-content:space-between;gap:12px;
+    min-height:62px;padding:10px 20px}
+  .d1-row + .d1-row{border-top:1px solid var(--hairline-on-sunken)}
+  .d1-row .label{font-size:15px}
+  .d1-row .label.danger{color:var(--red)}
+  .d1-seg{display:flex;background:var(--lowest);border-radius:999px;padding:3px;flex:0 0 auto}
+  .d1-seg .pill{font-size:12.5px;padding:6px 14px;border-radius:999px;color:var(--ink-2);white-space:nowrap}
+  .d1-seg .pill.sel{background:var(--blue);color:var(--on-blue);font-weight:500}
+  .d1-seg .pill.serif{font-family:var(--serif)}
+  .d1-seg .pill.mono{font-family:var(--mono);font-size:12px}
+  .d1-slider{width:150px;display:flex;align-items:center;gap:8px}
+  .d1-chev{color:var(--ink-3);flex:0 0 auto;display:flex}
+
+  /* ============ 方向 2 · 试读所见即所得 ============ */
+  .d2-body{padding:12px 16px 0}
+  .d2-preview{background:var(--lowest);border:1px solid var(--hairline);border-radius:14px;
+    padding:16px 18px;margin-bottom:18px}
+  .d2-preview h3{font-family:var(--serif);font-size:18px;font-weight:600;margin-bottom:8px}
+  .d2-preview p{font-family:var(--serif);font-size:14.5px;line-height:1.75;color:var(--ink)}
+  .d2-preview p a{color:var(--blue);text-decoration:none}
+  .d2-preview p code{font-family:var(--mono);font-size:12px;background:var(--sunken);
+    border-radius:5px;padding:1.5px 6px;color:var(--ink)}
+  .d2-head{font-size:11px;letter-spacing:2px;color:var(--ink-2);margin:0 4px 10px}
+  .d2-group{margin-bottom:18px}
+  .d2-themes{display:flex;gap:10px}
+  .d2-theme{flex:1;border-radius:12px;padding:5px}
+  .d2-theme .mini{height:56px;border-radius:8px;border:1px solid var(--hairline);overflow:hidden;
+    display:flex;flex-direction:column;gap:5px;padding:9px 10px}
+  .d2-theme .mini i{display:block;height:4px;border-radius:2px;background:var(--container-high)}
+  .d2-theme .mini i.w{width:100%}
+  .d2-theme .mini i.m{width:72%}
+  .d2-theme .mini i.b{width:44%;background:var(--blue)}
+  .d2-theme .name{font-size:11px;color:var(--ink-2);text-align:center;margin-top:7px}
+  .d2-theme.sel{box-shadow:0 0 0 2px var(--blue)}
+  .d2-theme.sel .name{color:var(--ink)}
+  .d2-theme.dark .mini{background:var(--night);border-color:var(--night)}
+  .d2-theme.dark .mini i{background:var(--night-line)}
+  .d2-theme.dark .mini i.b{background:#7CA4DE}
+  .d2-theme.auto .mini{background:linear-gradient(118deg,var(--paper) 50%,var(--night) 50%);border-color:var(--hairline)}
+  .d2-theme.auto .mini i{background:linear-gradient(118deg,var(--container-high) 50%,var(--night-line) 50%)}
+  .d2-theme.auto .mini i.b{background:linear-gradient(118deg,var(--blue) 50%,#7CA4DE 50%)}
+  .d2-fonts{display:flex;gap:10px}
+  .d2-font{flex:1;border:1px solid var(--hairline);border-radius:12px;background:var(--lowest);
+    text-align:center;padding:12px 0 9px}
+  .d2-font .glyph{font-size:21px;line-height:1.2;color:var(--ink-2)}
+  .d2-font .name{font-size:11px;color:var(--ink-2);margin-top:4px}
+  .d2-font.serif .glyph{font-family:var(--serif)}
+  .d2-font.mono .glyph{font-family:var(--mono);font-size:19px}
+  .d2-font.sel{border-color:var(--blue)}
+  .d2-font.sel .glyph{color:var(--ink)}
+  .d2-font.sel .name{color:var(--ink)}
+  .d2-font.sel .glyph{position:relative}
+  .d2-sizerow{display:flex;align-items:center;gap:14px;background:var(--lowest);
+    border:1px solid var(--hairline);border-radius:12px;padding:14px 16px}
+  .d2-sizerow .name{font-size:13px;color:var(--ink-2);flex:0 0 auto}
+  .d2-sizerow .slider{flex:1}
+  .d2-renders{display:flex;gap:10px}
+  .d2-render{flex:1;border:1px solid var(--hairline);border-radius:12px;background:var(--lowest);padding:11px 14px}
+  .d2-render .name{font-size:14px;color:var(--ink)}
+  .d2-render .note{font-size:11px;color:var(--ink-2);margin-top:3px}
+  .d2-render.sel{border-color:var(--blue)}
+  .d2-render.sel .name{color:var(--blue);font-weight:600}
+  .d2-list{background:var(--lowest);border:1px solid var(--hairline);border-radius:14px;margin-bottom:0}
+  .d2-lrow{display:flex;align-items:center;justify-content:space-between;min-height:54px;padding:6px 18px}
+  .d2-lrow + .d2-lrow{border-top:1px solid var(--hairline)}
+  .d2-lrow .label{font-size:15px}
+  .d2-lrow .label.danger{color:var(--red)}
+
+  /* ============ 方向 3 · 文档风 ============ */
+  .d3-body{padding:10px 22px 0}
+  .d3-h2{display:flex;align-items:baseline;gap:8px;border-bottom:1px solid var(--hairline);
+    padding:16px 0 10px;margin-bottom:2px}
+  .d3-h2 .hash{font-family:var(--mono);font-size:14px;font-weight:500;color:var(--ink-3)}
+  .d3-h2 .txt{font-family:var(--serif);font-size:19px;font-weight:600;letter-spacing:.4px}
+  .d3-row{display:flex;align-items:center;justify-content:space-between;gap:12px;
+    min-height:58px;padding:10px 0}
+  .d3-row + .d3-row{border-top:1px solid var(--hairline)}
+  .d3-row .label{font-size:15px}
+  .d3-row .label.danger{color:var(--red)}
+  .d3-chips{display:flex;gap:8px;flex:0 0 auto}
+  .d3-chip{font-family:var(--mono);font-size:12px;padding:5px 11px;border-radius:6px;
+    background:var(--container);color:var(--ink)}
+  .d3-chip.sel{background:var(--blue);color:var(--on-blue)}
+  .d3-slider{width:150px;display:flex;align-items:center;gap:8px}
+  .d3-chev{color:var(--ink-3);display:flex}
+  .d3-hr{border:none;border-top:1px solid var(--hairline);margin:0 0 8px}
+
+  /* ============ 方向 4 · 疏排 ============ */
+  .d4-body{padding:8px 26px 0}
+  .d4-sec{font-family:var(--serif);font-size:20px;font-weight:600;letter-spacing:.6px;
+    margin:40px 0 6px}
+  .d4-sec.first{margin-top:22px}
+  .d4-row{display:flex;align-items:center;justify-content:space-between;gap:16px;
+    min-height:70px;padding:12px 0}
+  .d4-row + .d4-row{border-top:1px solid var(--hairline)}
+  .d4-row .label{font-size:15.5px}
+  .d4-row .label.danger{color:var(--red)}
+  .d4-tabs{display:flex;gap:22px;flex:0 0 auto}
+  .d4-tab{font-size:14px;color:var(--ink-2);padding:4px 1px 8px}
+  .d4-tab.sel{color:var(--ink);font-weight:600;box-shadow:inset 0 -2px 0 var(--blue)}
+  .d4-tab.serif{font-family:var(--serif)}
+  .d4-tab.mono{font-family:var(--mono);font-size:13px}
+  .d4-slider{width:158px;display:flex;align-items:center;gap:8px}
+  .d4-slider .track{height:3px}
+  .d4-slider .thumb{width:16px;height:16px;box-shadow:none}
+  .d4-chev{color:var(--ink-3);display:flex}
+
+  /* ============ 方向 5 · 控制台 ============ */
+  .d5-body{padding:14px 16px 0}
+  .d5-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
+  .d5-tile{background:var(--lowest);border:1px solid var(--hairline);border-radius:14px;
+    padding:13px 14px 14px;display:flex;flex-direction:column;min-height:118px}
+  .d5-tile .name{font-size:11px;letter-spacing:2px;color:var(--ink-2)}
+  .d5-tile .area{flex:1;display:flex;align-items:center;justify-content:center;padding-top:8px}
+  .d5-dots{display:flex;gap:14px;align-items:center}
+  .d5-dot{display:flex;flex-direction:column;align-items:center;gap:6px}
+  .d5-dot .c{width:26px;height:26px;border-radius:50%;border:1px solid var(--hairline)}
+  .d5-dot .t{font-size:10px;color:var(--ink-2)}
+  .d5-dot.light .c{background:var(--lowest)}
+  .d5-dot.dark .c{background:#27272C;border-color:#27272C}
+  .d5-dot.auto .c{background:linear-gradient(135deg,var(--paper) 50%,#27272C 50%)}
+  .d5-dot.sel .c{box-shadow:0 0 0 2px var(--blue)}
+  .d5-dot.sel .t{color:var(--ink)}
+  .d5-faces{display:flex;gap:16px}
+  .d5-face{display:flex;flex-direction:column;align-items:center;gap:2px}
+  .d5-face .g{font-size:17px;color:var(--ink-2);padding:0 2px 5px}
+  .d5-face .t{font-size:10px;color:var(--ink-2)}
+  .d5-face.serif .g{font-family:var(--serif)}
+  .d5-face.mono .g{font-family:var(--mono);font-size:15px}
+  .d5-face.sel .g{color:var(--ink);font-weight:600;box-shadow:inset 0 -2px 0 var(--blue)}
+  .d5-face.sel .t{color:var(--ink)}
+  .d5-slider{display:flex;align-items:center;gap:8px;width:100%}
+  .d5-modes{display:flex;gap:8px}
+  .d5-mode{font-size:12.5px;padding:6px 14px;border-radius:999px;background:var(--sunken);color:var(--ink-2)}
+  .d5-mode.sel{background:var(--blue);color:var(--on-blue);font-weight:500}
+  .d5-list{background:var(--lowest);border:1px solid var(--hairline);border-radius:14px}
+  .d5-lrow{display:flex;align-items:center;justify-content:space-between;min-height:54px;padding:6px 18px}
+  .d5-lrow + .d5-lrow{border-top:1px solid var(--hairline)}
+  .d5-lrow .label{font-size:15px}
+  .d5-lrow .label.danger{color:var(--red)}
+  .d5-chev{color:var(--ink-3);display:flex}
+</style>
+</head>
+<body>
+
+<header class="gallery-head">
+  <h1>设置页重设计 · 五个方向</h1>
+  <p>均以冷白浅色呈现，控件可点按体验选中态；选定后我再映射石墨深色并落地 Compose。</p>
+</header>
+
+<div class="scroller">
+
+  <!-- ================= 方向 1 ================= -->
+  <div class="frame">
+    <div class="frame-label">
+      <div class="no">01</div>
+      <h2>纸阶</h2>
+      <div class="desc">去描边去卡片感：分组改用 Sunken 色阶块，标题收入块内，控件统一胶囊。</div>
+      <div class="traits"><span>更软更现代的 M3</span><span>分组感靠色阶不靠线</span></div>
+    </div>
+    <div class="phone"><div class="screen">
+      <div class="statusbar">
+        <span class="time">9:41</span>
+        <span class="icons">
+          <svg width="16" height="11" viewBox="0 0 16 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="4.5" width="3" height="6.5" rx="1"/><rect x="9" y="2" width="3" height="9" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/></svg>
+          <svg width="15" height="11" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.6a10 10 0 0 1 13 0"/><path d="M4 7.4a6.3 6.3 0 0 1 8 0"/><circle cx="8" cy="10.3" r="1.4" fill="currentColor" stroke="none"/></svg>
+          <svg width="23" height="11" viewBox="0 0 25 12" fill="currentColor"><rect x="0.5" y="0.5" width="20" height="11" rx="3.5" fill="none" stroke="currentColor"/><rect x="2.2" y="2.2" width="13" height="7.6" rx="1.8"/><path d="M22.8 3.8v4.4a2.3 2.3 0 0 0 0-4.4z"/></svg>
+        </span>
+      </div>
+      <div class="appbar">
+        <span class="back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></span>
+        <span class="title">设置</span>
+      </div>
+      <div class="sbody d1-body">
+        <div class="d1-block">
+          <div class="head">外观</div>
+          <div class="d1-row">
+            <span class="label">主题</span>
+            <span class="d1-seg" data-group="d1-theme">
+              <span class="pill sel" data-opt>系统</span><span class="pill" data-opt>浅色</span><span class="pill" data-opt>深色</span>
+            </span>
+          </div>
+          <div class="d1-row">
+            <span class="label">字体</span>
+            <span class="d1-seg" data-group="d1-font">
+              <span class="pill serif sel" data-opt>衬线</span><span class="pill" data-opt>无衬线</span><span class="pill mono" data-opt>等宽</span>
+            </span>
+          </div>
+          <div class="d1-row">
+            <span class="label">字号</span>
+            <span class="d1-slider">
+              <span class="a-end">A</span>
+              <span class="slider"><span class="track"><span class="fill" style="width:55%"></span><span class="thumb" style="left:55%"></span></span></span>
+              <span class="a-end big">A</span>
+            </span>
+          </div>
+          <div class="d1-row">
+            <span class="label">渲染方式</span>
+            <span class="d1-seg" data-group="d1-render">
+              <span class="pill sel" data-opt>原生</span><span class="pill" data-opt>HTML</span>
+            </span>
+          </div>
+        </div>
+        <div class="d1-block">
+          <div class="head">通用</div>
+          <div class="d1-row">
+            <span class="label danger">清空文档</span>
+          </div>
+          <div class="d1-row">
+            <span class="label">开源许可</span>
+            <span class="d1-chev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></span>
+          </div>
+        </div>
+      </div>
+      <div class="verfoot">v1.0.0</div>
+    </div></div>
+  </div>
+
+  <!-- ================= 方向 2 ================= -->
+  <div class="frame">
+    <div class="frame-label">
+      <div class="no">02</div>
+      <h2>试读所见即所得</h2>
+      <div class="desc">顶部一块真实试读样张，主题、字体、字号的选择效果即刻可见；每个选择器自带预览。</div>
+      <div class="traits"><span>选择即预览</span><span>信息量最大</span></div>
+    </div>
+    <div class="phone"><div class="screen">
+      <div class="statusbar">
+        <span class="time">9:41</span>
+        <span class="icons">
+          <svg width="16" height="11" viewBox="0 0 16 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="4.5" width="3" height="6.5" rx="1"/><rect x="9" y="2" width="3" height="9" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/></svg>
+          <svg width="15" height="11" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.6a10 10 0 0 1 13 0"/><path d="M4 7.4a6.3 6.3 0 0 1 8 0"/><circle cx="8" cy="10.3" r="1.4" fill="currentColor" stroke="none"/></svg>
+          <svg width="23" height="11" viewBox="0 0 25 12" fill="currentColor"><rect x="0.5" y="0.5" width="20" height="11" rx="3.5" fill="none" stroke="currentColor"/><rect x="2.2" y="2.2" width="13" height="7.6" rx="1.8"/><path d="M22.8 3.8v4.4a2.3 2.3 0 0 0 0-4.4z"/></svg>
+        </span>
+      </div>
+      <div class="appbar">
+        <span class="back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></span>
+        <span class="title">设置</span>
+      </div>
+      <div class="sbody d2-body">
+        <div class="d2-preview">
+          <h3>快速入门</h3>
+          <p>在库中打开任意 <a>Markdown 文件</a>，阅读进度与书签自动保留；导出支持 PDF 与长图，HTML 模式可渲染数学公式。</p>
+        </div>
+        <div class="d2-group">
+          <div class="d2-head">主题</div>
+          <div class="d2-themes" data-group="d2-theme">
+            <span class="d2-theme auto sel" data-opt><span class="mini"><i class="w"></i><i class="m"></i><i class="b"></i></span><span class="name">系统</span></span>
+            <span class="d2-theme" data-opt><span class="mini"><i class="w"></i><i class="m"></i><i class="b"></i></span><span class="name">浅色</span></span>
+            <span class="d2-theme dark" data-opt><span class="mini"><i class="w"></i><i class="m"></i><i class="b"></i></span><span class="name">深色</span></span>
+          </div>
+        </div>
+        <div class="d2-group">
+          <div class="d2-head">字体</div>
+          <div class="d2-fonts" data-group="d2-font">
+            <span class="d2-font serif sel" data-opt><span class="glyph">文 Aa</span><span class="name">衬线</span></span>
+            <span class="d2-font" data-opt><span class="glyph">文 Aa</span><span class="name">无衬线</span></span>
+            <span class="d2-font mono" data-opt><span class="glyph">文 Aa</span><span class="name">等宽</span></span>
+          </div>
+        </div>
+        <div class="d2-group">
+          <div class="d2-sizerow">
+            <span class="name">字号</span>
+            <span class="a-end">A</span>
+            <span class="slider"><span class="track"><span class="fill" style="width:55%"></span><span class="thumb" style="left:55%"></span></span></span>
+            <span class="a-end big">A</span>
+          </div>
+        </div>
+        <div class="d2-group">
+          <div class="d2-head">渲染方式</div>
+          <div class="d2-renders" data-group="d2-render">
+            <span class="d2-render sel" data-opt><span class="name">原生</span><span class="note">长图导出 · 精确搜索</span></span>
+            <span class="d2-render" data-opt><span class="name">HTML</span><span class="note">数学公式 · 内嵌图片</span></span>
+          </div>
+        </div>
+        <div class="d2-group" style="margin-bottom:0">
+          <div class="d2-head">通用</div>
+          <div class="d2-list">
+            <div class="d2-lrow"><span class="label danger">清空文档</span></div>
+            <div class="d2-lrow"><span class="label">开源许可</span><span class="d1-chev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></span></div>
+          </div>
+        </div>
+      </div>
+      <div class="verfoot">v1.0.0</div>
+    </div></div>
+  </div>
+
+  <!-- ================= 方向 3 ================= -->
+  <div class="frame">
+    <div class="frame-label">
+      <div class="no">03</div>
+      <h2>文档风</h2>
+      <div class="desc">设置页本身像一篇 Markdown：## 标题 + 代码片值，取值以 inline code 形式呈现——设置页演示应用自己。</div>
+      <div class="traits"><span>最贴产品身份</span><span>值即代码片</span></div>
+    </div>
+    <div class="phone"><div class="screen">
+      <div class="statusbar">
+        <span class="time">9:41</span>
+        <span class="icons">
+          <svg width="16" height="11" viewBox="0 0 16 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="4.5" width="3" height="6.5" rx="1"/><rect x="9" y="2" width="3" height="9" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/></svg>
+          <svg width="15" height="11" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.6a10 10 0 0 1 13 0"/><path d="M4 7.4a6.3 6.3 0 0 1 8 0"/><circle cx="8" cy="10.3" r="1.4" fill="currentColor" stroke="none"/></svg>
+          <svg width="23" height="11" viewBox="0 0 25 12" fill="currentColor"><rect x="0.5" y="0.5" width="20" height="11" rx="3.5" fill="none" stroke="currentColor"/><rect x="2.2" y="2.2" width="13" height="7.6" rx="1.8"/><path d="M22.8 3.8v4.4a2.3 2.3 0 0 0 0-4.4z"/></svg>
+        </span>
+      </div>
+      <div class="appbar">
+        <span class="back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></span>
+        <span class="title">设置</span>
+      </div>
+      <div class="sbody d3-body">
+        <div class="d3-h2"><span class="hash">##</span><span class="txt">外观</span></div>
+        <div>
+          <div class="d3-row">
+            <span class="label">主题</span>
+            <span class="d3-chips" data-group="d3-theme">
+              <span class="d3-chip sel" data-opt>系统</span><span class="d3-chip" data-opt>浅色</span><span class="d3-chip" data-opt>深色</span>
+            </span>
+          </div>
+          <div class="d3-row">
+            <span class="label">字体</span>
+            <span class="d3-chips" data-group="d3-font">
+              <span class="d3-chip sel" data-opt>衬线</span><span class="d3-chip" data-opt>无衬线</span><span class="d3-chip" data-opt>等宽</span>
+            </span>
+          </div>
+          <div class="d3-row">
+            <span class="label">字号</span>
+            <span class="d3-slider">
+              <span class="a-end">A</span>
+              <span class="slider"><span class="track"><span class="fill" style="width:55%"></span><span class="thumb" style="left:55%"></span></span></span>
+              <span class="a-end big">A</span>
+            </span>
+          </div>
+          <div class="d3-row">
+            <span class="label">渲染方式</span>
+            <span class="d3-chips" data-group="d3-render">
+              <span class="d3-chip sel" data-opt>原生</span><span class="d3-chip" data-opt>HTML</span>
+            </span>
+          </div>
+        </div>
+        <div class="d3-h2"><span class="hash">##</span><span class="txt">通用</span></div>
+        <div>
+          <div class="d3-row"><span class="label danger">清空文档</span></div>
+          <div class="d3-row">
+            <span class="label">开源许可</span>
+            <span class="d3-chev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></span>
+          </div>
+        </div>
+        <hr class="d3-hr">
+      </div>
+      <div class="verfoot">v1.0.0</div>
+    </div></div>
+  </div>
+
+  <!-- ================= 方向 4 ================= -->
+  <div class="frame">
+    <div class="frame-label">
+      <div class="no">04</div>
+      <h2>疏排</h2>
+      <div class="desc">去掉全部卡片与描边：衬线大节标 + 极大留白 + 发丝线，选择控件复用文档库的下划线页签语言。</div>
+      <div class="traits"><span>最安静、留白最多</span><span>控件语言与库页签统一</span></div>
+    </div>
+    <div class="phone"><div class="screen">
+      <div class="statusbar">
+        <span class="time">9:41</span>
+        <span class="icons">
+          <svg width="16" height="11" viewBox="0 0 16 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="4.5" width="3" height="6.5" rx="1"/><rect x="9" y="2" width="3" height="9" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/></svg>
+          <svg width="15" height="11" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.6a10 10 0 0 1 13 0"/><path d="M4 7.4a6.3 6.3 0 0 1 8 0"/><circle cx="8" cy="10.3" r="1.4" fill="currentColor" stroke="none"/></svg>
+          <svg width="23" height="11" viewBox="0 0 25 12" fill="currentColor"><rect x="0.5" y="0.5" width="20" height="11" rx="3.5" fill="none" stroke="currentColor"/><rect x="2.2" y="2.2" width="13" height="7.6" rx="1.8"/><path d="M22.8 3.8v4.4a2.3 2.3 0 0 0 0-4.4z"/></svg>
+        </span>
+      </div>
+      <div class="appbar">
+        <span class="back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></span>
+        <span class="title">设置</span>
+      </div>
+      <div class="sbody d4-body">
+        <div class="d4-sec first">外观</div>
+        <div>
+          <div class="d4-row">
+            <span class="label">主题</span>
+            <span class="d4-tabs" data-group="d4-theme">
+              <span class="d4-tab sel" data-opt>系统</span><span class="d4-tab" data-opt>浅色</span><span class="d4-tab" data-opt>深色</span>
+            </span>
+          </div>
+          <div class="d4-row">
+            <span class="label">字体</span>
+            <span class="d4-tabs" data-group="d4-font">
+              <span class="d4-tab serif sel" data-opt>衬线</span><span class="d4-tab" data-opt>无衬线</span><span class="d4-tab mono" data-opt>等宽</span>
+            </span>
+          </div>
+          <div class="d4-row">
+            <span class="label">字号</span>
+            <span class="d4-slider">
+              <span class="a-end">A</span>
+              <span class="slider"><span class="track"><span class="fill" style="width:55%"></span><span class="thumb" style="left:55%"></span></span></span>
+              <span class="a-end big">A</span>
+            </span>
+          </div>
+          <div class="d4-row">
+            <span class="label">渲染方式</span>
+            <span class="d4-tabs" data-group="d4-render">
+              <span class="d4-tab sel" data-opt>原生</span><span class="d4-tab" data-opt>HTML</span>
+            </span>
+          </div>
+        </div>
+        <div class="d4-sec">通用</div>
+        <div>
+          <div class="d4-row"><span class="label danger">清空文档</span></div>
+          <div class="d4-row">
+            <span class="label">开源许可</span>
+            <span class="d4-chev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></span>
+          </div>
+        </div>
+      </div>
+      <div class="verfoot">v1.0.0</div>
+    </div></div>
+  </div>
+
+  <!-- ================= 方向 5 ================= -->
+  <div class="frame">
+    <div class="frame-label">
+      <div class="no">05</div>
+      <h2>控制台</h2>
+      <div class="desc">四个外观控件收进 2×2 快捷磁贴，一屏尽收；通用动作走列表卡。</div>
+      <div class="traits"><span>最紧凑、零滚动</span><span>控件密度最高</span></div>
+    </div>
+    <div class="phone"><div class="screen">
+      <div class="statusbar">
+        <span class="time">9:41</span>
+        <span class="icons">
+          <svg width="16" height="11" viewBox="0 0 16 11" fill="currentColor"><rect x="0" y="7" width="3" height="4" rx="1"/><rect x="4.5" y="4.5" width="3" height="6.5" rx="1"/><rect x="9" y="2" width="3" height="9" rx="1"/><rect x="13.5" y="0" width="3" height="11" rx="1"/></svg>
+          <svg width="15" height="11" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M1.5 4.6a10 10 0 0 1 13 0"/><path d="M4 7.4a6.3 6.3 0 0 1 8 0"/><circle cx="8" cy="10.3" r="1.4" fill="currentColor" stroke="none"/></svg>
+          <svg width="23" height="11" viewBox="0 0 25 12" fill="currentColor"><rect x="0.5" y="0.5" width="20" height="11" rx="3.5" fill="none" stroke="currentColor"/><rect x="2.2" y="2.2" width="13" height="7.6" rx="1.8"/><path d="M22.8 3.8v4.4a2.3 2.3 0 0 0 0-4.4z"/></svg>
+        </span>
+      </div>
+      <div class="appbar">
+        <span class="back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></span>
+        <span class="title">设置</span>
+      </div>
+      <div class="sbody d5-body">
+        <div class="d5-grid">
+          <div class="d5-tile">
+            <span class="name">主题</span>
+            <span class="area">
+              <span class="d5-dots" data-group="d5-theme">
+                <span class="d5-dot auto sel" data-opt><span class="c"></span><span class="t">系统</span></span>
+                <span class="d5-dot light" data-opt><span class="c"></span><span class="t">浅色</span></span>
+                <span class="d5-dot dark" data-opt><span class="c"></span><span class="t">深色</span></span>
+              </span>
+            </span>
+          </div>
+          <div class="d5-tile">
+            <span class="name">字体</span>
+            <span class="area">
+              <span class="d5-faces" data-group="d5-font">
+                <span class="d5-face serif sel" data-opt><span class="g">文</span><span class="t">衬线</span></span>
+                <span class="d5-face" data-opt><span class="g">文</span><span class="t">无衬线</span></span>
+                <span class="d5-face mono" data-opt><span class="g">文</span><span class="t">等宽</span></span>
+              </span>
+            </span>
+          </div>
+          <div class="d5-tile">
+            <span class="name">字号</span>
+            <span class="area">
+              <span class="d5-slider">
+                <span class="a-end">A</span>
+                <span class="slider"><span class="track"><span class="fill" style="width:55%"></span><span class="thumb" style="left:55%"></span></span></span>
+                <span class="a-end big">A</span>
+              </span>
+            </span>
+          </div>
+          <div class="d5-tile">
+            <span class="name">渲染方式</span>
+            <span class="area">
+              <span class="d5-modes" data-group="d5-render">
+                <span class="d5-mode sel" data-opt>原生</span>
+                <span class="d5-mode" data-opt>HTML</span>
+              </span>
+            </span>
+          </div>
+        </div>
+        <div class="d5-head" style="font-size:11px;letter-spacing:2px;color:var(--ink-2);margin:0 4px 10px">通用</div>
+        <div class="d5-list">
+          <div class="d5-lrow"><span class="label danger">清空文档</span></div>
+          <div class="d5-lrow"><span class="label">开源许可</span><span class="d5-chev"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></span></div>
+        </div>
+      </div>
+      <div class="verfoot">v1.0.0</div>
+    </div></div>
+  </div>
+
+</div>
+
+<script>
+  document.addEventListener('click', function (e) {
+    var opt = e.target.closest('[data-opt]');
+    if (!opt) return;
+    var group = opt.closest('[data-group]');
+    if (!group) return;
+    group.querySelectorAll('[data-opt]').forEach(function (el) { el.classList.remove('sel'); });
+    opt.classList.add('sel');
+  });
+</script>
+</body>
+</html>

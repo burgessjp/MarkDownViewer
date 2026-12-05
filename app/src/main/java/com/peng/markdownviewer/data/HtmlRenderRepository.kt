@@ -4,6 +4,9 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.core.net.toUri
+import com.peng.markdownviewer.ui.component.CalloutType
+import com.peng.markdownviewer.ui.component.FrontmatterData
+import com.peng.markdownviewer.ui.component.parseFrontmatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.intellij.markdown.flavours.gfm.GFMFlavourDescriptor
@@ -36,6 +39,89 @@ class HtmlRenderRepository(private val context: Context) {
         const val IMG_PATH_PREFIX = "/img/"
         private const val CACHE_DIR = "html_render"
         private const val CACHE_MAX_ENTRIES = 20
+        private const val CACHE_VERSION = "v2:"
+
+        /**
+         * 供原生模式复用的图片路径解析：将 Markdown 中的相对路径解析为真实本地/SAF URI，
+         * 网络/data/已有 scheme 地址原样返回。
+         */
+        fun resolveLocalImageUrl(rawUrl: String, documentUri: Uri?): String {
+            val trimmed = rawUrl.trim()
+            if (trimmed.isEmpty() ||
+                trimmed.startsWith("http://", ignoreCase = true) ||
+                trimmed.startsWith("https://", ignoreCase = true) ||
+                trimmed.startsWith("data:", ignoreCase = true) ||
+                trimmed.startsWith("content://", ignoreCase = true) ||
+                trimmed.startsWith("file://", ignoreCase = true)
+            ) {
+                return trimmed
+            }
+            val parentDir = parentDirectoryPathStatic(documentUri)
+            val resolved = resolveImagePathStatic(trimmed, parentDir) ?: return trimmed
+            return toResolvedUriStatic(resolved, documentUri).toString()
+        }
+
+        internal fun resolveImagePathStatic(src: String, parentDir: String?): String? {
+            if (src.isEmpty()) return null
+            val decoded = percentDecodeStatic(src)
+            if (decoded.startsWith("/")) return decoded
+            val base = parentDir ?: return null
+            val parts = base.split('/').filter { it.isNotEmpty() }.toMutableList()
+            decoded.split('/').forEach { segment ->
+                when (segment) {
+                    "", "." -> {}
+                    ".." -> if (parts.isNotEmpty()) parts.removeAt(parts.size - 1)
+                    else -> parts.add(segment)
+                }
+            }
+            if (parts.isEmpty()) return null
+            return "/" + parts.joinToString("/")
+        }
+
+        internal fun percentDecodeStatic(value: String): String {
+            if (!value.contains('%')) return value
+            return buildString(value.length) {
+                var i = 0
+                while (i < value.length) {
+                    val c = value[i]
+                    if (c == '%' && i + 2 < value.length) {
+                        val hex = value.substring(i + 1, i + 3)
+                        val code = hex.toIntOrNull(16)
+                        if (code != null) {
+                            append(code.toChar())
+                            i += 3
+                            continue
+                        }
+                    }
+                    append(c)
+                    i++
+                }
+            }
+        }
+
+        private fun parentDirectoryPathStatic(documentUri: Uri?): String? {
+            if (documentUri == null) return null
+            return when (documentUri.scheme) {
+                "file" -> File(documentUri.path ?: return null).parent?.takeIf { it.isNotEmpty() }
+                "content" -> runCatching {
+                    val docId = DocumentsContract.getDocumentId(documentUri)
+                    if (docId.contains('/')) {
+                        docId.substringBeforeLast('/')
+                    } else {
+                        docId.substringBefore(':', docId).ifEmpty { return@runCatching null } + ":"
+                    }
+                }.getOrNull()
+                else -> null
+            }
+        }
+
+        private fun toResolvedUriStatic(idOrPath: String, ref: Uri?): Uri = when (ref?.scheme) {
+            "content" -> DocumentsContract.buildDocumentUri(
+                ref.authority,
+                idOrPath.removePrefix("/"),
+            )
+            else -> File(idOrPath).toUri()
+        }
     }
 
     /** 主题/排版 CSS 变量（design D7），文档组装与运行时换肤共用。 */
@@ -83,19 +169,23 @@ class HtmlRenderRepository(private val context: Context) {
                 bodyFile.setLastModified(System.currentTimeMillis())
                 return@withContext body to uris
             }
+            val parsed = parseFrontmatter(markdown)
+            val bodyMarkdown = parsed.body
             val raw = runCatching {
                 val flavour = GFMFlavourDescriptor()
-                val tree = MarkdownParser(flavour).buildMarkdownTreeFromString(markdown)
-                HtmlGenerator(markdown, tree, flavour).generateHtml()
+                val tree = MarkdownParser(flavour).buildMarkdownTreeFromString(bodyMarkdown)
+                HtmlGenerator(bodyMarkdown, tree, flavour).generateHtml()
             }.getOrElse {
                 // 极端解析失败：退化为转义文本，保证文档仍可读
                 "<pre>" + it.message?.let { m -> "<!-- $m -->" } +
-                    markdown.replace("&", "&amp;").replace("<", "&lt;") + "</pre>"
+                    bodyMarkdown.replace("&", "&amp;").replace("<", "&lt;") + "</pre>"
             }
 
             val sanitized = HtmlSanitizer.sanitize(raw)
-            val mathHandled = separateMathSpans(sanitized)
-            val (rewritten, imageUris) = rewriteImages(mathHandled, documentUri)
+            val calloutHandled = transformCallouts(sanitized)
+            val mathHandled = separateMathSpans(calloutHandled)
+            val frontmatterHtml = parsed.frontmatter?.let { renderFrontmatterHtml(it) }.orEmpty()
+            val (rewritten, imageUris) = rewriteImages(frontmatterHtml + mathHandled, documentUri)
 
             cacheDir.mkdirs()
             bodyFile.writeText(rewritten, Charsets.UTF_8)
@@ -105,7 +195,12 @@ class HtmlRenderRepository(private val context: Context) {
         }
 
     /** 组装完整查看文档。轻量字符串拼接，主题/字号变化时重复调用成本可忽略。 */
-    fun buildDocument(body: String, vars: ThemeVars, savedFraction: Float): String {
+    fun buildDocument(
+        body: String,
+        vars: ThemeVars,
+        savedFraction: Float,
+        mermaidEnabled: Boolean = false,
+    ): String {
         val restore = savedFraction.coerceIn(0f, 1f)
         return """<!DOCTYPE html>
 <html>
@@ -113,25 +208,48 @@ class HtmlRenderRepository(private val context: Context) {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="/katex/katex.min.css">
-<script>window.MV_THEME=${vars.toJson()};window.MV_RESTORE=$restore;</script>
+<script>window.MV_THEME=${vars.toJson()};window.MV_RESTORE=$restore;window.MV_MERMAID=$mermaidEnabled;</script>
 <style>
 html{background:var(--mv-bg)}
 body{background:var(--mv-bg);color:var(--mv-fg);font-family:var(--mv-font-family);
 font-size:var(--mv-font-size);line-height:var(--mv-line-height);
-padding:16px 16px 48px;max-width:720px;margin:0 auto;word-wrap:break-word}
+padding:16px 16px 88px;max-width:720px;margin:0 auto;word-wrap:break-word}
 a{color:var(--mv-link)}
 pre,code{font-family:monospace}
 code{background:var(--mv-code-bg);border-radius:6px;padding:2px 5px}
-pre{background:var(--mv-code-bg);border-radius:12px;padding:14px;overflow-x:auto;white-space:pre-wrap}
+pre{background:var(--mv-code-bg);border-radius:12px;padding:14px;overflow-x:auto;white-space:pre;-webkit-overflow-scrolling:touch;margin:0}
 pre code{background:transparent;padding:0}
+.mv-code-wrap{margin:12px 0;border-radius:12px;background:var(--mv-code-bg);overflow:hidden}
+.mv-code-wrap pre{border-radius:0;padding:12px 14px}
+.mv-code-wrap.mv-wrap pre{white-space:pre-wrap;word-break:break-word}
+.mv-code-header{display:flex;align-items:center;justify-content:space-between;padding:6px 10px 4px 14px;font-size:12px;color:var(--mv-secondary);border-bottom:1px solid rgba(128,128,128,.14)}
+.mv-code-lang{text-transform:uppercase;letter-spacing:.4px;font-family:sans-serif;font-weight:600}
+.mv-code-actions{display:flex;gap:6px}
+.mv-code-btn{background:transparent;border:1px solid rgba(128,128,128,.25);color:var(--mv-secondary);border-radius:6px;padding:2px 8px;font-size:11px;cursor:pointer;font-family:sans-serif}
+.mv-code-btn.mv-active{color:var(--mv-link);border-color:var(--mv-link)}
 blockquote{border-left:3px solid var(--mv-secondary);margin-left:0;padding-left:16px;color:var(--mv-secondary)}
-table{border-collapse:collapse}
-td,th{border:1px solid var(--mv-secondary);padding:6px 12px}
+.mv-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;margin:12px 0}
+table{border-collapse:collapse;min-width:100%}
+td,th{border:1px solid var(--mv-secondary);padding:6px 12px;white-space:nowrap}
 img{max-width:100%}
 hr{border:none;border-top:1px solid var(--mv-secondary);opacity:.4}
 mark[data-mv]{background:var(--mv-hl);color:inherit;border-radius:2px}
 mark.mv-cur{background:var(--mv-hl-cur)}
 .katex-display{overflow-x:auto;overflow-y:hidden;padding:4px 0}
+.mv-frontmatter{background:var(--mv-code-bg);border-radius:12px;padding:10px 14px;margin:0 0 16px;font-size:.88em}
+.mv-frontmatter summary{cursor:pointer;font-weight:600;color:var(--mv-secondary)}
+.mv-fm-list{margin:8px 0 0;padding-top:8px;border-top:1px solid rgba(128,128,128,.2)}
+.mv-fm-row{display:flex;gap:10px;padding:2px 0}
+.mv-fm-key{color:var(--mv-secondary);min-width:76px;flex-shrink:0}
+.mv-fm-val{color:var(--mv-fg);word-break:break-word}
+.mv-callout{border-left:3.5px solid #2F81F7;background:rgba(47,129,247,.08);border-radius:10px;padding:10px 14px;margin:12px 0}
+.mv-callout-title{font-weight:600;font-size:.92em;margin-bottom:4px;color:#2F81F7}
+.mv-callout-tip{border-left-color:#2DA44E;background:rgba(45,164,78,.08)}.mv-callout-tip .mv-callout-title{color:#2DA44E}
+.mv-callout-important{border-left-color:#8957E5;background:rgba(137,87,229,.08)}.mv-callout-important .mv-callout-title{color:#8957E5}
+.mv-callout-warning{border-left-color:#D29922;background:rgba(210,153,34,.09)}.mv-callout-warning .mv-callout-title{color:#D29922}
+.mv-callout-caution{border-left-color:#DA3633;background:rgba(218,54,51,.08)}.mv-callout-caution .mv-callout-title{color:#DA3633}
+.mv-callout p:last-child{margin-bottom:0}
+.mv-mermaid{overflow-x:auto;text-align:center;margin:14px 0}
 </style>
 </head>
 <body>
@@ -142,6 +260,32 @@ $body
 </body>
 </html>"""
     }
+
+    // --- Frontmatter 与 Callout HTML 渲染 ---
+
+    private fun renderFrontmatterHtml(frontmatter: FrontmatterData): String = buildString {
+        append("""<details class="mv-frontmatter"><summary>文档属性 (${frontmatter.entries.size})</summary><div class="mv-fm-list">""")
+        frontmatter.entries.forEach { (k, v) ->
+            append("""<div class="mv-fm-row"><span class="mv-fm-key">${escapeHtml(k)}</span><span class="mv-fm-val">${escapeHtml(v)}</span></div>""")
+        }
+        append("</div></details>")
+    }
+
+    private val calloutBlockRegex = Regex(
+        """<blockquote>\s*<p>\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\](?:[ \t]+([^\n<]*))?(?:\r?\n|<br\s*/?>)?([\s\S]*?)</blockquote>""",
+        RegexOption.IGNORE_CASE,
+    )
+
+    internal fun transformCallouts(html: String): String =
+        calloutBlockRegex.replace(html) { match ->
+            val typeName = match.groupValues[1].uppercase()
+            val type = runCatching { CalloutType.valueOf(typeName) }.getOrNull() ?: CalloutType.NOTE
+            val customTitle = match.groupValues[2].trim()
+            val title = customTitle.ifEmpty { type.defaultLabel }
+            val rest = match.groupValues[3].trimStart()
+            val typeClass = type.name.lowercase()
+            """<div class="mv-callout mv-callout-$typeClass"><div class="mv-callout-title">${escapeHtml(title)}</div><p>$rest</div>"""
+        }
 
     // --- 数学 span 处理（design D3）---
     // GFM flavour 自带数学解析：$...$ / $$...$$ 生成 <span class="math" inline="...">。
@@ -212,62 +356,27 @@ $body
     }
 
     /** 相对/绝对本地路径 → 基于 parentDir 的绝对路径（. 与 .. 归一）。失败返回 null。 */
-    internal fun resolveImagePath(src: String, parentDir: String?): String? {
-        if (src.isEmpty()) return null
-        val decoded = percentDecode(src)
-        if (decoded.startsWith("/")) return decoded
-        val base = parentDir ?: return null
-        val parts = base.split('/').filter { it.isNotEmpty() }.toMutableList()
-        decoded.split('/').forEach { segment ->
-            when (segment) {
-                "", "." -> {}
-                ".." -> if (parts.isNotEmpty()) parts.removeAt(parts.size - 1)
-                else -> parts.add(segment)
-            }
-        }
-        if (parts.isEmpty()) return null
-        return "/" + parts.joinToString("/")
-    }
+    internal fun resolveImagePath(src: String, parentDir: String?): String? =
+        resolveImagePathStatic(src, parentDir)
 
     /** 路径百分号解码（%20 → 空格）；无框架依赖，单测可覆盖。 */
-    internal fun percentDecode(value: String): String {
-        if (!value.contains('%')) return value
-        return buildString(value.length) {
-            var i = 0
-            while (i < value.length) {
-                val c = value[i]
-                if (c == '%' && i + 2 < value.length) {
-                    val hex = value.substring(i + 1, i + 3)
-                    val code = hex.toIntOrNull(16)
-                    if (code != null) {
-                        append(code.toChar())
-                        i += 3
-                        continue
-                    }
-                }
-                append(c)
-                i++
-            }
-        }
-    }
+    internal fun percentDecode(value: String): String =
+        percentDecodeStatic(value)
 
     /** 文档 URI → 父目录路径（file:// 为文件路径；content:// 为 SAF docId 路径）。 */
-    private fun parentDirectoryPath(documentUri: Uri?): String? {
-        if (documentUri == null) return null
-        return when (documentUri.scheme) {
-            "file" -> File(documentUri.path ?: return null).parent?.takeIf { it.isNotEmpty() }
+    private fun parentDirectoryPath(documentUri: Uri?): String? =
+        when (documentUri?.scheme) {
+            "file" -> File(documentUri.path ?: "").parent?.takeIf { it.isNotEmpty() }
             "content" -> runCatching {
                 val docId = DocumentsContract.getDocumentId(documentUri)
                 if (docId.contains('/')) {
                     docId.substringBeforeLast('/')
                 } else {
-                    // 已到卷根，如 "primary:Download" 的父 "primary:"
                     docId.substringBefore(':', docId).ifEmpty { return@runCatching null } + ":"
                 }
             }.getOrNull()
             else -> null
         }
-    }
 
     /** 解析结果（路径或 docId）→ 真实 URI。 */
     private fun toResolvedUri(idOrPath: String, ref: Uri?): Uri = when (ref?.scheme) {
@@ -283,7 +392,8 @@ $body
 
     private fun cacheKey(markdown: String, documentUri: Uri?): String {
         val digest = MessageDigest.getInstance("MD5")
-        val input = markdown.toByteArray(Charsets.UTF_8) +
+        val input = CACHE_VERSION.toByteArray(Charsets.UTF_8) +
+            markdown.toByteArray(Charsets.UTF_8) +
             (documentUri?.toString()?.toByteArray(Charsets.UTF_8) ?: ByteArray(0))
         return digest.digest(input).joinToString("") { "%02x".format(it) }
     }

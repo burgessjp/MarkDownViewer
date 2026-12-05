@@ -1,8 +1,12 @@
 package com.peng.markdownviewer.ui.component
 
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.withStyle
 import com.mikepenz.markdown.model.MarkdownAnnotator
 import com.mikepenz.markdown.model.markdownAnnotator
 import org.intellij.markdown.MarkdownElementTypes
+import org.intellij.markdown.MarkdownTokenTypes
 import org.intellij.markdown.ast.ASTNode
 import org.intellij.markdown.ast.getTextInNode
 import org.intellij.markdown.flavours.gfm.GFMElementTypes
@@ -40,13 +44,47 @@ internal fun taskMarkGlyph(content: CharSequence, node: ASTNode): String? {
     return if (checked) "☑ " else "☐ "
 }
 
-/** 带数学公式原文还原的 annotator：其余节点返回 false 走默认渲染。 */
+/** 带数学公式原文还原与页内搜索高亮的 annotator：其余节点返回 false 走默认渲染。 */
 // annotate 实为扩展函数类型 AnnotatedString.Builder.(content, node) -> Boolean，接收者即 builder。
-internal fun markdownMathAnnotator(): MarkdownAnnotator = markdownAnnotator { content, node ->
+internal fun markdownMathAnnotator(
+    searchQuery: String = "",
+    activeMatchOffset: Int = -1,
+    matchHighlightColor: Color = Color.Transparent,
+    currentMatchHighlightColor: Color = Color.Transparent,
+): MarkdownAnnotator = markdownAnnotator { content, node ->
     val literal = mathLiteral(content, node)
     if (literal != null) {
         append(literal)
         true
+    } else if (searchQuery.isNotBlank() && node.type == MarkdownTokenTypes.TEXT) {
+        val text = node.getTextInNode(content).toString()
+        val firstHit = text.indexOf(searchQuery, ignoreCase = true)
+        if (firstHit < 0) {
+            false
+        } else {
+            var cursor = 0
+            var hit = firstHit
+            while (hit >= 0) {
+                if (hit > cursor) {
+                    append(text.substring(cursor, hit))
+                }
+                val globalOffset = node.startOffset + hit
+                val bg = if (globalOffset == activeMatchOffset) {
+                    currentMatchHighlightColor
+                } else {
+                    matchHighlightColor
+                }
+                withStyle(SpanStyle(background = bg)) {
+                    append(text.substring(hit, hit + searchQuery.length))
+                }
+                cursor = hit + searchQuery.length
+                hit = text.indexOf(searchQuery, startIndex = cursor, ignoreCase = true)
+            }
+            if (cursor < text.length) {
+                append(text.substring(cursor))
+            }
+            true
+        }
     } else {
         false
     }

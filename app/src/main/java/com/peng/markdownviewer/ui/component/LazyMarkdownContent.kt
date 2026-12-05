@@ -1,5 +1,6 @@
 package com.peng.markdownviewer.ui.component
 
+import android.net.Uri
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -9,6 +10,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -47,15 +49,29 @@ fun LazyMarkdownContent(
     modifier: Modifier = Modifier,
     themeViewModel: ThemeViewModel = viewModel(),
     onInternalLink: (String) -> Boolean = { false },
+    documentUri: Uri? = null,
+    frontmatter: FrontmatterData? = null,
+    searchQuery: String = "",
+    activeMatchOffset: Int = -1,
+    matchHighlightColor: Color = Color.Transparent,
+    currentMatchHighlightColor: Color = Color.Transparent,
 ) {
     val config = rememberMarkdownRenderConfig(themeViewModel)
     val uriHandler = rememberMarkdownUriHandler(onInternalLink = onInternalLink)
-    val mathAnnotator = remember { markdownMathAnnotator() }
-    val components = remember(config.highlightsBuilder) {
+    val mathAnnotator = remember(searchQuery, activeMatchOffset, matchHighlightColor, currentMatchHighlightColor) {
+        markdownMathAnnotator(
+            searchQuery = searchQuery,
+            activeMatchOffset = activeMatchOffset,
+            matchHighlightColor = matchHighlightColor,
+            currentMatchHighlightColor = currentMatchHighlightColor,
+        )
+    }
+    val components = remember(config.highlightsBuilder, documentUri) {
         markdownRenderingComponents(
             highlightsBuilder = config.highlightsBuilder,
             headings = emptyList(),
             onHeadingPositioned = { _, _ -> },
+            documentUri = documentUri,
         )
     }
     val nodes = state.node.children
@@ -67,6 +83,7 @@ fun LazyMarkdownContent(
         LocalMarkdownTypography provides appMarkdownTypography(
             baseFontSize = config.baseFontSize,
             fontFamily = config.fontFamily,
+            lineHeightMultiplier = config.lineHeightMultiplier,
         ),
         LocalMarkdownPadding provides appMarkdownPadding(),
         LocalMarkdownDimens provides appMarkdownDimens(),
@@ -82,6 +99,11 @@ fun LazyMarkdownContent(
                 state = listState,
                 modifier = modifier,
             ) {
+                if (frontmatter != null) {
+                    item(key = "frontmatter") {
+                        FrontmatterCard(frontmatter = frontmatter)
+                    }
+                }
                 items(
                     count = nodes.size,
                     key = { index -> nodes[index].startOffset },

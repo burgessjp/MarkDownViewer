@@ -3,6 +3,7 @@ package com.peng.markdownviewer.ui.screen
 import android.Manifest
 import android.content.Intent
 import android.os.Build
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -109,6 +110,7 @@ import com.peng.markdownviewer.data.AppFont
 import com.peng.markdownviewer.data.HtmlRenderRepository
 import com.peng.markdownviewer.data.RenderMode
 import com.peng.markdownviewer.data.ThemeMode
+import com.peng.markdownviewer.ui.component.FrontmatterCard
 import com.peng.markdownviewer.ui.component.HtmlViewerController
 import com.peng.markdownviewer.ui.component.HtmlWebViewContent
 import com.peng.markdownviewer.ui.component.ImageViewerDialog
@@ -118,6 +120,7 @@ import com.peng.markdownviewer.ui.component.PdfView
 import com.peng.markdownviewer.ui.component.ReadingSettingsSheet
 import com.peng.markdownviewer.ui.component.extractHeadings
 import com.peng.markdownviewer.ui.component.nodeIndexForOffset
+import com.peng.markdownviewer.ui.component.parseFrontmatter
 import com.peng.markdownviewer.ui.icon.AppIcons
 import com.peng.markdownviewer.ui.theme.AppMotion
 import com.peng.markdownviewer.ui.theme.AppShapes
@@ -161,7 +164,10 @@ fun ViewerScreen(
     val themeMode by themeViewModel.themeMode.collectAsState()
     val fontSize by themeViewModel.fontSize.collectAsState()
     val appFont by themeViewModel.appFont.collectAsState()
+    val lineSpacing by themeViewModel.lineSpacing.collectAsState()
+    val keepScreenOn by themeViewModel.keepScreenOn.collectAsState()
     val renderMode by themeViewModel.renderMode.collectAsState()
+    val mermaidEnabled by themeViewModel.mermaidEnabled.collectAsState()
     val readingColors = readingColors()
 
     val fontFamilyCss = when (appFont) {
@@ -202,9 +208,15 @@ fun ViewerScreen(
         }
     }
 
-    // --- 渲染分流：AUTO 自动检测公式/内嵌 HTML，支持当前文档临时切换 ---
-    val autoNeedsHtml = remember(uiState) {
-        (uiState as? MarkdownUiState.Success)?.content?.let { needsHtmlRendering(it) } ?: false
+    // --- Frontmatter 拆分与渲染分流：AUTO 自动检测公式/内嵌 HTML/（可选）Mermaid ---
+    val parsedMarkdown = remember(uiState) {
+        (uiState as? MarkdownUiState.Success)?.content?.let { parseFrontmatter(it) }
+    }
+    val displayMarkdown = parsedMarkdown?.body
+    val autoNeedsHtml = remember(uiState, mermaidEnabled) {
+        (uiState as? MarkdownUiState.Success)?.content?.let {
+            needsHtmlRendering(it, mermaidEnabled = mermaidEnabled)
+        } ?: false
     }
     val htmlMode = uiState is MarkdownUiState.Success && !showRawSource && when (sessionHtmlOverride) {
         true -> true
@@ -225,11 +237,13 @@ fun ViewerScreen(
 
     // MD 渲染与 TXT 共用一个滚动容器，阅读进度/搜索定位因此统一
     val contentScrollState = rememberScrollState()
+    val rawScrollState = rememberScrollState()
     // 长文档（懒渲染）使用 LazyListState，进度按块下标记录
     val lazyListState = rememberLazyListState()
     val headingPositions = remember { mutableStateMapOf<Int, Int>() }
     var scrollContainerRootY by remember { mutableIntStateOf(0) }
     var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
+    var rawTextLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
 
     // --- 页内搜索 ---
     var searchActive by remember { mutableStateOf(false) }
@@ -242,28 +256,36 @@ fun ViewerScreen(
         is MarkdownUiState.PlainText -> state.content
         else -> null
     }
-    val matches = remember(searchQuery, documentContent) {
-        documentContent?.let { findMatches(it, searchQuery) } ?: emptyList()
+    // 搜索源文：源码模式搜原文；渲染模式搜剥离 Frontmatter 后的正文，确保偏移精确对齐
+    val searchSourceContent = when (val state = uiState) {
+        is MarkdownUiState.Success -> if (showRawSource) state.content else (displayMarkdown ?: state.content)
+        is MarkdownUiState.PlainText -> state.content
+        else -> null
+    }
+    val matches = remember(searchQuery, searchSourceContent) {
+        searchSourceContent?.let { findMatches(it, searchQuery) } ?: emptyList()
     }
     // 搜索计数/导航统一入口：HTML 模式来自 JS 桥，原生模式来自 Kotlin 匹配
     val searchTotal = if (htmlMode) htmlController.matchCount else matches.size
     val searchCurrent = if (htmlMode) htmlController.currentMatch else currentMatchIndex
+    val activeMatchOffset = if (!htmlMode && searchActive && searchQuery.isNotBlank()) {
+        matches.getOrNull(currentMatchIndex) ?: -1
+    } else -1
 
-    val headings = remember(uiState) {
-        val state = uiState
-        if (state is MarkdownUiState.Success) extractHeadings(state.content) else emptyList()
+    val headings = remember(displayMarkdown) {
+        displayMarkdown?.let { extractHeadings(it) } ?: emptyList()
     }
 
-    // 长文档（懒渲染）：整文一次解析，渲染按顶层节点懒加载；HTML 模式不走懒渲染
-    val bigContent = (uiState as? MarkdownUiState.Success)
-        ?.content
-        ?.takeIf { renderMode == RenderMode.NATIVE && it.length > LAZY_RENDER_THRESHOLD_CHARS }
+    // 长文档（懒渲染）：整文一次解析，渲染按顶层节点懒加载；AUTO 走原生时同样生效
+    val bigContent = displayMarkdown
+        ?.takeIf { !htmlMode && !showRawSource && it.length > LAZY_RENDER_THRESHOLD_CHARS }
     val lazyStateHolder = if (bigContent != null) {
         rememberMarkdownState(content = bigContent)
     } else null
     val lazyParseState = lazyStateHolder?.state?.collectAsState()
     val lazyState = lazyParseState?.value
     val lazyNodes = (lazyState as? State.Success)?.node?.children
+    val lazyHeaderCount = if (parsedMarkdown?.frontmatter != null) 1 else 0
 
     // 页内搜索高亮：蓝 = 状态（四色职责）；当前匹配加深透明度区分
     val matchHighlightColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.30f)
@@ -278,13 +300,21 @@ fun ViewerScreen(
         val offset = matches[index]
         when (uiState) {
             is MarkdownUiState.Success -> {
-                if (showRawSource) showRawSource = false
+                if (showRawSource) {
+                    val layout = rawTextLayoutResult ?: return
+                    val line = layout.getLineForOffset(offset.coerceIn(0, layout.layoutInput.text.length))
+                    val y = layout.getLineTop(line).toInt() - 160
+                    scope.launch {
+                        rawScrollState.animateScrollTo(y.coerceAtLeast(0))
+                    }
+                    return
+                }
                 val nodes = lazyNodes
                 if (nodes != null) {
-                    // 懒渲染：按节点下标跳转
+                    // 懒渲染：按节点下标跳转（含 Frontmatter 头部偏移）
                     scope.launch {
                         lazyListState.animateScrollToItem(
-                            nodeIndexForOffset(nodes, offset)
+                            nodeIndexForOffset(nodes, offset) + lazyHeaderCount
                         )
                     }
                 } else {
@@ -314,14 +344,31 @@ fun ViewerScreen(
         if (!htmlMode && searchActive && matches.isNotEmpty()) jumpToMatch(0)
     }
 
-    // --- chrome 自动隐藏（M3 滚动行为 + 悬浮胶囊联动）---
+    // --- chrome 自动隐藏（M3 滚动行为 + HTML 滚动方向 + 悬浮胶囊联动）---
     val topBarBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
-    val dockVisible by remember {
-        derivedStateOf { searchActive || topBarBehavior.state.collapsedFraction < 0.55f }
+    val dockVisible by remember(htmlMode) {
+        derivedStateOf {
+            searchActive || if (htmlMode) {
+                !htmlController.chromeHidden
+            } else {
+                topBarBehavior.state.collapsedFraction < 0.55f
+            }
+        }
     }
 
-    // --- 沉浸阅读：顶栏完全收起时连状态栏一起隐藏，展开即恢复 ---
+    // --- 沉浸阅读：顶栏完全收起或 HTML 向下滚动时隐藏系统栏；阅读期可选保持常亮 ---
     val activity = context as? ComponentActivity
+    DisposableEffect(keepScreenOn, activity) {
+        val window = activity?.window
+        if (keepScreenOn) {
+            window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        } else {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+        onDispose {
+            window?.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        }
+    }
     // 状态栏图标明暗随应用主题（阅读面已无独立主题）
     val systemDark = isSystemInDarkTheme()
     DisposableEffect(themeMode, systemDark) {
@@ -337,8 +384,14 @@ fun ViewerScreen(
             controller?.isAppearanceLightStatusBars = light
         }
     }
-    LaunchedEffect(Unit) {
-        snapshotFlow { topBarBehavior.state.collapsedFraction >= 0.99f }
+    LaunchedEffect(htmlMode) {
+        snapshotFlow {
+            if (htmlMode) {
+                !searchActive && htmlController.chromeHidden
+            } else {
+                topBarBehavior.state.collapsedFraction >= 0.99f
+            }
+        }
             .collect { hidden ->
                 val window = activity?.window ?: return@collect
                 val controller = WindowCompat.getInsetsController(window, window.decorView)
@@ -357,7 +410,7 @@ fun ViewerScreen(
         if (progressRestored) return@LaunchedEffect
         val nodes = lazyNodes
         if (nodes != null) {
-            lazyListState.scrollToItem(progress.position.coerceIn(0, nodes.lastIndex))
+            lazyListState.scrollToItem(progress.position.coerceIn(0, nodes.lastIndex) + lazyHeaderCount)
             progressRestored = true
         } else if (contentScrollState.maxValue > 0) {
             val fraction = progress.position.toFloat() / progress.maxValue.toFloat()
@@ -377,22 +430,24 @@ fun ViewerScreen(
             }
     }
     // 懒渲染（长文档）：按节点下标保存
-    LaunchedEffect(currentUri, lazyNodes?.size) {
+    LaunchedEffect(currentUri, lazyNodes?.size, lazyHeaderCount) {
         val nodes = lazyNodes ?: return@LaunchedEffect
         snapshotFlow { lazyListState.firstVisibleItemIndex }
             .debounce(600)
             .collect { index ->
-                markdownViewModel.saveReadingProgress(index, nodes.size)
+                val nodeIdx = (index - lazyHeaderCount).coerceIn(0, (nodes.size - 1).coerceAtLeast(0))
+                markdownViewModel.saveReadingProgress(nodeIdx, nodes.size)
             }
     }
-    val readingProgress by remember(htmlMode) {
+    val readingProgress by remember(htmlMode, lazyHeaderCount) {
         derivedStateOf {
             when {
                 htmlMode -> htmlController.scrollFraction
                 else -> {
                     val nodes = lazyNodes
                     if (nodes != null && nodes.isNotEmpty()) {
-                        ((lazyListState.firstVisibleItemIndex + 1).toFloat() / nodes.size)
+                        val nodeIdx = (lazyListState.firstVisibleItemIndex - lazyHeaderCount).coerceAtLeast(0)
+                        ((nodeIdx + 1).toFloat() / nodes.size)
                             .coerceIn(0f, 1f)
                     } else {
                         val max = contentScrollState.maxValue
@@ -407,7 +462,7 @@ fun ViewerScreen(
 
     // --- HTML 模式：页面构建（含进度恢复分数）→ 主题热更 → 进度防抖保存 → 图片点击 ---
 
-    val htmlThemeVars = remember(readingColors, fontSize, appFont, matchHighlightColor, currentMatchHighlightColor) {
+    val htmlThemeVars = remember(readingColors, fontSize, appFont, lineSpacing, matchHighlightColor, currentMatchHighlightColor) {
         val palette = readingColors.toExportPalette()
         HtmlRenderRepository.ThemeVars(
             background = palette.background,
@@ -418,12 +473,12 @@ fun ViewerScreen(
             highlight = matchHighlightColor.toCssRgba(),
             highlightCurrent = currentMatchHighlightColor.toCssRgba(),
             fontSizePx = fontSize.markdownSp.toInt(),
-            lineHeight = 1.6f,
+            lineHeight = lineSpacing.multiplier,
             fontFamilyCss = fontFamilyCss,
         )
     }
 
-    LaunchedEffect(documentContent, currentUri, htmlMode) {
+    LaunchedEffect(documentContent, currentUri, htmlMode, mermaidEnabled) {
         if (!htmlMode) {
             htmlPage = null
             return@LaunchedEffect
@@ -434,7 +489,7 @@ fun ViewerScreen(
             (saved.position.toFloat() / saved.maxValue).coerceIn(0f, 1f)
         } else 0f
         val (body, imageUris) = htmlRenderRepository.prepareBody(content, currentUri)
-        htmlPage = htmlRenderRepository.buildDocument(body, htmlThemeVars, fraction) to imageUris
+        htmlPage = htmlRenderRepository.buildDocument(body, htmlThemeVars, fraction, mermaidEnabled) to imageUris
     }
 
     // 主题/字号/阅读主题切换：CSS 变量热更新，不 reload、滚动位置保持（spec: 主题即时切换）
@@ -464,7 +519,9 @@ fun ViewerScreen(
                         val nodes = lazyNodes
                         if (nodes != null) {
                             scope.launch {
-                                lazyListState.animateScrollToItem(nodeIndexForOffset(nodes, heading.sourceOffset))
+                                lazyListState.animateScrollToItem(
+                                    nodeIndexForOffset(nodes, heading.sourceOffset) + lazyHeaderCount
+                                )
                             }
                         } else {
                             val targetY = headingPositions[heading.index]
@@ -502,6 +559,13 @@ fun ViewerScreen(
             }
         }
         htmlController.onImageClick = { url -> htmlImageUrl = url }
+        htmlController.onCopyText = { text ->
+            scope.launch {
+                clipboard.setClipEntry(
+                    android.content.ClipData.newPlainText("code", text).toClipEntry()
+                )
+            }
+        }
     }
     htmlController.onInternalLink = { href -> handleInternalLink(href) }
 
@@ -522,8 +586,9 @@ fun ViewerScreen(
                     AppTheme(themeViewModel = themeViewModel) {
                         when (state) {
                             is MarkdownUiState.Success -> MarkdownContent(
-                                markdown = state.content,
+                                markdown = displayMarkdown ?: state.content,
                                 themeViewModel = themeViewModel,
+                                documentUri = currentUri,
                             )
                             is MarkdownUiState.PlainText -> Text(
                                 text = state.content,
@@ -620,6 +685,17 @@ fun ViewerScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             Column {
+                AnimatedVisibility(
+                    visible = !htmlMode || searchActive || !htmlController.chromeHidden,
+                    enter = slideInVertically(
+                        animationSpec = AppMotion.springStandard(),
+                        initialOffsetY = { -it },
+                    ) + fadeIn(),
+                    exit = slideOutVertically(
+                        animationSpec = AppMotion.springStandard(),
+                        targetOffsetY = { -it },
+                    ) + fadeOut(),
+                ) {
                 TopAppBar(
                     title = {
                         Column {
@@ -675,6 +751,7 @@ fun ViewerScreen(
                     },
                     scrollBehavior = topBarBehavior,
                 )
+                }
 
                 // 阅读进度细线：2dp，onBackground 8% 轨道 + link 色进度（PDF 走页码体系，不显示）
                 if (searchable) {
@@ -714,19 +791,40 @@ fun ViewerScreen(
 
                 is MarkdownUiState.Success -> {
                     if (showRawSource) {
+                        val rawAnnotated = remember(state.content, matches, currentMatchIndex, searchQuery, searchActive) {
+                            buildAnnotatedString {
+                                append(state.content)
+                                if (searchActive && searchQuery.isNotBlank()) {
+                                    matches.forEachIndexed { i, start ->
+                                        addStyle(
+                                            SpanStyle(
+                                                background = if (i == currentMatchIndex) {
+                                                    currentMatchHighlightColor
+                                                } else {
+                                                    matchHighlightColor
+                                                }
+                                            ),
+                                            start,
+                                            (start + searchQuery.length).coerceAtMost(state.content.length),
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         SelectionContainer {
                             Box(
                                 modifier = Modifier
                                     .fillMaxSize()
                                     .background(readingColors.background)
-                                    .verticalScroll(rememberScrollState())
+                                    .verticalScroll(rawScrollState)
                                     .padding(16.dp)
                             ) {
                                 Text(
-                                    text = state.content,
+                                    text = rawAnnotated,
                                     fontFamily = FontFamily.Monospace,
                                     color = readingColors.onBackground,
                                     style = MaterialTheme.typography.bodyMedium,
+                                    onTextLayout = { rawTextLayoutResult = it },
                                 )
                             }
                         }
@@ -771,6 +869,12 @@ fun ViewerScreen(
                                         .fillMaxSize()
                                         .background(readingColors.background),
                                     onInternalLink = handleInternalLink,
+                                    documentUri = currentUri,
+                                    frontmatter = parsedMarkdown?.frontmatter,
+                                    searchQuery = if (searchActive) searchQuery else "",
+                                    activeMatchOffset = activeMatchOffset,
+                                    matchHighlightColor = matchHighlightColor,
+                                    currentMatchHighlightColor = currentMatchHighlightColor,
                                 )
                             }
                             is State.Error -> {
@@ -792,7 +896,7 @@ fun ViewerScreen(
                                 )
                             }
                             null -> {
-                                Box(
+                                Column(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .background(readingColors.background)
@@ -801,14 +905,22 @@ fun ViewerScreen(
                                         }
                                         .verticalScroll(contentScrollState)
                                 ) {
+                                    parsedMarkdown?.frontmatter?.let { fm ->
+                                        FrontmatterCard(frontmatter = fm)
+                                    }
                                     MarkdownContent(
-                                        markdown = state.content,
-                                        modifier = Modifier.fillMaxSize(),
+                                        markdown = displayMarkdown ?: state.content,
+                                        modifier = Modifier.fillMaxWidth(),
                                         headings = headings,
                                         onHeadingPositioned = { index, y ->
                                             headingPositions[index] = y - scrollContainerRootY + contentScrollState.value
                                         },
                                         onInternalLink = handleInternalLink,
+                                        documentUri = currentUri,
+                                        searchQuery = if (searchActive) searchQuery else "",
+                                        activeMatchOffset = activeMatchOffset,
+                                        matchHighlightColor = matchHighlightColor,
+                                        currentMatchHighlightColor = currentMatchHighlightColor,
                                     )
                                 }
                             }
@@ -850,6 +962,7 @@ fun ViewerScreen(
                                 style = MaterialTheme.typography.bodyLarge.copy(
                                     fontFamily = appFont.fontFamily,
                                     fontSize = fontSize.plainTextSp.sp,
+                                    lineHeight = (fontSize.plainTextSp * lineSpacing.multiplier).sp,
                                 ),
                                 color = readingColors.onBackground,
                                 onTextLayout = { textLayoutResult = it },
@@ -1028,20 +1141,25 @@ fun ViewerScreen(
                 )
                 HorizontalDivider()
 
-                val currentHeadingIndex by remember {
+                val currentHeadingIndex by remember(htmlMode, lazyHeaderCount) {
                     derivedStateOf {
-                        val nodes = lazyNodes
-                        if (nodes != null) {
-                            val offset = nodes.getOrNull(lazyListState.firstVisibleItemIndex)
-                                ?.startOffset ?: 0
-                            headings.lastOrNull { it.sourceOffset <= offset }?.index
+                        if (htmlMode) {
+                            htmlController.activeHeadingIndex.takeIf { it >= 0 }
                                 ?: headings.firstOrNull()?.index ?: -1
                         } else {
-                            val scrollY = contentScrollState.value
-                            headingPositions.entries
-                                .filter { it.value <= scrollY + 1 }
-                                .maxByOrNull { it.value }
-                                ?.key ?: headings.firstOrNull()?.index ?: -1
+                            val nodes = lazyNodes
+                            if (nodes != null) {
+                                val nodeIdx = (lazyListState.firstVisibleItemIndex - lazyHeaderCount).coerceAtLeast(0)
+                                val offset = nodes.getOrNull(nodeIdx)?.startOffset ?: 0
+                                headings.lastOrNull { it.sourceOffset <= offset }?.index
+                                    ?: headings.firstOrNull()?.index ?: -1
+                            } else {
+                                val scrollY = contentScrollState.value
+                                headingPositions.entries
+                                    .filter { it.value <= scrollY + 1 }
+                                    .maxByOrNull { it.value }
+                                    ?.key ?: headings.firstOrNull()?.index ?: -1
+                            }
                         }
                     }
                 }
@@ -1083,7 +1201,7 @@ fun ViewerScreen(
                                     if (nodes != null) {
                                         scope.launch {
                                             lazyListState.animateScrollToItem(
-                                                nodeIndexForOffset(nodes, heading.sourceOffset)
+                                                nodeIndexForOffset(nodes, heading.sourceOffset) + lazyHeaderCount
                                             )
                                         }
                                     } else {
@@ -1130,8 +1248,12 @@ fun ViewerScreen(
             ReadingSettingsSheet(
                 fontSize = fontSize,
                 appFont = appFont,
+                lineSpacing = lineSpacing,
+                keepScreenOn = keepScreenOn,
                 onFontSizeChange = { themeViewModel.setFontSize(it) },
                 onFontChange = { themeViewModel.setAppFont(it) },
+                onLineSpacingChange = { themeViewModel.setLineSpacing(it) },
+                onKeepScreenOnChange = { themeViewModel.setKeepScreenOn(it) },
                 onDismiss = { showSettingsSheet = false },
             )
         }
@@ -1152,13 +1274,15 @@ private val EMBEDDED_HTML_REGEX = Regex(
     """<(table|div|img|details|summary|iframe|svg|br|sup|sub|span|center|figure)\b""",
     RegexOption.IGNORE_CASE,
 )
+private val MERMAID_FENCE_REGEX = Regex("""(?m)^\s*`{3,}\s*mermaid\b""", RegexOption.IGNORE_CASE)
 
-/** 自动分流检测：含块级/行内数学公式或常见内嵌 HTML 时返回 true。 */
-internal fun needsHtmlRendering(markdown: String): Boolean {
+/** 自动分流检测：含块级/行内数学公式、常见内嵌 HTML 或（开启时）Mermaid 代码块返回 true。 */
+internal fun needsHtmlRendering(markdown: String, mermaidEnabled: Boolean = false): Boolean {
     if (markdown.isBlank()) return false
     return MATH_BLOCK_REGEX.containsMatchIn(markdown) ||
         MATH_INLINE_REGEX.containsMatchIn(markdown) ||
-        EMBEDDED_HTML_REGEX.containsMatchIn(markdown)
+        EMBEDDED_HTML_REGEX.containsMatchIn(markdown) ||
+        (mermaidEnabled && MERMAID_FENCE_REGEX.containsMatchIn(markdown))
 }
 
 /** 将标题文本或 #anchor 标准化为可比对 slug（兼容中英文）。 */

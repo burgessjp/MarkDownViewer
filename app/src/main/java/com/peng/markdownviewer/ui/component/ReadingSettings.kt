@@ -21,6 +21,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -40,6 +42,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.peng.markdownviewer.data.AppFont
 import com.peng.markdownviewer.data.FontSize
+import com.peng.markdownviewer.data.LineSpacing
 import com.peng.markdownviewer.ui.theme.AppMotion
 import com.peng.markdownviewer.ui.theme.AppShapes
 import kotlin.math.roundToInt
@@ -206,14 +209,32 @@ fun FontSizeSlider(
     }
 }
 
-/** Aa 阅读设置面板：轻遮罩 + 大圆角底单，调整字号/字体时上方正文实时可见。 */
+@Composable
+fun LineSpacingSelectionRow(
+    lineSpacing: LineSpacing,
+    onLineSpacingChange: (LineSpacing) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    PillSegmentedRow(
+        options = LineSpacing.entries.map { it to it.label },
+        selected = lineSpacing,
+        onSelect = onLineSpacingChange,
+        modifier = modifier,
+    )
+}
+
+/** Aa 阅读设置面板：轻遮罩 + 大圆角底单，调整字号/字体/行距/常亮时上方正文实时可见。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReadingSettingsSheet(
     fontSize: FontSize,
     appFont: AppFont,
+    lineSpacing: LineSpacing,
+    keepScreenOn: Boolean,
     onFontSizeChange: (FontSize) -> Unit,
     onFontChange: (AppFont) -> Unit,
+    onLineSpacingChange: (LineSpacing) -> Unit,
+    onKeepScreenOnChange: (Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(
@@ -235,9 +256,60 @@ fun ReadingSettingsSheet(
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.Center,
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
             ) {
+                Text(
+                    text = "字体",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 FontSelectionRow(appFont = appFont, onFontChange = onFontChange)
+            }
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant,
+                modifier = Modifier.padding(vertical = 14.dp),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "行距",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                LineSpacingSelectionRow(
+                    lineSpacing = lineSpacing,
+                    onLineSpacingChange = onLineSpacingChange,
+                )
+            }
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant,
+                modifier = Modifier.padding(vertical = 14.dp),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = "保持屏幕常亮",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Switch(
+                    checked = keepScreenOn,
+                    onCheckedChange = onKeepScreenOnChange,
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                        checkedTrackColor = MaterialTheme.colorScheme.primary,
+                        uncheckedThumbColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+                        uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        uncheckedBorderColor = Color.Transparent,
+                    ),
+                )
             }
         }
     }

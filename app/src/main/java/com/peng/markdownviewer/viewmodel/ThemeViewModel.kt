@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.peng.markdownviewer.data.AccentSeed
 import com.peng.markdownviewer.data.AppFont
 import com.peng.markdownviewer.data.FontSize
+import com.peng.markdownviewer.data.LineSpacing
 import com.peng.markdownviewer.data.RenderMode
 import com.peng.markdownviewer.data.ThemeMode
 import com.peng.markdownviewer.data.ThemePreferenceRepository
@@ -53,10 +54,28 @@ class ThemeViewModel(application: Application) : AndroidViewModel(application) {
         initialValue = AppFont.SANS_SERIF
     )
 
+    val lineSpacing = repository.lineSpacing.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = LineSpacing.NORMAL
+    )
+
+    val keepScreenOn = repository.keepScreenOn.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = false
+    )
+
     val renderMode = repository.renderMode.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = RenderMode.AUTO
+    )
+
+    val mermaidEnabled = repository.mermaidEnabled.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = false
     )
 
     fun setThemeMode(mode: ThemeMode) {
@@ -83,7 +102,19 @@ class ThemeViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch { repository.setAppFont(font) }
     }
 
+    fun setLineSpacing(spacing: LineSpacing) {
+        viewModelScope.launch { repository.setLineSpacing(spacing) }
+    }
+
+    fun setKeepScreenOn(enabled: Boolean) {
+        viewModelScope.launch { repository.setKeepScreenOn(enabled) }
+    }
+
     fun setRenderMode(mode: RenderMode) {
         viewModelScope.launch { repository.setRenderMode(mode) }
+    }
+
+    fun setMermaidEnabled(enabled: Boolean) {
+        viewModelScope.launch { repository.setMermaidEnabled(enabled) }
     }
 }

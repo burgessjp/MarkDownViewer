@@ -141,6 +141,34 @@ class HtmlRenderRepositoryTest {
         assertTrue(doc.contains("window.MV_RESTORE=0.5"))
         assertTrue(doc.contains("/katex/katex.min.js"))
         assertTrue(doc.contains("/assets/html_viewer.js"))
+        assertTrue(doc.contains("window.MV_MERMAID=false"))
         assertTrue(doc.endsWith("</html>"))
+    }
+
+    @Test
+    fun `build document embeds mermaid flag when enabled`() {
+        val vars = HtmlRenderRepository.ThemeVars(
+            background = "#FFFFFF", text = "#111111", secondary = "#666666",
+            codeBackground = "#F5F5F5", link = "#0066CC",
+            highlight = "#FF000055", highlightCurrent = "#00FF0088",
+            fontSizePx = 15, lineHeight = 1.55f, fontFamilyCss = "sans-serif",
+        )
+        val doc = repo.buildDocument("<p>hi</p>", vars, savedFraction = 0f, mermaidEnabled = true)
+        assertTrue(doc.contains("window.MV_MERMAID=true"))
+    }
+
+    @Test
+    fun `transformCallouts converts alert blockquote to styled div`() {
+        val html = "<blockquote><p>[!NOTE]\n这里是提示内容</p></blockquote>"
+        val out = repo.transformCallouts(html)
+        assertTrue(out.contains("""class="mv-callout mv-callout-note""""))
+        assertTrue(out.contains("注意"))
+        assertTrue(out.contains("这里是提示内容"))
+    }
+
+    @Test
+    fun `transformCallouts leaves normal blockquote untouched`() {
+        val html = "<blockquote><p>普通引用</p></blockquote>"
+        assertEquals(html, repo.transformCallouts(html))
     }
 }

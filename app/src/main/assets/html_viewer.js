@@ -28,6 +28,8 @@
   var settleTimer = null;
   var searchMarks = [];
   var currentMark = -1;
+  var lastScrollY = 0;
+  var lastActiveHeading = -1;
 
   function callNative(fn, args) {
     var bridge = window.Native;
@@ -164,14 +166,38 @@
     return Math.max(0, document.documentElement.scrollHeight - window.innerHeight);
   }
 
+  function reportActiveHeading() {
+    var hs = document.querySelectorAll('h1,h2,h3,h4,h5,h6');
+    if (!hs.length) return;
+    var active = 0;
+    for (var i = 0; i < hs.length; i++) {
+      if (hs[i].getBoundingClientRect().top <= 48) {
+        active = i;
+      } else {
+        break;
+      }
+    }
+    if (active !== lastActiveHeading) {
+      lastActiveHeading = active;
+      callNative('onActiveHeadingChange', [active]);
+    }
+  }
+
   function reportScroll() {
     var max = scrollMax();
     if (max > 0) callNative('onScrollChange', [Math.round(window.scrollY), max]);
+    reportActiveHeading();
   }
 
   // 滚动上报零防抖：进度线需逐帧跟随手势；持久化由原生侧 600ms 防抖负责
   window.addEventListener('scroll', function () {
     if (!settled) return;
+    var y = window.scrollY;
+    var delta = y - lastScrollY;
+    if (Math.abs(delta) > 12 || y <= 8) {
+      callNative('onScrollDirection', [delta > 0 && y > 48, Math.round(y)]);
+      lastScrollY = y;
+    }
     reportScroll();
   });
 
@@ -227,8 +253,120 @@
     }
   }, false);
 
+  // --- 宽表格横向滚动容器 ---
+
+  function enhanceTables() {
+    var tables = document.querySelectorAll('table');
+    for (var i = 0; i < tables.length; i++) {
+      var tbl = tables[i];
+      if (tbl.parentElement && tbl.parentElement.classList.contains('mv-table-wrap')) continue;
+      var wrap = document.createElement('div');
+      wrap.className = 'mv-table-wrap';
+      tbl.parentNode.insertBefore(wrap, tbl);
+      wrap.appendChild(tbl);
+    }
+  }
+
+  // --- 代码块头部：语言标签 + 折行切换 + 一键复制 ---
+
+  function enhanceCodeBlocks() {
+    var pres = document.querySelectorAll('pre');
+    for (var i = 0; i < pres.length; i++) {
+      var pre = pres[i];
+      if (pre.parentElement && pre.parentElement.classList.contains('mv-code-wrap')) continue;
+      var code = pre.querySelector('code');
+      var cls = code ? (code.className || '') : '';
+      var langMatch = cls.match(/language-([a-zA-Z0-9_+-]+)/);
+      var lang = langMatch ? langMatch[1] : '';
+      if (window.MV_MERMAID && lang.toLowerCase() === 'mermaid') continue;
+
+      var wrap = document.createElement('div');
+      wrap.className = 'mv-code-wrap';
+
+      var header = document.createElement('div');
+      header.className = 'mv-code-header';
+
+      var langSpan = document.createElement('span');
+      langSpan.className = 'mv-code-lang';
+      langSpan.textContent = lang || 'CODE';
+
+      var actions = document.createElement('div');
+      actions.className = 'mv-code-actions';
+
+      var wrapBtn = document.createElement('button');
+      wrapBtn.type = 'button';
+      wrapBtn.className = 'mv-code-btn';
+      wrapBtn.textContent = '换行';
+      (function (w, b) {
+        b.addEventListener('click', function () {
+          var on = w.classList.toggle('mv-wrap');
+          b.classList.toggle('mv-active', on);
+        });
+      })(wrap, wrapBtn);
+
+      var copyBtn = document.createElement('button');
+      copyBtn.type = 'button';
+      copyBtn.className = 'mv-code-btn';
+      copyBtn.textContent = '复制';
+      (function (c, p, b) {
+        b.addEventListener('click', function () {
+          var text = (c ? c.textContent : p.textContent) || '';
+          callNative('copyText', [text]);
+          b.textContent = '已复制';
+          b.classList.add('mv-active');
+          setTimeout(function () {
+            b.textContent = '复制';
+            b.classList.remove('mv-active');
+          }, 1500);
+        });
+      })(code, pre, copyBtn);
+
+      actions.appendChild(wrapBtn);
+      actions.appendChild(copyBtn);
+      header.appendChild(langSpan);
+      header.appendChild(actions);
+
+      pre.parentNode.insertBefore(wrap, pre);
+      wrap.appendChild(header);
+      wrap.appendChild(pre);
+    }
+  }
+
+  // --- 可选 Mermaid 图表按需联网渲染（默认关闭，不增加 APK 体积）---
+
+  function renderMermaid() {
+    if (!window.MV_MERMAID) return;
+    var blocks = document.querySelectorAll('pre > code.language-mermaid');
+    if (!blocks.length) return;
+
+    var script = document.createElement('script');
+    script.src = 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js';
+    script.async = true;
+    script.onload = function () {
+      if (!window.mermaid) return;
+      try {
+        var bg = (window.MV_THEME && window.MV_THEME['--mv-bg']) || '#FFFFFF';
+        var isDark = /^#[0-5]/i.test(bg.trim());
+        window.mermaid.initialize({ startOnLoad: false, theme: isDark ? 'dark' : 'default', securityLevel: 'strict' });
+        for (var i = 0; i < blocks.length; i++) {
+          var codeEl = blocks[i];
+          var preEl = codeEl.parentElement;
+          var container = document.createElement('div');
+          container.className = 'mermaid mv-mermaid';
+          container.textContent = codeEl.textContent || '';
+          preEl.parentNode.replaceChild(container, preEl);
+        }
+        window.mermaid.run();
+      } catch (e) { /* 离线或语法异常时保留原代码块 */ }
+    };
+    document.body.appendChild(script);
+  }
+
   // --- 启动 ---
 
   if (window.MV_THEME) setTheme(window.MV_THEME);
+  enhanceTables();
+  enhanceCodeBlocks();
   renderMath();
+  renderMermaid();
 })();

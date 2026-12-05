@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.viewinterop.AndroidView
 import com.peng.markdownviewer.data.HtmlRenderRepository
@@ -43,6 +44,12 @@ class HtmlViewerController {
     /** 当前阅读位置比例（0..1），驱动顶部进度细线。 */
     var scrollFraction by mutableFloatStateOf(0f)
         private set
+    /** 当前视口顶部对应的标题序号（用于目录高亮同步）。 */
+    var activeHeadingIndex by mutableIntStateOf(-1)
+        private set
+    /** 滚动方向驱动的沉浸状态（向下滚动且离开顶部时为 true）。 */
+    var chromeHidden by mutableStateOf(false)
+        private set
 
     /** 图片点击（已解析为真实 URI 或原始 http/data 地址）。 */
     internal var onImageClick: (String) -> Unit = {}
@@ -50,6 +57,8 @@ class HtmlViewerController {
     internal var onInternalLink: (String) -> Unit = {}
     /** 滚动进度上报（px / 最大 px），由 ViewerScreen 防抖保存。 */
     internal var onScrollChange: (position: Int, maxValue: Int) -> Unit = { _, _ -> }
+    /** 代码块一键复制回调。 */
+    internal var onCopyText: (String) -> Unit = {}
 
     internal fun attach(webView: WebView, imageUris: List<Uri>) {
         this.webView = webView
@@ -57,6 +66,8 @@ class HtmlViewerController {
         matchCount = 0
         currentMatch = -1
         scrollFraction = 0f
+        activeHeadingIndex = -1
+        chromeHidden = false
     }
 
     internal fun detach() {
@@ -65,12 +76,16 @@ class HtmlViewerController {
         matchCount = 0
         currentMatch = -1
         scrollFraction = 0f
+        activeHeadingIndex = -1
+        chromeHidden = false
     }
 
     internal fun resetForReload() {
         matchCount = 0
         currentMatch = -1
         scrollFraction = 0f
+        activeHeadingIndex = -1
+        chromeHidden = false
     }
 
     // --- 命令（Kotlin → JS）---
@@ -116,6 +131,18 @@ class HtmlViewerController {
         onScrollChange(position, maxValue)
     }
 
+    internal fun dispatchActiveHeading(index: Int) {
+        activeHeadingIndex = index
+    }
+
+    internal fun dispatchScrollDirection(scrollingDown: Boolean, scrollY: Int) {
+        chromeHidden = scrollingDown && scrollY > 48
+    }
+
+    internal fun dispatchCopyText(text: String) {
+        onCopyText(text)
+    }
+
     private fun resolveImage(virtualPath: String): String? {
         if (!virtualPath.startsWith(HtmlRenderRepository.IMG_PATH_PREFIX)) return null
         val index = virtualPath.removePrefix(HtmlRenderRepository.IMG_PATH_PREFIX)
@@ -149,6 +176,16 @@ private class NativeBridge(private val controllerRef: WeakReference<HtmlViewerCo
 
     @JavascriptInterface
     fun onImageClick(virtualPath: String) = post { it.dispatchImageClick(virtualPath) }
+
+    @JavascriptInterface
+    fun onActiveHeadingChange(index: Int) = post { it.dispatchActiveHeading(index) }
+
+    @JavascriptInterface
+    fun onScrollDirection(scrollingDown: Boolean, scrollY: Int) =
+        post { it.dispatchScrollDirection(scrollingDown, scrollY) }
+
+    @JavascriptInterface
+    fun copyText(text: String) = post { it.dispatchCopyText(text) }
 
     @JavascriptInterface
     fun onBootError(message: String) = post {

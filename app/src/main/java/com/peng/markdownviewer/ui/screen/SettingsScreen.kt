@@ -55,6 +55,7 @@ import com.peng.markdownviewer.data.RenderMode
 import com.peng.markdownviewer.data.ThemeMode
 import com.peng.markdownviewer.ui.component.FontSelectionRow
 import com.peng.markdownviewer.ui.component.FontSizeSlider
+import com.peng.markdownviewer.ui.component.LineSpacingSelectionRow
 import com.peng.markdownviewer.ui.component.PillSegmentedRow
 import com.peng.markdownviewer.ui.icon.AppIcons
 import com.peng.markdownviewer.ui.theme.AppShapes
@@ -76,7 +77,9 @@ fun SettingsScreen(
     val pureBlackDark by themeViewModel.pureBlackDark.collectAsState()
     val fontSize by themeViewModel.fontSize.collectAsState()
     val appFont by themeViewModel.appFont.collectAsState()
+    val lineSpacing by themeViewModel.lineSpacing.collectAsState()
     val renderMode by themeViewModel.renderMode.collectAsState()
+    val mermaidEnabled by themeViewModel.mermaidEnabled.collectAsState()
     val chrome = LocalAppChromeConfig.current
 
     var showClearAllDialog by remember { mutableStateOf(false) }
@@ -195,7 +198,7 @@ fun SettingsScreen(
                         text = "风急天高猿啸哀，渚清沙白鸟飞回。",
                         fontFamily = appFont.fontFamily,
                         fontSize = fontSize.markdownSp.sp,
-                        lineHeight = (fontSize.markdownSp * 1.65f).sp,
+                        lineHeight = (fontSize.markdownSp * lineSpacing.multiplier).sp,
                         color = MaterialTheme.colorScheme.onBackground,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
@@ -217,6 +220,13 @@ fun SettingsScreen(
                         onFontChange = { themeViewModel.setAppFont(it) },
                     )
                 }
+                RowDivider()
+                SettingsRow(label = "行距") {
+                    LineSpacingSelectionRow(
+                        lineSpacing = lineSpacing,
+                        onLineSpacingChange = { themeViewModel.setLineSpacing(it) },
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(14.dp))
@@ -231,6 +241,16 @@ fun SettingsScreen(
                         options = RenderMode.entries.map { it to it.label },
                         selected = renderMode,
                         onSelect = { themeViewModel.setRenderMode(it) },
+                    )
+                }
+                RowDivider()
+                SettingsRow(
+                    label = "Mermaid 图表",
+                    subtitle = "需联网按需加载，不增加安装包体积",
+                ) {
+                    SettingsSwitch(
+                        checked = mermaidEnabled,
+                        onCheckedChange = { themeViewModel.setMermaidEnabled(it) },
                     )
                 }
                 RowDivider()

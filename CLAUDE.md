@@ -36,7 +36,7 @@ APK 输出：`app/build/outputs/apk/debug/app-debug.apk`
 - `data/db/` — Room：`HistoryEntity`/`HistoryFtsEntity`、`FolderEntity.kt` 内含 `FolderEntity`+`LibraryFileEntity`+`LibraryFtsEntity`。
 - `viewmodel/` — `MarkdownViewModel`、`ThemeViewModel`、`HistoryViewModel`、`LibraryViewModel`。
 - `ui/screen/` — `LibraryScreen`（文档库 + 继续阅读卡 + SAF 文件夹）、`ViewerScreen`（沉浸式 + 页内搜索 + 目录 + 阅读设置 + 导出 + 渲染模式分流）、`SettingsScreen`。
-- `ui/component/` — `MarkdownContent`（全页）、`LazyMarkdownContent`（>48K 字符懒渲染）、`HtmlWebViewContent`（HTML 模式 WebView + 虚拟域拦截 + JS 桥）、`PdfView`、`ImageViewerDialog`、`ReadingSettings`、`DocumentIcon`、`TocModels`。
+- `ui/component/` — `MarkdownContent`（全页）、`LazyMarkdownContent`（>48K 字符懒渲染）、`MarkdownPreprocessor`（YAML Frontmatter 与 GitHub Alerts / Callouts）、`HtmlWebViewContent`（HTML 模式 WebView + 虚拟域拦截 + JS 桥）、`PdfView`、`ImageViewerDialog`、`ReadingSettings`、`DocumentIcon`、`TocModels`。
 - `ui/util/` — `ComposeCapture`（离屏长图）、`PdfExporter`、`TextSearch`、`DateGrouping`。
 - `ui/theme/` — M3 主题（冷白/石墨 token，规则见 [docs/design-system.md](docs/design-system.md)）、`ReadingColors`（阅读面配色，跟随应用主题）、`MarkdownTheme`。
 - `ui/icon/` — `AppIcons`（Material Symbols Rounded 矢量路径）。
@@ -49,7 +49,7 @@ APK 输出：`app/build/outputs/apk/debug/app-debug.apk`
 - **HTML 模式管线**：`ExportRepository` 同款 HtmlGenerator → sanitize → **math span 分流** → 图片重写为 `/img/N` 虚拟 URL（含映射表）→ 按「内容 MD5+文档 URI」缓存正文（cache/html_render，LRU 20）→ 组装文档（CSS 变量主题 + MV_RESTORE 进度分数）。
 - **HTML 模式数学公式**：GFM flavour **自带 `$`/`$$` 解析**（输出 `<span class="math" inline="...">`），无需定界符扫描——生成侧把含 CJK 的 inline span 还原为 `$...$` 纯文本（防「$599 和 $799」被 GFM 误判成公式），其余 span 保留；JS 侧 `katex.render` 逐 span 渲染（displayMode 按 inline 属性）。
 - **HTML 模式 JS 桥**（assets/html_viewer.js ↔ `NativeBridge`，接口名 `Native`）：**`callNative` 必须 `bridge[fn].apply(bridge, args)` 绑定 this**——`apply(null)` 会被 JavaBridge 拒绝且异常被静默吞（曾致桥上行全断）；搜索/进度/图片点击全靠它。WebView 视口下 `scrollIntoView`/`scrollBy` 可能不生效，**滚动统一用 `window.scrollTo` 绝对坐标**。
-- **HTML 模式功能**：页内搜索（JS `<mark>` 高亮 + 桥回传计数，跳过 `.katex`）、图片点击缩放（虚拟 URL→真实 URI→coil 直读）、进度恢复（fraction + ResizeObserver 稳定后落位，跨模式按比例近似）、TOC（Kotlin AST 大纲 + DOM 标题序号跳转）、主题/字号 CSS 变量热更新（不 reload）。**长图导出与 node 级精确搜索为原生专属**，HTML 模式置灰。
+- **HTML 模式功能**：页内搜索（JS `<mark>` 高亮 + 桥回传计数，跳过 `.katex`）、图片点击缩放（虚拟 URL→真实 URI→coil 直读）、代码块复制与折行切换、宽表格横向滚动、可选 Mermaid 按需联网渲染、进度恢复（fraction + ResizeObserver 稳定后落位，跨模式按比例近似）、TOC（Kotlin AST 大纲 + DOM 标题序号跳转与滚动高亮同步）、滚动方向驱动顶/底栏自动隐藏、主题/字号/行距 CSS 变量热更新（不 reload）。**长图导出与 node 级精确搜索为原生专属**，HTML 模式置灰。
 - **阅读面跟随应用主题**（`ReadingColors` 从 M3 colorScheme 解析）：查看器内容 / TXT / 源码 / 导出图与 chrome 同色；独立阅读主题（白纸/暖纸/雾灰/墨黑）已于 2026-11-08 移除，DataStore 旧键 `reading_theme` 不再读取。
 - **阅读进度双坐标系**：全页渲染用 px，懒渲染（>48K）用 node index；均存于 `HistoryEntity.scrollPosition`/`contentLength`；`Int.MAX_VALUE`（未测量）时不保存。
 - **懒渲染**：>48K 字符文档用 `rememberMarkdownState`（单次异步解析）+ LazyColumn 遍历顶层 AST 节点；**必须提供所有 MMR CompositionLocals**，否则崩溃。
@@ -67,6 +67,5 @@ APK 输出：`app/build/outputs/apk/debug/app-debug.apk`
 - 代码块行号尚未实现（MMR 限制，计划自定义 `codeFence` override）；HTML 模式下代码块也无行号。
 - Markdown 全页模式下页内搜索跳转为近似（最近的前一个标题）；懒渲染模式下为精确（node 级）；HTML 模式为文本级精确（公式内不搜索）。
 - 超大文档（~300KB）首次打开 MMR 异步解析需 10-15s（解析后缓存）；文本流内联图片原生模式不渲染（仅独立图片渲染）。HTML 模式下两者均可用，但首次生成共用同一解析器（二次打开走 MD5 缓存秒开）。
-- HTML 模式下 WebView 不参与 Compose nestedScroll，顶部栏不会随滚动自动收起（进度线仍正常）。
 - HTML 模式图片的 SAF 相对路径解析是尽力而为（路径风格 docId），解析失败显示占位不崩溃。
 - 行内公式含 CJK 的内容不会被渲染为公式（生成侧还原为 `$...$` 文本）；公式内文字不参与页内搜索。

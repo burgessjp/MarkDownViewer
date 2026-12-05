@@ -1,6 +1,7 @@
 package com.peng.markdownviewer.data
 
 import android.content.Context
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
@@ -8,6 +9,16 @@ import kotlinx.coroutines.flow.map
 
 enum class ThemeMode {
     LIGHT, DARK, SYSTEM
+}
+
+/** 主题强调色种子：低彩度中性表面 + 选定主强调色，DYNAMIC 仅在 Android 12+ 生效。 */
+enum class AccentSeed(val label: String) {
+    BLUE("冷蓝"),
+    GREEN("松绿"),
+    AMBER("琥珀"),
+    VIOLET("紫罗兰"),
+    MONO("极简墨"),
+    DYNAMIC("动态")
 }
 
 enum class FontSize(val markdownSp: Float, val plainTextSp: Float, val label: String) {
@@ -33,8 +44,12 @@ enum class RenderMode(val label: String) {
 class ThemePreferenceRepository(private val context: Context) {
 
     private val themeKey = stringPreferencesKey("theme_mode")
+    private val accentSeedKey = stringPreferencesKey("accent_seed")
+    private val pureBlackKey = booleanPreferencesKey("pure_black_dark")
+    private val floatingGlassKey = booleanPreferencesKey("floating_glass")
     private val fontSizeKey = stringPreferencesKey("font_size")
     private val fontFamilyKey = stringPreferencesKey("font_family")
+    private val renderModeKey = stringPreferencesKey("render_mode")
 
     val themeMode: Flow<ThemeMode> = context.dataStore.data.map { prefs ->
         when (prefs[themeKey]) {
@@ -42,6 +57,22 @@ class ThemePreferenceRepository(private val context: Context) {
             "DARK" -> ThemeMode.DARK
             else -> ThemeMode.SYSTEM
         }
+    }
+
+    val accentSeed: Flow<AccentSeed> = context.dataStore.data.map { prefs ->
+        try {
+            AccentSeed.valueOf(prefs[accentSeedKey] ?: AccentSeed.BLUE.name)
+        } catch (_: IllegalArgumentException) {
+            AccentSeed.BLUE
+        }
+    }
+
+    val pureBlackDark: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[pureBlackKey] ?: false
+    }
+
+    val floatingGlass: Flow<Boolean> = context.dataStore.data.map { prefs ->
+        prefs[floatingGlassKey] ?: true
     }
 
     val fontSize: Flow<FontSize> = context.dataStore.data.map { prefs ->
@@ -60,30 +91,6 @@ class ThemePreferenceRepository(private val context: Context) {
         }
     }
 
-    suspend fun setThemeMode(mode: ThemeMode) {
-        context.dataStore.edit { prefs ->
-            prefs[themeKey] = mode.name
-        }
-    }
-
-    suspend fun setFontSize(size: FontSize) {
-        context.dataStore.edit { prefs ->
-            prefs[fontSizeKey] = size.name
-        }
-    }
-
-    suspend fun setAppFont(font: AppFont) {
-        context.dataStore.edit { prefs ->
-            prefs[fontFamilyKey] = font.name
-        }
-    }
-
-    // 阅读主题已移除（2026-11-08）：阅读面跟随应用主题，旧 reading_theme 键留在 DataStore 不再读取。
-
-    // --- 渲染方式（全局，add-html-render-mode）---
-
-    private val renderModeKey = stringPreferencesKey("render_mode")
-
     val renderMode: Flow<RenderMode> = context.dataStore.data.map { prefs ->
         try {
             RenderMode.valueOf(prefs[renderModeKey] ?: "NATIVE")
@@ -92,9 +99,31 @@ class ThemePreferenceRepository(private val context: Context) {
         }
     }
 
+    suspend fun setThemeMode(mode: ThemeMode) {
+        context.dataStore.edit { prefs -> prefs[themeKey] = mode.name }
+    }
+
+    suspend fun setAccentSeed(seed: AccentSeed) {
+        context.dataStore.edit { prefs -> prefs[accentSeedKey] = seed.name }
+    }
+
+    suspend fun setPureBlackDark(enabled: Boolean) {
+        context.dataStore.edit { prefs -> prefs[pureBlackKey] = enabled }
+    }
+
+    suspend fun setFloatingGlass(enabled: Boolean) {
+        context.dataStore.edit { prefs -> prefs[floatingGlassKey] = enabled }
+    }
+
+    suspend fun setFontSize(size: FontSize) {
+        context.dataStore.edit { prefs -> prefs[fontSizeKey] = size.name }
+    }
+
+    suspend fun setAppFont(font: AppFont) {
+        context.dataStore.edit { prefs -> prefs[fontFamilyKey] = font.name }
+    }
+
     suspend fun setRenderMode(mode: RenderMode) {
-        context.dataStore.edit { prefs ->
-            prefs[renderModeKey] = mode.name
-        }
+        context.dataStore.edit { prefs -> prefs[renderModeKey] = mode.name }
     }
 }

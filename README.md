@@ -46,7 +46,7 @@
 - **导出分享** — 导出长图、HTML、PDF，或分享原文件
 - **目录导航** — 自动提取标题生成目录，快速跳转章节
 - **阅读设置** — 查看器内快捷切换主题、字号、字体，即时生效
-- **外观切换** — 浅色 / 深色 / 跟随系统，状态栏图标自动适配
+- **外观定制** — 浅色 / 深色 / OLED 纯黑 / 跟随系统，支持 5 组低彩度种子主题色、Android 12+ 动态取色与浮层轻毛玻璃开关
 
 ## 技术栈
 
@@ -97,7 +97,7 @@ app/src/main/java/com/peng/markdownviewer/
     ├── screen/      — 页面（LibraryScreen 文档库、ViewerScreen 查看器、SettingsScreen 设置）
     ├── component/   — 组件（MarkdownContent、LazyMarkdownContent、PdfView、ImageViewerDialog、ReadingSettings…）
     ├── util/        — 工具（离屏长图 ComposeCapture、PDF 导出、文本搜索、时间分组）
-    ├── theme/       — Material 3 主题（冷白/石墨）+ 阅读面配色（跟随应用主题）
+    ├── theme/       — Material 3 主题（冷白/石墨/OLED 纯黑 + 种子强调色）+ 浮层材质与动效（SurfaceChrome）
     └── icon/        — AppIcons（Material Symbols 矢量路径）
 ```
 

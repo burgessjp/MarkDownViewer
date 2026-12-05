@@ -1,6 +1,12 @@
 package com.peng.markdownviewer.ui.screen
 
+import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -8,23 +14,25 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -33,21 +41,29 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.peng.markdownviewer.BuildConfig
+import com.peng.markdownviewer.data.AccentSeed
 import com.peng.markdownviewer.data.RenderMode
 import com.peng.markdownviewer.data.ThemeMode
 import com.peng.markdownviewer.ui.component.FontSelectionRow
 import com.peng.markdownviewer.ui.component.FontSizeSlider
 import com.peng.markdownviewer.ui.component.PillSegmentedRow
 import com.peng.markdownviewer.ui.icon.AppIcons
-import com.peng.markdownviewer.ui.theme.brandTitle
+import com.peng.markdownviewer.ui.theme.AppShapes
+import com.peng.markdownviewer.ui.theme.LocalAppChromeConfig
+import com.peng.markdownviewer.ui.theme.fontFamily
+import com.peng.markdownviewer.ui.theme.pressScale
+import com.peng.markdownviewer.ui.theme.previewSwatch
 import com.peng.markdownviewer.viewmodel.ThemeViewModel
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     themeViewModel: ThemeViewModel = viewModel(),
@@ -56,9 +72,13 @@ fun SettingsScreen(
     onNavigateToLicenses: () -> Unit = {}
 ) {
     val themeMode by themeViewModel.themeMode.collectAsState()
+    val accentSeed by themeViewModel.accentSeed.collectAsState()
+    val pureBlackDark by themeViewModel.pureBlackDark.collectAsState()
+    val floatingGlass by themeViewModel.floatingGlass.collectAsState()
     val fontSize by themeViewModel.fontSize.collectAsState()
     val appFont by themeViewModel.appFont.collectAsState()
     val renderMode by themeViewModel.renderMode.collectAsState()
+    val chrome = LocalAppChromeConfig.current
 
     var showClearAllDialog by remember { mutableStateOf(false) }
     if (showClearAllDialog) {
@@ -81,30 +101,51 @@ fun SettingsScreen(
     }
 
     Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text("设置", style = MaterialTheme.typography.brandTitle()) },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    scrolledContainerColor = MaterialTheme.colorScheme.background,
-                ),
-                navigationIcon = {
-                    IconButton(onClick = onNavigateBack) {
-                        Icon(
-                            imageVector = AppIcons.ArrowLeft,
-                            contentDescription = "返回",
-                        )
-                    }
-                },
-            )
-        },
-    ) { paddingValues ->
+        containerColor = MaterialTheme.colorScheme.background,
+    ) { _ ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(paddingValues),
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState()),
         ) {
+            // 顶部圆形返回钮 + 标题
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                val backInteraction = remember { MutableInteractionSource() }
+                Surface(
+                    onClick = onNavigateBack,
+                    modifier = Modifier
+                        .size(38.dp)
+                        .pressScale(backInteraction),
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                    shadowElevation = 2.dp,
+                    interactionSource = backInteraction,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = AppIcons.ArrowLeft,
+                            contentDescription = "返回",
+                            modifier = Modifier.size(19.dp),
+                        )
+                    }
+                }
+                Text(
+                    text = "设置",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground,
+                )
+            }
+
+            // 外观分组块
             SettingsBlock(title = "外观") {
                 SettingsRow(label = "主题") {
                     PillSegmentedRow(
@@ -118,21 +159,83 @@ fun SettingsScreen(
                     )
                 }
                 RowDivider()
+                SettingsRow(
+                    label = "主题色",
+                    subtitle = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) "低彩度表面，支持动态取色" else "低彩度表面",
+                ) {
+                    AccentSeedPicker(
+                        selected = accentSeed,
+                        isDark = chrome.isDark,
+                        onSelect = { themeViewModel.setAccentSeed(it) },
+                    )
+                }
+                RowDivider()
+                SettingsRow(
+                    label = "纯黑深色模式",
+                    subtitle = "OLED 屏幕深色底纯黑",
+                ) {
+                    SettingsSwitch(
+                        checked = pureBlackDark,
+                        onCheckedChange = { themeViewModel.setPureBlackDark(it) },
+                    )
+                }
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    RowDivider()
+                    SettingsRow(
+                        label = "浮层轻毛玻璃",
+                        subtitle = "仅用于悬浮底栏与弹层",
+                    ) {
+                        SettingsSwitch(
+                            checked = floatingGlass,
+                            onCheckedChange = { themeViewModel.setFloatingGlass(it) },
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // 排版分组块（带实时预览）
+            SettingsBlock(title = "排版") {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.background,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                ) {
+                    Text(
+                        text = "风急天高猿啸哀，渚清沙白鸟飞回。",
+                        fontFamily = appFont.fontFamily,
+                        fontSize = fontSize.markdownSp.sp,
+                        lineHeight = (fontSize.markdownSp * 1.65f).sp,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                    )
+                }
+                SettingsRow(label = "字号") {
+                    FontSizeSlider(
+                        fontSize = fontSize,
+                        onFontSizeChange = { themeViewModel.setFontSize(it) },
+                        modifier = Modifier.width(176.dp),
+                    )
+                }
+                RowDivider()
                 SettingsRow(label = "字体") {
                     FontSelectionRow(
                         appFont = appFont,
                         onFontChange = { themeViewModel.setAppFont(it) },
                     )
                 }
-                RowDivider()
-                SettingsRow(label = "字号") {
-                    FontSizeSlider(
-                        fontSize = fontSize,
-                        onFontSizeChange = { themeViewModel.setFontSize(it) },
-                        modifier = Modifier.width(160.dp),
-                    )
-                }
-                RowDivider()
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // 渲染与数据分组块
+            SettingsBlock(title = "渲染与数据") {
                 SettingsRow(label = "渲染方式") {
                     PillSegmentedRow(
                         options = RenderMode.entries.map { it to it.label },
@@ -140,12 +243,9 @@ fun SettingsScreen(
                         onSelect = { themeViewModel.setRenderMode(it) },
                     )
                 }
-            }
-
-            Spacer(modifier = Modifier.height(16.dp))
-            SettingsBlock(title = "通用") {
+                RowDivider()
                 SettingsRow(
-                    label = "清空文档",
+                    label = "清空全部文档",
                     labelColor = MaterialTheme.colorScheme.error,
                     onClick = { showClearAllDialog = true },
                 )
@@ -158,13 +258,14 @@ fun SettingsScreen(
                             imageVector = AppIcons.CaretRight,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
                         )
                     },
                 )
             }
 
             Text(
-                text = "v${BuildConfig.VERSION_NAME}",
+                text = "Markdown Viewer · v${BuildConfig.VERSION_NAME}",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
@@ -176,25 +277,116 @@ fun SettingsScreen(
     }
 }
 
-/** 纸阶分组块：sunken 色阶底、无边框、小节头收入块内（spec: docs/design-system.md 设置节）。 */
+@Composable
+private fun AccentSeedPicker(
+    selected: AccentSeed,
+    isDark: Boolean,
+    onSelect: (AccentSeed) -> Unit,
+) {
+    val seeds = remember {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            listOf(
+                AccentSeed.BLUE,
+                AccentSeed.GREEN,
+                AccentSeed.AMBER,
+                AccentSeed.VIOLET,
+                AccentSeed.MONO,
+                AccentSeed.DYNAMIC,
+            )
+        } else {
+            listOf(
+                AccentSeed.BLUE,
+                AccentSeed.GREEN,
+                AccentSeed.AMBER,
+                AccentSeed.VIOLET,
+                AccentSeed.MONO,
+            )
+        }
+    }
+
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        seeds.forEach { seed ->
+            val isSelected = seed == selected
+            if (seed == AccentSeed.DYNAMIC) {
+                Box(
+                    modifier = Modifier
+                        .clip(AppShapes.Pill)
+                        .background(
+                            if (isSelected) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.surfaceContainer
+                        )
+                        .clickable(role = Role.RadioButton) { onSelect(seed) }
+                        .padding(horizontal = 9.dp, vertical = 4.dp),
+                ) {
+                    Text(
+                        text = "动态",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                val swatch = seed.previewSwatch(isDark)
+                Box(
+                    modifier = Modifier
+                        .size(22.dp)
+                        .clip(CircleShape)
+                        .then(
+                            if (isSelected) {
+                                Modifier.border(2.dp, swatch, CircleShape)
+                            } else Modifier
+                        )
+                        .clickable(role = Role.RadioButton) { onSelect(seed) }
+                        .padding(if (isSelected) 3.dp else 0.dp)
+                        .clip(CircleShape)
+                        .background(swatch),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsSwitch(
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        colors = SwitchDefaults.colors(
+            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+            checkedTrackColor = MaterialTheme.colorScheme.primary,
+            uncheckedThumbColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+            uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            uncheckedBorderColor = Color.Transparent,
+        ),
+    )
+}
+
 @Composable
 private fun SettingsBlock(
     title: String,
-    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit,
+    content: @Composable () -> Unit,
 ) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 16.dp),
+        shape = AppShapes.Card,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        shadowElevation = 1.dp,
     ) {
-        Column {
+        Column(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
             Text(
                 text = title,
-                style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.2.sp),
+                style = MaterialTheme.typography.labelMedium,
+                letterSpacing = 1.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 20.dp, top = 16.dp, bottom = 6.dp),
+                modifier = Modifier.padding(start = 18.dp, top = 14.dp, bottom = 4.dp),
             )
             content()
         }
@@ -204,29 +396,42 @@ private fun SettingsBlock(
 @Composable
 private fun SettingsRow(
     label: String,
-    labelColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurface,
+    subtitle: String? = null,
+    labelColor: Color = MaterialTheme.colorScheme.onSurface,
     onClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 56.dp)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 20.dp, vertical = 8.dp)
-            .heightIn(min = 56.dp),
+            .padding(horizontal = 18.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyLarge,
-            color = labelColor,
-        )
-        Spacer(modifier = Modifier.weight(1f))
+        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyLarge,
+                color = labelColor,
+            )
+            if (subtitle != null) {
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+        }
         trailing?.invoke()
     }
 }
 
 @Composable
 private fun RowDivider() {
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    HorizontalDivider(
+        color = MaterialTheme.colorScheme.outlineVariant,
+        modifier = Modifier.padding(horizontal = 18.dp),
+    )
 }

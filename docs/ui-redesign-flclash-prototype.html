@@ -1,0 +1,1982 @@
+<!doctype html>
+<html lang="zh-CN" data-mode="light" data-seed="blue" data-glass="on">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MarkDown Viewer · 方案 B 重设计原型（FlClash 风格参考）</title>
+<style>
+  /* ================= Theme Tokens (Material You Seed + Surface Neutrality) ================= */
+  :root {
+    /* Accent defaults (Blue) */
+    --accent: #0057C9;
+    --on-accent: #FFFFFF;
+    --accent-soft: rgba(0, 87, 201, 0.11);
+    --accent-ring: rgba(0, 87, 201, 0.28);
+
+    /* Light Surfaces (Neutral, low chroma) */
+    --bg: #F5F6F8;
+    --surface-low: #FFFFFF;
+    --surface: #ECEEF2;
+    --surface-high: #E4E7EC;
+    --ink: #16181D;
+    --ink-2: #4A4F5A;
+    --muted: #767C89;
+    --hairline: rgba(22, 24, 29, 0.08);
+    --error: #C83E37;
+    --gold: #C28A24;
+
+    /* Floating Glass & Shadow */
+    --glass-bg: rgba(255, 255, 255, 0.72);
+    --glass-solid: rgba(255, 255, 255, 0.96);
+    --glass-border: rgba(255, 255, 255, 0.85);
+    --glass-outer-ring: rgba(22, 24, 29, 0.08);
+    --shadow-float: 0 12px 32px rgba(15, 23, 42, 0.10), 0 2px 8px rgba(15, 23, 42, 0.05);
+    --shadow-card: 0 2px 10px rgba(15, 23, 42, 0.04);
+    --sheet-scrim: rgba(15, 20, 30, 0.34);
+
+    /* Stage background */
+    --stage-bg: #E9ECEF;
+    --stage-panel: #FFFFFF;
+    --stage-border: rgba(0, 0, 0, 0.08);
+
+    /* Reading Typography */
+    --read-size: 15px;
+    --read-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans SC", sans-serif;
+    --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans SC", sans-serif;
+    --font-serif: "Iowan Old Style", "Songti SC", "Noto Serif SC", Georgia, serif;
+    --font-mono: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+
+    /* Spring timing */
+    --spring: cubic-bezier(0.22, 1.0, 0.36, 1.0);
+    --spring-bouncy: cubic-bezier(0.34, 1.28, 0.64, 1.0);
+  }
+
+  /* Dark Mode (Graphite) */
+  html[data-mode="dark"] {
+    --bg: #111215;
+    --surface-low: #1A1C21;
+    --surface: #22252C;
+    --surface-high: #2B2F38;
+    --ink: #F2F3F7;
+    --ink-2: #B8BECB;
+    --muted: #828998;
+    --hairline: rgba(255, 255, 255, 0.07);
+    --error: #F0625D;
+    --gold: #DDA94B;
+
+    --glass-bg: rgba(28, 31, 38, 0.72);
+    --glass-solid: rgba(28, 31, 38, 0.96);
+    --glass-border: rgba(255, 255, 255, 0.13);
+    --glass-outer-ring: rgba(0, 0, 0, 0.45);
+    --shadow-float: 0 14px 36px rgba(0, 0, 0, 0.52), 0 2px 10px rgba(0, 0, 0, 0.32);
+    --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.25);
+    --sheet-scrim: rgba(0, 0, 0, 0.58);
+
+    --stage-bg: #090A0D;
+    --stage-panel: #15171C;
+    --stage-border: rgba(255, 255, 255, 0.08);
+  }
+
+  /* Pure Black Mode (OLED) */
+  html[data-mode="oled"] {
+    --bg: #000000;
+    --surface-low: #101114;
+    --surface: #181A1F;
+    --surface-high: #22252C;
+    --ink: #F4F5F8;
+    --ink-2: #B6BCC8;
+    --muted: #7C8290;
+    --hairline: rgba(255, 255, 255, 0.08);
+    --error: #F26B66;
+    --gold: #E0AE52;
+
+    --glass-bg: rgba(20, 22, 27, 0.74);
+    --glass-solid: rgba(20, 22, 27, 0.96);
+    --glass-border: rgba(255, 255, 255, 0.14);
+    --glass-outer-ring: rgba(0, 0, 0, 0.8);
+    --shadow-float: 0 14px 38px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    --shadow-card: none;
+    --sheet-scrim: rgba(0, 0, 0, 0.72);
+
+    --stage-bg: #050507;
+    --stage-panel: #111216;
+    --stage-border: rgba(255, 255, 255, 0.09);
+  }
+
+  /* Seed Accents */
+  html[data-seed="blue"][data-mode="dark"],
+  html[data-seed="blue"][data-mode="oled"] {
+    --accent: #6DA3FF;
+    --on-accent: #091830;
+    --accent-soft: rgba(109, 163, 255, 0.15);
+    --accent-ring: rgba(109, 163, 255, 0.35);
+  }
+
+  html[data-seed="green"] {
+    --accent: #0D7A5F;
+    --on-accent: #FFFFFF;
+    --accent-soft: rgba(13, 122, 95, 0.11);
+    --accent-ring: rgba(13, 122, 95, 0.28);
+  }
+  html[data-seed="green"][data-mode="dark"],
+  html[data-seed="green"][data-mode="oled"] {
+    --accent: #4DD0AE;
+    --on-accent: #062119;
+    --accent-soft: rgba(77, 208, 174, 0.15);
+    --accent-ring: rgba(77, 208, 174, 0.35);
+  }
+
+  html[data-seed="amber"] {
+    --accent: #B35C00;
+    --on-accent: #FFFFFF;
+    --accent-soft: rgba(179, 92, 0, 0.11);
+    --accent-ring: rgba(179, 92, 0, 0.28);
+  }
+  html[data-seed="amber"][data-mode="dark"],
+  html[data-seed="amber"][data-mode="oled"] {
+    --accent: #F5A742;
+    --on-accent: #261400;
+    --accent-soft: rgba(245, 167, 66, 0.15);
+    --accent-ring: rgba(245, 167, 66, 0.35);
+  }
+
+  html[data-seed="violet"] {
+    --accent: #6347D6;
+    --on-accent: #FFFFFF;
+    --accent-soft: rgba(99, 71, 214, 0.11);
+    --accent-ring: rgba(99, 71, 214, 0.28);
+  }
+  html[data-seed="violet"][data-mode="dark"],
+  html[data-seed="violet"][data-mode="oled"] {
+    --accent: #A993FF;
+    --on-accent: #180E3E;
+    --accent-soft: rgba(169, 147, 255, 0.16);
+    --accent-ring: rgba(169, 147, 255, 0.36);
+  }
+
+  html[data-seed="mono"] {
+    --accent: #18181B;
+    --on-accent: #FFFFFF;
+    --accent-soft: rgba(24, 24, 27, 0.09);
+    --accent-ring: rgba(24, 24, 27, 0.24);
+  }
+  html[data-seed="mono"][data-mode="dark"],
+  html[data-seed="mono"][data-mode="oled"] {
+    --accent: #F4F4F5;
+    --on-accent: #111114;
+    --accent-soft: rgba(244, 244, 245, 0.14);
+    --accent-ring: rgba(244, 244, 245, 0.34);
+  }
+
+  /* Glass surface helper */
+  .glass-surface {
+    background: var(--glass-bg);
+    backdrop-filter: blur(22px) saturate(165%);
+    -webkit-backdrop-filter: blur(22px) saturate(165%);
+    border: 0.75px solid var(--glass-border);
+    box-shadow: var(--shadow-float), 0 0 0 0.5px var(--glass-outer-ring);
+  }
+  html[data-glass="off"] .glass-surface {
+    background: var(--glass-solid);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border: 1px solid var(--hairline);
+    box-shadow: var(--shadow-float);
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0;
+    font-family: var(--font-ui);
+    background: var(--stage-bg);
+    color: var(--ink);
+    min-height: 100vh;
+    transition: background 0.3s ease, color 0.3s ease;
+  }
+
+  /* ================= Top Prototype Control Bar ================= */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: var(--stage-panel);
+    border-bottom: 1px solid var(--stage-border);
+    padding: 12px 24px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+  }
+  .topbar-title {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .topbar-title strong {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .topbar-title span {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+  }
+  .ctrl-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--bg);
+    padding: 4px;
+    border-radius: 999px;
+    border: 1px solid var(--hairline);
+  }
+  .ctrl-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 500;
+    padding: 6px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.22s var(--spring);
+    font-family: inherit;
+  }
+  .ctrl-btn.active {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .seed-dots {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 10px;
+    background: var(--bg);
+    border-radius: 999px;
+    border: 1px solid var(--hairline);
+  }
+  .seed-dot {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+    cursor: pointer;
+    transition: transform 0.2s var(--spring-bouncy), box-shadow 0.2s;
+  }
+  .seed-dot:hover { transform: scale(1.12); }
+  .seed-dot.active {
+    box-shadow: 0 0 0 2px var(--surface-low), 0 0 0 4px var(--accent);
+    transform: scale(1.06);
+  }
+
+  /* ================= Stage Grid ================= */
+  .stage {
+    max-width: 1320px;
+    margin: 0 auto;
+    padding: 28px 20px 56px;
+    display: grid;
+    grid-template-columns: repeat(3, 372px);
+    justify-content: center;
+    gap: 28px;
+  }
+  @media (max-width: 1220px) {
+    .stage { grid-template-columns: repeat(2, 372px); }
+  }
+  @media (max-width: 820px) {
+    .stage { grid-template-columns: 372px; }
+  }
+
+  .phone-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
+  }
+  .col-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .col-label .badge {
+    font-size: 11px;
+    font-weight: 500;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    text-transform: none;
+    letter-spacing: 0;
+  }
+
+  /* ================= Phone Mockup Shell ================= */
+  .phone {
+    width: 372px;
+    height: 776px;
+    border-radius: 44px;
+    background: var(--bg);
+    box-shadow: 0 28px 70px rgba(0, 0, 0, 0.22), 0 0 0 8px #1C1E24, 0 0 0 9.5px rgba(255,255,255,0.12);
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transition: background 0.3s ease;
+    user-select: none;
+  }
+  .status-bar {
+    height: 36px;
+    padding: 12px 24px 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink);
+    flex-shrink: 0;
+    z-index: 30;
+    transition: opacity 0.28s var(--spring), transform 0.28s var(--spring);
+  }
+  .status-icons {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    opacity: 0.85;
+  }
+  .home-indicator {
+    position: absolute;
+    bottom: 7px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 118px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--ink);
+    opacity: 0.24;
+    z-index: 60;
+    pointer-events: none;
+  }
+
+  /* Press feedback (Apple-style spring scale) */
+  .tap {
+    transition: transform 0.18s var(--spring), background-color 0.2s, opacity 0.2s;
+    cursor: pointer;
+  }
+  .tap:active { transform: scale(0.965); }
+
+  /* ================= Sliding Pill Segmented Control ================= */
+  .pill-seg {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    background: var(--surface);
+    padding: 3px;
+    border-radius: 999px;
+    gap: 2px;
+  }
+  .pill-seg-thumb {
+    position: absolute;
+    top: 3px;
+    bottom: 3px;
+    left: 3px;
+    border-radius: 999px;
+    background: var(--accent);
+    transition: transform 0.32s var(--spring), width 0.32s var(--spring);
+    z-index: 0;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+  }
+  .pill-seg button {
+    position: relative;
+    z-index: 1;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 12.5px;
+    font-weight: 500;
+    padding: 6px 13px;
+    border-radius: 999px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: color 0.2s;
+    white-space: nowrap;
+  }
+  .pill-seg button.active {
+    color: var(--on-accent);
+  }
+
+  /* ================= SCREEN 1: LIBRARY ================= */
+  .lib-header {
+    padding: 6px 20px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    z-index: 20;
+    transition: padding 0.28s var(--spring);
+  }
+  .lib-title {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    margin: 0;
+    transition: font-size 0.28s var(--spring), transform 0.28s var(--spring);
+    transform-origin: left center;
+  }
+  .lib-header.compact {
+    padding: 6px 20px 8px;
+  }
+  .lib-header.compact .lib-title {
+    font-size: 19px;
+  }
+  .icon-circle {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: none;
+    background: var(--surface-low);
+    color: var(--ink);
+    display: grid;
+    place-items: center;
+    box-shadow: var(--shadow-card);
+  }
+  .lib-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 16px 108px;
+    scrollbar-width: none;
+  }
+  .lib-scroll::-webkit-scrollbar { display: none; }
+
+  /* Continue Reading Hero Card */
+  .continue-card {
+    background: var(--surface-low);
+    border-radius: 22px;
+    padding: 15px 16px;
+    margin-bottom: 14px;
+    box-shadow: var(--shadow-card);
+    position: relative;
+    overflow: hidden;
+  }
+  .continue-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+  }
+  .continue-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
+    letter-spacing: 0.02em;
+  }
+  .continue-pct {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--accent);
+    font-variant-numeric: tabular-nums;
+  }
+  .continue-name {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--ink);
+    margin-bottom: 10px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .progress-track {
+    height: 4px;
+    border-radius: 999px;
+    background: var(--surface);
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--accent);
+    width: 42%;
+    transition: width 0.4s var(--spring);
+  }
+
+  /* Filter & Folder Separation */
+  .filter-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+    gap: 8px;
+  }
+  .folder-strip {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    overflow-x: auto;
+    padding-bottom: 6px;
+    margin-bottom: 8px;
+    scrollbar-width: none;
+  }
+  .folder-strip::-webkit-scrollbar { display: none; }
+  .folder-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--surface-low);
+    color: var(--ink-2);
+    font-size: 12.5px;
+    font-weight: 500;
+    white-space: nowrap;
+    box-shadow: var(--shadow-card);
+    border: none;
+    font-family: inherit;
+  }
+  .folder-chip.add {
+    background: var(--surface);
+    color: var(--muted);
+    box-shadow: none;
+    padding: 6px 10px;
+  }
+
+  /* Grouped Document List */
+  .date-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+    padding: 10px 6px 6px;
+    letter-spacing: 0.02em;
+  }
+  .doc-group {
+    background: var(--surface-low);
+    border-radius: 22px;
+    overflow: hidden;
+    box-shadow: var(--shadow-card);
+    margin-bottom: 10px;
+  }
+  .doc-item {
+    padding: 13px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: relative;
+  }
+  .doc-item + .doc-item::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 16px;
+    right: 16px;
+    height: 1px;
+    background: var(--hairline);
+  }
+  .doc-item.selected {
+    background: var(--accent-soft);
+  }
+  .doc-check {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    border: 1.5px solid var(--muted);
+    display: none;
+    place-items: center;
+    flex-shrink: 0;
+  }
+  .selection-mode .doc-check { display: grid; }
+  .doc-item.selected .doc-check {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--on-accent);
+  }
+  .doc-body {
+    flex: 1;
+    min-width: 0;
+  }
+  .doc-name {
+    font-size: 15px;
+    font-weight: 550;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .doc-meta {
+    font-size: 12px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+  .doc-snippet {
+    font-size: 12px;
+    color: var(--ink-2);
+    margin-top: 3px;
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .doc-snippet mark {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-radius: 3px;
+    padding: 0 2px;
+  }
+  .star-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    padding: 6px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+  }
+  .star-btn.fav { color: var(--gold); }
+
+  /* Floating Bottom Dock (Library) */
+  .lib-dock-wrap {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 20px;
+    z-index: 35;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transition: transform 0.34s var(--spring), opacity 0.25s;
+  }
+  .lib-dock-search {
+    flex: 1;
+    height: 52px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    gap: 10px;
+    color: var(--muted);
+  }
+  .lib-dock-search input {
+    flex: 1;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--ink);
+    font-size: 14.5px;
+    font-family: inherit;
+  }
+  .lib-dock-search input::placeholder { color: var(--muted); }
+  .lib-dock-fab {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    border: none;
+    background: var(--accent);
+    color: var(--on-accent);
+    display: grid;
+    place-items: center;
+    box-shadow: 0 10px 26px var(--accent-ring);
+    flex-shrink: 0;
+  }
+  .clear-x {
+    border: none;
+    background: var(--surface-high);
+    color: var(--ink-2);
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    display: none;
+    place-items: center;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .clear-x.show { display: grid; }
+
+  /* Selection Header */
+  .sel-bar {
+    display: none;
+    padding: 6px 14px 10px;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--bg);
+  }
+  .selection-mode .sel-bar { display: flex; }
+  .selection-mode .lib-header { display: none; }
+  .sel-actions { display: flex; gap: 4px; }
+
+  /* ================= SCREEN 2: VIEWER ================= */
+  .viewer-top {
+    position: absolute;
+    top: 36px;
+    left: 0;
+    right: 0;
+    height: 48px;
+    padding: 0 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    z-index: 25;
+    background: linear-gradient(to bottom, var(--bg) 78%, transparent);
+    transition: transform 0.34s var(--spring), opacity 0.25s;
+  }
+  .viewer-top-title {
+    flex: 1;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .viewer-progress {
+    position: absolute;
+    top: 84px;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: transparent;
+    z-index: 26;
+    transition: top 0.34s var(--spring);
+  }
+  .viewer-progress span {
+    display: block;
+    height: 100%;
+    width: 18%;
+    background: var(--accent);
+    border-radius: 0 2px 2px 0;
+    transition: width 0.1s linear;
+  }
+  .immersive .viewer-top {
+    transform: translateY(-64px);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .immersive .viewer-progress { top: 36px; }
+  .immersive .viewer-dock-wrap {
+    transform: translateY(96px) scale(0.92);
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .viewer-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 58px 22px 110px;
+    scrollbar-width: none;
+    font-family: var(--read-font);
+    font-size: var(--read-size);
+    line-height: 1.72;
+    color: var(--ink);
+  }
+  .viewer-scroll::-webkit-scrollbar { display: none; }
+  .md-h1 {
+    font-size: 1.48em;
+    font-weight: 700;
+    line-height: 1.28;
+    margin: 0 0 14px;
+    letter-spacing: -0.02em;
+  }
+  .md-h2 {
+    font-size: 1.18em;
+    font-weight: 650;
+    margin: 22px 0 8px;
+  }
+  .md-p {
+    margin: 0 0 12px;
+    color: var(--ink-2);
+  }
+  .md-quote {
+    margin: 14px 0;
+    padding: 10px 14px;
+    border-left: 3px solid var(--accent);
+    background: var(--surface-low);
+    border-radius: 0 12px 12px 0;
+    color: var(--ink-2);
+    font-size: 0.94em;
+  }
+  .md-code {
+    margin: 14px 0;
+    border-radius: 16px;
+    background: var(--surface-low);
+    overflow: hidden;
+    box-shadow: var(--shadow-card);
+  }
+  .md-code-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 14px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--hairline);
+  }
+  .md-code pre {
+    margin: 0;
+    padding: 12px 14px;
+    font-family: var(--font-mono);
+    font-size: 12px;
+    line-height: 1.6;
+    overflow-x: auto;
+    color: var(--ink);
+  }
+  .md-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 14px 0;
+    font-size: 0.88em;
+    background: var(--surface-low);
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: var(--shadow-card);
+  }
+  .md-table th, .md-table td {
+    padding: 9px 11px;
+    text-align: left;
+    border-bottom: 1px solid var(--hairline);
+  }
+  .md-table th {
+    font-size: 0.85em;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .md-hit {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-radius: 4px;
+    padding: 0 2px;
+    font-weight: 600;
+  }
+  .md-hit.cur {
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+
+  /* Floating Morphing Pill Dock (Viewer) */
+  .viewer-dock-wrap {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 22px;
+    display: flex;
+    justify-content: center;
+    z-index: 35;
+    padding: 0 18px;
+    transition: transform 0.36s var(--spring), opacity 0.25s;
+  }
+  .viewer-dock {
+    height: 54px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    padding: 0 8px;
+    gap: 4px;
+    transition: width 0.36s var(--spring), padding 0.36s var(--spring);
+    width: 268px;
+    justify-content: space-between;
+  }
+  .viewer-dock.searching {
+    width: 100%;
+    padding: 0 10px 0 16px;
+  }
+  .dock-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: none;
+    background: transparent;
+    color: var(--ink);
+    display: grid;
+    place-items: center;
+    font-family: inherit;
+    font-size: 15px;
+    font-weight: 600;
+  }
+  .dock-btn.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+  .dock-btn.fav { color: var(--gold); }
+  .dock-search-ui {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+  }
+  .viewer-dock.searching .dock-main-ui { display: none; }
+  .viewer-dock.searching .dock-search-ui { display: flex; }
+  .dock-main-ui {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+  }
+  .dock-search-input {
+    flex: 1;
+    border: none;
+    outline: none;
+    background: transparent;
+    color: var(--ink);
+    font-size: 14px;
+    min-width: 0;
+    font-family: inherit;
+  }
+  .search-count {
+    font-size: 11.5px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .mini-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: none;
+    background: var(--surface);
+    color: var(--ink);
+    display: grid;
+    place-items: center;
+  }
+
+  /* ================= SCREEN 3: SETTINGS ================= */
+  .set-header {
+    padding: 6px 16px 10px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+  .set-title {
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    margin: 0;
+  }
+  .set-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding: 4px 16px 40px;
+    scrollbar-width: none;
+  }
+  .set-scroll::-webkit-scrollbar { display: none; }
+  .set-block {
+    background: var(--surface-low);
+    border-radius: 22px;
+    padding: 6px 0;
+    margin-bottom: 14px;
+    box-shadow: var(--shadow-card);
+  }
+  .set-block-title {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--muted);
+    letter-spacing: 0.06em;
+    padding: 10px 18px 4px;
+  }
+  .set-row {
+    min-height: 52px;
+    padding: 10px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    position: relative;
+  }
+  .set-row + .set-row::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 18px;
+    right: 18px;
+    height: 1px;
+    background: var(--hairline);
+  }
+  .set-row-label {
+    font-size: 14.5px;
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .set-row-label.danger { color: var(--error); }
+  .set-row-sub {
+    font-size: 11.5px;
+    color: var(--muted);
+    margin-top: 2px;
+  }
+
+  /* iOS-style Switch */
+  .ios-switch {
+    width: 46px;
+    height: 28px;
+    border-radius: 999px;
+    background: var(--surface-high);
+    position: relative;
+    border: none;
+    cursor: pointer;
+    transition: background 0.25s var(--spring);
+    flex-shrink: 0;
+  }
+  .ios-switch::after {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    transition: transform 0.28s var(--spring-bouncy);
+  }
+  .ios-switch.on { background: var(--accent); }
+  .ios-switch.on::after { transform: translateX(18px); }
+
+  /* Preview Box */
+  .type-preview {
+    margin: 6px 14px 10px;
+    padding: 14px 16px;
+    border-radius: 16px;
+    background: var(--bg);
+    font-family: var(--read-font);
+    font-size: var(--read-size);
+    line-height: 1.65;
+    color: var(--ink-2);
+    text-align: center;
+    transition: font-size 0.2s var(--spring);
+  }
+
+  /* Range Slider */
+  .size-slider-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 170px;
+  }
+  .size-slider-wrap span {
+    color: var(--muted);
+    font-weight: 600;
+  }
+  input[type="range"] {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--surface-high);
+    outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 2px 6px var(--accent-ring);
+    cursor: pointer;
+  }
+
+  /* ================= In-Phone Modal Bottom Sheet ================= */
+  .sheet-backdrop {
+    position: absolute;
+    inset: 0;
+    background: var(--sheet-scrim);
+    z-index: 45;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.26s ease;
+  }
+  .sheet-backdrop.open {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  .sheet {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: 12px;
+    border-radius: 28px;
+    padding: 10px 18px 24px;
+    z-index: 50;
+    transform: translateY(115%);
+    transition: transform 0.38s var(--spring);
+  }
+  .sheet.open { transform: translateY(0); }
+  .sheet-handle {
+    width: 36px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--muted);
+    opacity: 0.35;
+    margin: 0 auto 14px;
+  }
+  .sheet-title {
+    font-size: 15px;
+    font-weight: 650;
+    margin-bottom: 12px;
+    color: var(--ink);
+  }
+  .sheet-action {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 10px;
+    border-radius: 14px;
+    font-size: 14.5px;
+    color: var(--ink);
+  }
+  .sheet-action:hover { background: var(--accent-soft); }
+  .sheet-action.active {
+    color: var(--accent);
+    font-weight: 600;
+    background: var(--accent-soft);
+  }
+  .toc-item {
+    padding: 10px 12px;
+    border-radius: 12px;
+    font-size: 14px;
+    color: var(--ink-2);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .toc-item.lvl2 { padding-left: 26px; font-size: 13.5px; }
+  .toc-item.active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight: 600;
+  }
+  .toc-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+  }
+
+  .hint-bar {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 0 20px 40px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+  @media (max-width: 900px) {
+    .hint-bar { grid-template-columns: 1fr; }
+  }
+  .hint-card {
+    background: var(--stage-panel);
+    border: 1px solid var(--stage-border);
+    border-radius: 16px;
+    padding: 14px 16px;
+    font-size: 12.5px;
+    line-height: 1.6;
+    color: var(--muted);
+  }
+  .hint-card strong {
+    display: block;
+    color: var(--ink);
+    font-size: 13.5px;
+    margin-bottom: 4px;
+  }
+  svg { width: 19px; height: 19px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-title">
+    <strong>MarkDown Viewer · 方案 B 交互原型</strong>
+    <span>参考 FlClash 默认形态：Material You 种子色 + Apple 风格悬浮胶囊 / 明度分层 / 弹簧动效 + 浮层轻量毛玻璃</span>
+  </div>
+  <div class="controls">
+    <div class="ctrl-group" id="modeCtrl">
+      <button class="ctrl-btn active" data-mode="light">浅色</button>
+      <button class="ctrl-btn" data-mode="dark">深色石墨</button>
+      <button class="ctrl-btn" data-mode="oled">OLED 纯黑</button>
+    </div>
+    <div class="seed-dots" id="seedCtrl" title="种子强调色">
+      <button class="seed-dot active" data-seed="blue" style="background:#0057C9" aria-label="冷蓝"></button>
+      <button class="seed-dot" data-seed="green" style="background:#0D7A5F" aria-label="松绿"></button>
+      <button class="seed-dot" data-seed="amber" style="background:#B35C00" aria-label="琥珀"></button>
+      <button class="seed-dot" data-seed="violet" style="background:#6347D6" aria-label="紫罗兰"></button>
+      <button class="seed-dot" data-seed="mono" style="background:#27272A" aria-label="极简墨"></button>
+    </div>
+    <div class="ctrl-group" id="glassCtrl">
+      <button class="ctrl-btn active" data-glass="on">浮层毛玻璃 开</button>
+      <button class="ctrl-btn" data-glass="off">降级纯色</button>
+    </div>
+  </div>
+</header>
+
+<main class="stage">
+
+  <!-- ==================== SCREEN 1: LIBRARY ==================== -->
+  <section class="phone-col">
+    <div class="col-label">01 · 文档库 <span class="badge">悬浮 Dock + 单手搜索</span></div>
+    <div class="phone" id="libPhone">
+      <div class="status-bar">
+        <span>9:41</span>
+        <div class="status-icons">
+          <svg style="width:14px;height:14px" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg>
+          <svg style="width:16px;height:14px" viewBox="0 0 24 24"><rect x="2" y="7" width="18" height="10" rx="2"/><path d="M22 11v2"/></svg>
+        </div>
+      </div>
+
+      <!-- Normal Header -->
+      <div class="lib-header" id="libHeader">
+        <h1 class="lib-title">文档</h1>
+        <button class="icon-circle tap" id="openSortBtn" aria-label="排序与更多">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="19" r="1.2" fill="currentColor"/></svg>
+        </button>
+      </div>
+
+      <!-- Selection Header -->
+      <div class="sel-bar" id="selBar">
+        <div style="display:flex;align-items:center;gap:10px">
+          <button class="icon-circle tap" id="exitSelBtn"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+          <strong id="selCount" style="font-size:16px">已选 1 项</strong>
+        </div>
+        <div class="sel-actions">
+          <button class="icon-circle tap" id="selFavBtn" title="收藏"><svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg></button>
+          <button class="icon-circle tap" id="selDelBtn" style="color:var(--error)" title="删除"><svg viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></button>
+        </div>
+      </div>
+
+      <div class="lib-scroll" id="libScroll">
+        <!-- Continue Reading Card -->
+        <div class="continue-card tap" id="continueCard">
+          <div class="continue-top">
+            <span class="continue-tag">
+              <svg style="width:13px;height:13px" viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+              继续阅读
+            </span>
+            <span class="continue-pct">42%</span>
+          </div>
+          <div class="continue-name">FlClash 架构与液态玻璃调研.md</div>
+          <div class="progress-track"><div class="progress-fill"></div></div>
+        </div>
+
+        <!-- Filter Segmented Row -->
+        <div class="filter-bar">
+          <div class="pill-seg" id="libFilterSeg">
+            <div class="pill-seg-thumb"></div>
+            <button class="active" data-filter="all">全部</button>
+            <button data-filter="fav">收藏</button>
+          </div>
+          <span style="font-size:12px;color:var(--muted)" id="docTotalLabel">6 个文档</span>
+        </div>
+
+        <!-- Mounted Folders Strip -->
+        <div class="folder-strip">
+          <button class="folder-chip tap" data-folder="Documents">
+            <svg style="width:14px;height:14px;color:var(--accent)" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            Documents
+          </button>
+          <button class="folder-chip tap" data-folder="Obsidian">
+            <svg style="width:14px;height:14px;color:var(--accent)" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            Obsidian
+          </button>
+          <button class="folder-chip add tap" title="挂载文件夹">
+            <svg style="width:14px;height:14px" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+            挂载
+          </button>
+        </div>
+
+        <div id="docListContainer"></div>
+      </div>
+
+      <!-- Bottom Floating Dock -->
+      <div class="lib-dock-wrap" id="libDockWrap">
+        <div class="lib-dock-search glass-surface">
+          <svg style="width:17px;height:17px;flex-shrink:0" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+          <input id="libSearchInput" type="text" placeholder="搜索文件名与正文…">
+          <button class="clear-x" id="libSearchClear">×</button>
+        </div>
+        <button class="lib-dock-fab tap" title="打开文件">
+          <svg style="width:22px;height:22px" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+        </button>
+      </div>
+
+      <!-- Sort / Overflow Sheet -->
+      <div class="sheet-backdrop" id="libSheetBackdrop"></div>
+      <div class="sheet glass-surface" id="libSheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-title">排序方式</div>
+        <div class="sheet-action active tap" data-sort="time"><span>最近打开</span><span>✓</span></div>
+        <div class="sheet-action tap" data-sort="name"><span>文件名 A–Z</span><span></span></div>
+        <div class="sheet-action tap" data-sort="size"><span>文件大小</span><span></span></div>
+      </div>
+
+      <div class="home-indicator"></div>
+    </div>
+  </section>
+
+  <!-- ==================== SCREEN 2: VIEWER ==================== -->
+  <section class="phone-col">
+    <div class="col-label">02 · 查看器 <span class="badge">悬浮胶囊 + 形变搜索 + 透视 Aa</span></div>
+    <div class="phone" id="viewerPhone">
+      <div class="status-bar">
+        <span>9:41</span>
+        <div class="status-icons">
+          <svg style="width:14px;height:14px" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg>
+          <svg style="width:16px;height:14px" viewBox="0 0 24 24"><rect x="2" y="7" width="18" height="10" rx="2"/><path d="M22 11v2"/></svg>
+        </div>
+      </div>
+
+      <div class="viewer-top">
+        <button class="icon-circle tap" style="width:34px;height:34px" title="返回">
+          <svg style="width:17px;height:17px" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <div class="viewer-top-title">FlClash 架构与液态玻璃调研.md</div>
+      </div>
+
+      <div class="viewer-progress"><span id="viewerProgFill"></span></div>
+
+      <div class="viewer-scroll" id="viewerScroll">
+        <h1 class="md-h1">FlClash UI 风格定位</h1>
+        <p class="md-p">它不属于某一种传统风格，最准确的描述是：Material You 的色彩系统 + Apple Liquid Glass 的材质与动效 + 平台自适应布局的混合体。</p>
+
+        <div class="md-quote">
+          默认形态叫「iOS-style UI with Material You theming」最准确；浮层采用轻磨砂与细高光边，正文保持绝对纯净。
+        </div>
+
+        <h2 class="md-h2">核心设计原则</h2>
+        <p class="md-p">在长文阅读场景中，正文区域不需要任何玻璃折射干扰。仅将轻量毛玻璃与弹簧动效收敛在底部悬浮胶囊、搜索条与弹出面板中，兼顾通透感与 120Hz 滚动帧率。</p>
+
+        <table class="md-table">
+          <thead><tr><th>层级</th><th>材质策略</th><th>帧率影响</th></tr></thead>
+          <tbody>
+            <tr><td>正文阅读面</td><td>纯色纸阶</td><td>零开销</td></tr>
+            <tr><td>悬浮胶囊栏</td><td>API 31+ 轻磨砂</td><td>极低</td></tr>
+            <tr><td>底部弹层</td><td>大圆角 + 半透视</td><td>低</td></tr>
+          </tbody>
+        </table>
+
+        <h2 class="md-h2">AGSL 降级策略</h2>
+        <div class="md-code">
+          <div class="md-code-head"><span>kotlin</span><span>复制</span></div>
+          <pre>val glassModifier = if (Build.VERSION.SDK_INT >= 31) {
+    Modifier.blur(18.dp).background(glassTint)
+} else {
+    Modifier.background(solidFallback)
+}</pre>
+        </div>
+
+        <h2 class="md-h2">交互手感与细节</h2>
+        <p class="md-p">向上滑动本段文字体验沉浸模式：顶栏与底部悬浮胶囊会同步弹性收起；轻点屏幕任意正文位置即可重新呼出工具栏。</p>
+        <p class="md-p">点击底部胶囊的「搜索」图标，工具栏会原地平滑形变为悬浮搜索框；点击「Aa」则呼出半高透视面板，上方正文会随滑杆实时缩放。</p>
+      </div>
+
+      <!-- Floating Morphing Pill Dock -->
+      <div class="viewer-dock-wrap">
+        <div class="viewer-dock glass-surface" id="viewerDock">
+          <div class="dock-main-ui">
+            <button class="dock-btn tap" id="btnToc" title="目录">
+              <svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+            </button>
+            <button class="dock-btn tap" id="btnViewerSearch" title="页内搜索">
+              <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            </button>
+            <button class="dock-btn tap" id="btnViewerFav" title="收藏">
+              <svg viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            </button>
+            <button class="dock-btn tap" id="btnAa" title="阅读排版" style="font-family:var(--font-serif)">Aa</button>
+            <button class="dock-btn tap" id="btnViewerMore" title="更多操作">
+              <svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="1.2" fill="currentColor"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/><circle cx="12" cy="19" r="1.2" fill="currentColor"/></svg>
+            </button>
+          </div>
+          <div class="dock-search-ui">
+            <svg style="width:16px;height:16px;color:var(--muted);flex-shrink:0" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <input class="dock-search-input" id="viewerSearchInput" placeholder="页内查找…" value="悬浮">
+            <span class="search-count" id="viewerSearchCount">1/3</span>
+            <button class="mini-btn tap" id="btnNextHit" title="下一个">↓</button>
+            <button class="mini-btn tap" id="btnCloseViewerSearch" title="关闭">×</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Viewer Sheets -->
+      <div class="sheet-backdrop" id="viewerSheetBackdrop"></div>
+
+      <!-- Aa Sheet (Translucent preview) -->
+      <div class="sheet glass-surface" id="aaSheet">
+        <div class="sheet-handle"></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px">
+          <span style="font-size:13px;font-weight:600;color:var(--muted)">字号</span>
+          <div class="size-slider-wrap" style="width:220px">
+            <span style="font-size:12px">A</span>
+            <input type="range" id="aaSizeSlider" min="13" max="19" step="1" value="15">
+            <span style="font-size:17px">A</span>
+          </div>
+        </div>
+        <div style="display:flex;justify-content:center;padding-top:4px">
+          <div class="pill-seg" id="aaFontSeg">
+            <div class="pill-seg-thumb"></div>
+            <button data-font="serif" style="font-family:var(--font-serif)">衬线</button>
+            <button class="active" data-font="sans">无衬线</button>
+            <button data-font="mono" style="font-family:var(--font-mono)">等宽</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- TOC Sheet -->
+      <div class="sheet glass-surface" id="tocSheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-title">目录</div>
+        <div class="toc-item active tap"><span class="toc-dot"></span>FlClash UI 风格定位</div>
+        <div class="toc-item lvl2 tap">核心设计原则</div>
+        <div class="toc-item lvl2 tap">AGSL 降级策略</div>
+        <div class="toc-item lvl2 tap">交互手感与细节</div>
+      </div>
+
+      <!-- More Sheet -->
+      <div class="sheet glass-surface" id="moreSheet">
+        <div class="sheet-handle"></div>
+        <div class="sheet-action tap"><span>查看 Markdown 源码</span></div>
+        <div class="sheet-action tap"><span>导出长图</span></div>
+        <div class="sheet-action tap"><span>导出 PDF</span></div>
+        <div class="sheet-action tap"><span>分享原文件</span></div>
+      </div>
+
+      <div class="home-indicator"></div>
+    </div>
+  </section>
+
+  <!-- ==================== SCREEN 3: SETTINGS ==================== -->
+  <section class="phone-col">
+    <div class="col-label">03 · 设置 <span class="badge">外观色板 + 双向联动</span></div>
+    <div class="phone" id="setPhone">
+      <div class="status-bar">
+        <span>9:41</span>
+        <div class="status-icons">
+          <svg style="width:14px;height:14px" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><circle cx="12" cy="20" r="1"/></svg>
+          <svg style="width:16px;height:14px" viewBox="0 0 24 24"><rect x="2" y="7" width="18" height="10" rx="2"/><path d="M22 11v2"/></svg>
+        </div>
+      </div>
+
+      <div class="set-header">
+        <button class="icon-circle tap" style="width:34px;height:34px">
+          <svg style="width:17px;height:17px" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg>
+        </button>
+        <h1 class="set-title">设置</h1>
+      </div>
+
+      <div class="set-scroll">
+        <!-- Appearance Block -->
+        <div class="set-block">
+          <div class="set-block-title">外观</div>
+          <div class="set-row">
+            <span class="set-row-label">主题</span>
+            <div class="pill-seg" id="setModeSeg">
+              <div class="pill-seg-thumb"></div>
+              <button class="active" data-mode="light">浅色</button>
+              <button data-mode="dark">深色</button>
+            </div>
+          </div>
+          <div class="set-row">
+            <div>
+              <div class="set-row-label">主题色</div>
+              <div class="set-row-sub">低彩度表面，支持动态取色</div>
+            </div>
+            <div style="display:flex;gap:8px" id="setSeedDots">
+              <button class="seed-dot active" data-seed="blue" style="background:#0057C9"></button>
+              <button class="seed-dot" data-seed="green" style="background:#0D7A5F"></button>
+              <button class="seed-dot" data-seed="amber" style="background:#B35C00"></button>
+              <button class="seed-dot" data-seed="violet" style="background:#6347D6"></button>
+              <button class="seed-dot" data-seed="mono" style="background:#27272A"></button>
+            </div>
+          </div>
+          <div class="set-row">
+            <div>
+              <div class="set-row-label">纯黑深色模式</div>
+              <div class="set-row-sub">OLED 屏幕更省电</div>
+            </div>
+            <button class="ios-switch" id="setOledSwitch" aria-label="纯黑模式"></button>
+          </div>
+          <div class="set-row">
+            <div>
+              <div class="set-row-label">浮层轻毛玻璃</div>
+              <div class="set-row-sub">仅用于底栏与弹层（API 31+）</div>
+            </div>
+            <button class="ios-switch on" id="setGlassSwitch" aria-label="毛玻璃"></button>
+          </div>
+        </div>
+
+        <!-- Typography Block -->
+        <div class="set-block">
+          <div class="set-block-title">排版</div>
+          <div class="type-preview" id="setTypePreview">
+            风急天高猿啸哀，渚清沙白鸟飞回。
+          </div>
+          <div class="set-row">
+            <span class="set-row-label">字号</span>
+            <div class="size-slider-wrap">
+              <span style="font-size:12px">A</span>
+              <input type="range" id="setSizeSlider" min="13" max="19" step="1" value="15">
+              <span style="font-size:17px">A</span>
+            </div>
+          </div>
+          <div class="set-row">
+            <span class="set-row-label">字体</span>
+            <div class="pill-seg" id="setFontSeg">
+              <div class="pill-seg-thumb"></div>
+              <button data-font="serif" style="font-family:var(--font-serif)">衬线</button>
+              <button class="active" data-font="sans">无衬线</button>
+              <button data-font="mono" style="font-family:var(--font-mono)">等宽</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Engine & Data Block -->
+        <div class="set-block">
+          <div class="set-block-title">渲染与数据</div>
+          <div class="set-row">
+            <span class="set-row-label">渲染方式</span>
+            <div class="pill-seg" id="setRenderSeg">
+              <div class="pill-seg-thumb"></div>
+              <button class="active" data-render="native">原生</button>
+              <button data-render="html">HTML</button>
+            </div>
+          </div>
+          <div class="set-row tap">
+            <span class="set-row-label danger">清空全部文档</span>
+          </div>
+          <div class="set-row tap">
+            <span class="set-row-label">开源许可</span>
+            <svg style="width:16px;height:16px;color:var(--muted)" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></svg>
+          </div>
+        </div>
+
+        <div style="text-align:center;font-size:11.5px;color:var(--muted);padding-top:4px">
+          Markdown Viewer · v1.2.0
+        </div>
+      </div>
+
+      <div class="home-indicator"></div>
+    </div>
+  </section>
+
+</main>
+
+<section class="hint-bar">
+  <div class="hint-card">
+    <strong>可试玩 · 文档库</strong>
+    滚动列表看大标题收起；底部搜索框输入「方案」或「Compose」体验实时摘要高亮；长按（或右键）任意文档行进入多选态；切换「全部 / 收藏」看弹簧滑块。
+  </div>
+  <div class="hint-card">
+    <strong>可试玩 · 查看器</strong>
+    向下滚动正文体验沉浸隐藏，轻点正文呼出；点底部「🔍」体验胶囊原地形变搜索；点「Aa」调字号/字体看上方正文实时变化。
+  </div>
+  <div class="hint-card">
+    <strong>可试玩 · 设置与联动</strong>
+    在设置页切换深色 / OLED 纯黑 / 主题色 / 毛玻璃 / 字体字号，三台模拟手机会实时同步更新。
+  </div>
+</section>
+
+<script>
+  const html = document.documentElement;
+
+  /* ---------- Sliding Pill Segmented Control ---------- */
+  function initPillSeg(el, onChange) {
+    const thumb = el.querySelector('.pill-seg-thumb');
+    const btns = Array.from(el.querySelectorAll('button'));
+    function position(activeBtn, animate = true) {
+      if (!activeBtn) return;
+      if (!animate) thumb.style.transition = 'none';
+      thumb.style.width = activeBtn.offsetWidth + 'px';
+      thumb.style.transform = `translateX(${activeBtn.offsetLeft - 3}px)`;
+      if (!animate) {
+        thumb.offsetHeight;
+        thumb.style.transition = '';
+      }
+    }
+    btns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        btns.forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        position(btn, true);
+        if (onChange) onChange(btn);
+      });
+    });
+    requestAnimationFrame(() => position(el.querySelector('button.active'), false));
+    window.addEventListener('resize', () => position(el.querySelector('button.active'), false));
+    return {
+      setActive(predicate) {
+        const target = btns.find(predicate);
+        if (!target) return;
+        btns.forEach(b => b.classList.remove('active'));
+        target.classList.add('active');
+        position(target, true);
+      }
+    };
+  }
+
+  /* ---------- Global Theme / Seed / Glass Sync ---------- */
+  let currentMode = 'light';
+  let currentSeed = 'blue';
+  let currentGlass = 'on';
+
+  function applyMode(mode) {
+    currentMode = mode;
+    html.setAttribute('data-mode', mode);
+    document.querySelectorAll('#modeCtrl .ctrl-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.mode === mode);
+    });
+    setOledSwitch.classList.toggle('on', mode === 'oled');
+    setModeSegApi.setActive(b => b.dataset.mode === (mode === 'light' ? 'light' : 'dark'));
+  }
+
+  function applySeed(seed) {
+    currentSeed = seed;
+    html.setAttribute('data-seed', seed);
+    document.querySelectorAll('.seed-dot').forEach(d => {
+      d.classList.toggle('active', d.dataset.seed === seed);
+    });
+  }
+
+  function applyGlass(glass) {
+    currentGlass = glass;
+    html.setAttribute('data-glass', glass);
+    document.querySelectorAll('#glassCtrl .ctrl-btn').forEach(b => {
+      b.classList.toggle('active', b.dataset.glass === glass);
+    });
+    setGlassSwitch.classList.toggle('on', glass === 'on');
+  }
+
+  document.querySelectorAll('#modeCtrl .ctrl-btn').forEach(b => {
+    b.addEventListener('click', () => applyMode(b.dataset.mode));
+  });
+  document.querySelectorAll('.seed-dot').forEach(d => {
+    d.addEventListener('click', () => applySeed(d.dataset.seed));
+  });
+  document.querySelectorAll('#glassCtrl .ctrl-btn').forEach(b => {
+    b.addEventListener('click', () => applyGlass(b.dataset.glass));
+  });
+
+  const setOledSwitch = document.getElementById('setOledSwitch');
+  const setGlassSwitch = document.getElementById('setGlassSwitch');
+  setOledSwitch.addEventListener('click', () => {
+    applyMode(currentMode === 'oled' ? 'dark' : 'oled');
+  });
+  setGlassSwitch.addEventListener('click', () => {
+    applyGlass(currentGlass === 'on' ? 'off' : 'on');
+  });
+
+  const setModeSegApi = initPillSeg(document.getElementById('setModeSeg'), btn => {
+    if (btn.dataset.mode === 'light') applyMode('light');
+    else applyMode(setOledSwitch.classList.contains('on') ? 'oled' : 'dark');
+  });
+  initPillSeg(document.getElementById('setRenderSeg'));
+
+  /* ---------- Typography Sync (Settings <-> Viewer) ---------- */
+  const setSizeSlider = document.getElementById('setSizeSlider');
+  const aaSizeSlider = document.getElementById('aaSizeSlider');
+  function applyReadSize(px) {
+    html.style.setProperty('--read-size', px + 'px');
+    setSizeSlider.value = px;
+    aaSizeSlider.value = px;
+  }
+  setSizeSlider.addEventListener('input', e => applyReadSize(e.target.value));
+  aaSizeSlider.addEventListener('input', e => applyReadSize(e.target.value));
+
+  const fontMap = {
+    serif: 'var(--font-serif)',
+    sans: 'var(--font-ui)',
+    mono: 'var(--font-mono)'
+  };
+  let setFontSegApi, aaFontSegApi;
+  function applyReadFont(key) {
+    html.style.setProperty('--read-font', fontMap[key]);
+    setFontSegApi.setActive(b => b.dataset.font === key);
+    aaFontSegApi.setActive(b => b.dataset.font === key);
+  }
+  setFontSegApi = initPillSeg(document.getElementById('setFontSeg'), b => applyReadFont(b.dataset.font));
+  aaFontSegApi = initPillSeg(document.getElementById('aaFontSeg'), b => applyReadFont(b.dataset.font));
+
+  /* ---------- Screen 1: Library Interactive Logic ---------- */
+  const docs = [
+    { id: 1, group: '今天', name: '方案总结.md', time: '12 分钟前', size: '6.3 KB', fav: true, snippet: '使用 Compose 与 Material 3 打造极简悬浮交互方案' },
+    { id: 2, group: '今天', name: 'Compose 性能优化笔记.md', time: '2 小时前', size: '14.2 KB', fav: false, snippet: '避免不必要的重组，保持 120Hz 滚动帧率稳定' },
+    { id: 3, group: '今天', name: 'Android 原生渲染架构.md', time: '5 小时前', size: '9.1 KB', fav: true, snippet: '纯 Compose 原生渲染与 HTML KaTeX 模式对比' },
+    { id: 4, group: '更早', name: 'README.md', time: '3 天前', size: '4.8 KB', fav: false, snippet: '极简轻量的 Android Markdown 阅读器，离线优先' },
+    { id: 5, group: '更早', name: '发布检查清单.md', time: '1 周前', size: '2.1 KB', fav: false, snippet: '版本号核对、签名校验、多机型回归测试方案' },
+    { id: 6, group: '更早', name: '设计规范草案.md', time: '2 周前', size: '8.7 KB', fav: true, snippet: '三层 Token 架构与四级明度分层规范说明' },
+  ];
+
+  let libFilter = 'all';
+  let libQuery = '';
+  let selMode = false;
+  const selectedIds = new Set();
+  const libPhone = document.getElementById('libPhone');
+  const docListContainer = document.getElementById('docListContainer');
+  const docTotalLabel = document.getElementById('docTotalLabel');
+  const continueCard = document.getElementById('continueCard');
+
+  function highlight(text, q) {
+    if (!q) return text;
+    const esc = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return text.replace(new RegExp(esc, 'gi'), m => `<mark>${m}</mark>`);
+  }
+
+  function renderDocs() {
+    const q = libQuery.trim();
+    continueCard.style.display = q || selMode ? 'none' : 'block';
+    const filtered = docs.filter(d => {
+      if (libFilter === 'fav' && !d.fav) return false;
+      if (q && !d.name.toLowerCase().includes(q.toLowerCase()) && !d.snippet.toLowerCase().includes(q.toLowerCase())) return false;
+      return true;
+    });
+    docTotalLabel.textContent = `${filtered.length} 个文档`;
+
+    if (filtered.length === 0) {
+      docListContainer.innerHTML = `<div style="text-align:center;padding:42px 0;color:var(--muted);font-size:14px">无匹配文档</div>`;
+      return;
+    }
+
+    const groups = {};
+    filtered.forEach(d => { (groups[d.group] ||= []).push(d); });
+
+    let htmlStr = '';
+    for (const [g, list] of Object.entries(groups)) {
+      htmlStr += `<div class="date-label">${g}</div><div class="doc-group">`;
+      list.forEach(d => {
+        const isSel = selectedIds.has(d.id);
+        htmlStr += `
+          <div class="doc-item tap ${isSel ? 'selected' : ''}" data-id="${d.id}">
+            <div class="doc-check">${isSel ? '✓' : ''}</div>
+            <div class="doc-body">
+              <div class="doc-name">${highlight(d.name, q)}</div>
+              ${q ? `<div class="doc-snippet">${highlight(d.snippet, q)}</div>` : ''}
+              <div class="doc-meta">${d.time} · ${d.size}</div>
+            </div>
+            <button class="star-btn tap ${d.fav ? 'fav' : ''}" data-star="${d.id}" aria-label="收藏">
+              <svg style="width:17px;height:17px" viewBox="0 0 24 24"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" fill="${d.fav ? 'currentColor' : 'none'}"/></svg>
+            </button>
+          </div>`;
+      });
+      htmlStr += `</div>`;
+    }
+    docListContainer.innerHTML = htmlStr;
+
+    docListContainer.querySelectorAll('.star-btn').forEach(btn => {
+      btn.addEventListener('click', e => {
+        e.stopPropagation();
+        const id = Number(btn.dataset.star);
+        const doc = docs.find(x => x.id === id);
+        if (doc) { doc.fav = !doc.fav; renderDocs(); }
+      });
+    });
+
+    docListContainer.querySelectorAll('.doc-item').forEach(row => {
+      const id = Number(row.dataset.id);
+      row.addEventListener('contextmenu', e => {
+        e.preventDefault();
+        enterSelMode(id);
+      });
+      row.addEventListener('click', () => {
+        if (selMode) {
+          if (selectedIds.has(id)) selectedIds.delete(id);
+          else selectedIds.add(id);
+          if (selectedIds.size === 0) exitSelMode();
+          else updateSelUI();
+        }
+      });
+    });
+  }
+
+  function enterSelMode(id) {
+    selMode = true;
+    selectedIds.add(id);
+    libPhone.classList.add('selection-mode');
+    updateSelUI();
+  }
+  function exitSelMode() {
+    selMode = false;
+    selectedIds.clear();
+    libPhone.classList.remove('selection-mode');
+    renderDocs();
+  }
+  function updateSelUI() {
+    document.getElementById('selCount').textContent = `已选 ${selectedIds.size} 项`;
+    renderDocs();
+  }
+  document.getElementById('exitSelBtn').addEventListener('click', exitSelMode);
+  document.getElementById('selFavBtn').addEventListener('click', () => {
+    selectedIds.forEach(id => { const d = docs.find(x => x.id === id); if (d) d.fav = true; });
+    exitSelMode();
+  });
+
+  initPillSeg(document.getElementById('libFilterSeg'), b => {
+    libFilter = b.dataset.filter;
+    renderDocs();
+  });
+
+  const libSearchInput = document.getElementById('libSearchInput');
+  const libSearchClear = document.getElementById('libSearchClear');
+  libSearchInput.addEventListener('input', e => {
+    libQuery = e.target.value;
+    libSearchClear.classList.toggle('show', libQuery.length > 0);
+    renderDocs();
+  });
+  libSearchClear.addEventListener('click', () => {
+    libSearchInput.value = '';
+    libQuery = '';
+    libSearchClear.classList.remove('show');
+    renderDocs();
+  });
+
+  // Large title collapse on scroll
+  const libScroll = document.getElementById('libScroll');
+  const libHeader = document.getElementById('libHeader');
+  libScroll.addEventListener('scroll', () => {
+    libHeader.classList.toggle('compact', libScroll.scrollTop > 22);
+  });
+
+  // Sort Sheet
+  const libSheet = document.getElementById('libSheet');
+  const libSheetBackdrop = document.getElementById('libSheetBackdrop');
+  function closeLibSheet() {
+    libSheet.classList.remove('open');
+    libSheetBackdrop.classList.remove('open');
+  }
+  document.getElementById('openSortBtn').addEventListener('click', () => {
+    libSheet.classList.add('open');
+    libSheetBackdrop.classList.add('open');
+  });
+  libSheetBackdrop.addEventListener('click', closeLibSheet);
+  libSheet.querySelectorAll('.sheet-action').forEach(act => {
+    act.addEventListener('click', () => {
+      libSheet.querySelectorAll('.sheet-action').forEach(a => {
+        a.classList.remove('active');
+        a.lastElementChild.textContent = '';
+      });
+      act.classList.add('active');
+      act.lastElementChild.textContent = '✓';
+      setTimeout(closeLibSheet, 180);
+    });
+  });
+
+  renderDocs();
+
+  /* ---------- Screen 2: Viewer Interactive Logic ---------- */
+  const viewerPhone = document.getElementById('viewerPhone');
+  const viewerScroll = document.getElementById('viewerScroll');
+  const viewerProgFill = document.getElementById('viewerProgFill');
+  const viewerDock = document.getElementById('viewerDock');
+  let lastScrollY = 0;
+
+  viewerScroll.addEventListener('scroll', () => {
+    const y = viewerScroll.scrollTop;
+    const max = viewerScroll.scrollHeight - viewerScroll.clientHeight;
+    const pct = max > 0 ? Math.min(100, Math.max(4, (y / max) * 100)) : 0;
+    viewerProgFill.style.width = pct + '%';
+
+    if (!viewerDock.classList.contains('searching')) {
+      if (y > 40 && y > lastScrollY + 4) {
+        viewerPhone.classList.add('immersive');
+      } else if (y < lastScrollY - 8 || y <= 10) {
+        viewerPhone.classList.remove('immersive');
+      }
+    }
+    lastScrollY = y;
+  });
+
+  viewerScroll.addEventListener('click', () => {
+    if (viewerPhone.classList.contains('immersive')) {
+      viewerPhone.classList.remove('immersive');
+    }
+  });
+
+  // Morphing Search
+  const btnViewerSearch = document.getElementById('btnViewerSearch');
+  const btnCloseViewerSearch = document.getElementById('btnCloseViewerSearch');
+  const viewerSearchInput = document.getElementById('viewerSearchInput');
+  const viewerSearchCount = document.getElementById('viewerSearchCount');
+  let hitIdx = 0;
+
+  btnViewerSearch.addEventListener('click', () => {
+    viewerDock.classList.add('searching');
+    viewerSearchInput.focus();
+    updateSearchHighlights();
+  });
+  btnCloseViewerSearch.addEventListener('click', () => {
+    viewerDock.classList.remove('searching');
+    clearSearchHighlights();
+  });
+  viewerSearchInput.addEventListener('input', () => { hitIdx = 0; updateSearchHighlights(); });
+  document.getElementById('btnNextHit').addEventListener('click', () => {
+    hitIdx++;
+    updateSearchHighlights();
+  });
+
+  const rawViewerHtml = viewerScroll.innerHTML;
+  function clearSearchHighlights() {
+    viewerScroll.innerHTML = rawViewerHtml;
+  }
+  function updateSearchHighlights() {
+    const q = viewerSearchInput.value.trim();
+    viewerScroll.innerHTML = rawViewerHtml;
+    if (!q) { viewerSearchCount.textContent = ''; return; }
+    const esc = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(esc, 'gi');
+    let count = 0;
+    viewerScroll.querySelectorAll('p, .md-quote, td').forEach(node => {
+      node.innerHTML = node.textContent.replace(regex, m => `<span class="md-hit" data-hit="${count++}">${m}</span>`);
+    });
+    if (count === 0) {
+      viewerSearchCount.textContent = '0/0';
+      return;
+    }
+    const active = hitIdx % count;
+    viewerSearchCount.textContent = `${active + 1}/${count}`;
+    const hits = viewerScroll.querySelectorAll('.md-hit');
+    hits[active].classList.add('cur');
+    hits[active].scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  // Favorite toggle in viewer
+  const btnViewerFav = document.getElementById('btnViewerFav');
+  btnViewerFav.addEventListener('click', () => {
+    const isFav = btnViewerFav.classList.toggle('fav');
+    btnViewerFav.querySelector('polygon').setAttribute('fill', isFav ? 'currentColor' : 'none');
+  });
+
+  // Viewer Sheets (Aa / TOC / More)
+  const viewerSheetBackdrop = document.getElementById('viewerSheetBackdrop');
+  const viewerSheets = {
+    aa: document.getElementById('aaSheet'),
+    toc: document.getElementById('tocSheet'),
+    more: document.getElementById('moreSheet')
+  };
+  function openViewerSheet(key) {
+    Object.values(viewerSheets).forEach(s => s.classList.remove('open'));
+    viewerSheets[key].classList.add('open');
+    viewerSheetBackdrop.classList.add('open');
+    // For Aa sheet, keep backdrop lighter so reading text is clearly visible
+    viewerSheetBackdrop.style.background = key === 'aa' ? 'rgba(0,0,0,0.12)' : '';
+    if (key === 'aa') {
+      requestAnimationFrame(() => aaFontSegApi.setActive(b => b.classList.contains('active')));
+    }
+  }
+  function closeViewerSheets() {
+    Object.values(viewerSheets).forEach(s => s.classList.remove('open'));
+    viewerSheetBackdrop.classList.remove('open');
+  }
+  document.getElementById('btnAa').addEventListener('click', () => openViewerSheet('aa'));
+  document.getElementById('btnToc').addEventListener('click', () => openViewerSheet('toc'));
+  document.getElementById('btnViewerMore').addEventListener('click', () => openViewerSheet('more'));
+  viewerSheetBackdrop.addEventListener('click', closeViewerSheets);
+  document.querySelectorAll('#tocSheet .toc-item, #moreSheet .sheet-action').forEach(el => {
+    el.addEventListener('click', () => setTimeout(closeViewerSheets, 140));
+  });
+</script>
+</body>
+</html>

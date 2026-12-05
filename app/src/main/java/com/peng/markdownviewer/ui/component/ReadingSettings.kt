@@ -1,12 +1,19 @@
 package com.peng.markdownviewer.ui.component
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -16,17 +23,31 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.peng.markdownviewer.data.AppFont
 import com.peng.markdownviewer.data.FontSize
+import com.peng.markdownviewer.ui.theme.AppMotion
+import com.peng.markdownviewer.ui.theme.AppShapes
 import kotlin.math.roundToInt
 
-/** 胶囊分段（全局统一分段语言，spec: docs/design-system.md 共用控件节）：白底胶囊容器 + 选中段 primary 实底。 */
+/**
+ * 滑动胶囊分段控件（方案 B 全局统一分段语言，spec: docs/design-system.md）：
+ * 中性胶囊槽底 + 真实按宽度与偏移弹簧滑移的 primary 实底指示块。
+ */
 @Composable
 fun <T> PillSegmentedRow(
     options: List<Pair<T, String>>,
@@ -35,28 +56,79 @@ fun <T> PillSegmentedRow(
     modifier: Modifier = Modifier,
     labelFontFamily: ((T) -> FontFamily?)? = null,
 ) {
-    Row(
+    val density = LocalDensity.current
+    val itemBounds = remember(options) { mutableStateMapOf<Int, Pair<Int, Int>>() }
+    val selectedIndex = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
+    val activeBound = itemBounds[selectedIndex]
+
+    val indicatorOffsetX by animateDpAsState(
+        targetValue = with(density) { (activeBound?.first ?: 0).toDp() },
+        animationSpec = AppMotion.springSnappy(),
+        label = "pillOffset",
+    )
+    val indicatorWidth by animateDpAsState(
+        targetValue = with(density) { (activeBound?.second ?: 0).toDp() },
+        animationSpec = AppMotion.springSnappy(),
+        label = "pillWidth",
+    )
+
+    Box(
         modifier = modifier
             .clip(RoundedCornerShape(50))
-            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+            .background(MaterialTheme.colorScheme.surfaceContainer)
             .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        options.forEach { (value, label) ->
-            val active = value == selected
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                fontFamily = labelFontFamily?.invoke(value),
-                color = if (active) MaterialTheme.colorScheme.onPrimary
-                else MaterialTheme.colorScheme.onSurfaceVariant,
+        if (activeBound != null && activeBound.second > 0) {
+            Box(
                 modifier = Modifier
+                    .offset { IntOffset(indicatorOffsetX.roundToPx(), 0) }
+                    .width(indicatorWidth)
+                    .height(34.dp)
                     .clip(RoundedCornerShape(50))
-                    .background(if (active) MaterialTheme.colorScheme.primary else Color.Transparent)
-                    .clickable { onSelect(value) }
-                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                    .background(MaterialTheme.colorScheme.primary),
             )
+        }
+
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            options.forEachIndexed { index, (value, label) ->
+                val active = value == selected
+                val textColor by animateColorAsState(
+                    targetValue = if (active) MaterialTheme.colorScheme.onPrimary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    animationSpec = AppMotion.springStandard(),
+                    label = "pillTextColor",
+                )
+                Box(
+                    modifier = Modifier
+                        .height(34.dp)
+                        .clip(RoundedCornerShape(50))
+                        .onGloballyPositioned { coords ->
+                            val x = coords.positionInParent().x.roundToInt()
+                            val w = coords.size.width
+                            val prev = itemBounds[index]
+                            if (prev == null || prev.first != x || prev.second != w) {
+                                itemBounds[index] = x to w
+                            }
+                        }
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) { onSelect(value) }
+                        .padding(horizontal = 13.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontFamily = labelFontFamily?.invoke(value),
+                        color = textColor,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }
@@ -94,6 +166,7 @@ fun FontSizeSlider(
 ) {
     val entries = FontSize.entries
     val currentIndex = entries.indexOf(fontSize)
+    val haptic = LocalHapticFeedback.current
 
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -108,7 +181,11 @@ fun FontSizeSlider(
             value = currentIndex.toFloat(),
             onValueChange = { value ->
                 val index = value.roundToInt().coerceIn(0, entries.lastIndex)
-                onFontSizeChange(entries[index])
+                val next = entries[index]
+                if (next != fontSize) {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onFontSizeChange(next)
+                }
             },
             valueRange = 0f..(entries.lastIndex).toFloat(),
             steps = entries.size - 2,
@@ -129,7 +206,7 @@ fun FontSizeSlider(
     }
 }
 
-/** Aa 阅读设置面板：无标题无分组，字号/字体两行（阅读面跟随应用主题，无独立阅读主题）。 */
+/** Aa 阅读设置面板：轻遮罩 + 大圆角底单，调整字号/字体时上方正文实时可见。 */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReadingSettingsSheet(
@@ -139,7 +216,12 @@ fun ReadingSettingsSheet(
     onFontChange: (AppFont) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = AppShapes.Sheet,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+        scrimColor = Color.Black.copy(alpha = 0.16f),
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

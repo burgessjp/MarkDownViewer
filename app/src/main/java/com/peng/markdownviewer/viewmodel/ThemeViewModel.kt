@@ -3,6 +3,7 @@ package com.peng.markdownviewer.viewmodel
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.peng.markdownviewer.data.AccentSeed
 import com.peng.markdownviewer.data.AppFont
 import com.peng.markdownviewer.data.FontSize
 import com.peng.markdownviewer.data.RenderMode
@@ -22,6 +23,24 @@ class ThemeViewModel(application: Application) : AndroidViewModel(application) {
         initialValue = ThemeMode.SYSTEM
     )
 
+    val accentSeed = repository.accentSeed.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = AccentSeed.BLUE
+    )
+
+    val pureBlackDark = repository.pureBlackDark.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = false
+    )
+
+    val floatingGlass = repository.floatingGlass.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5000),
+        initialValue = true
+    )
+
     val fontSize = repository.fontSize.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
@@ -31,7 +50,7 @@ class ThemeViewModel(application: Application) : AndroidViewModel(application) {
     val appFont = repository.appFont.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
-        initialValue = AppFont.SERIF
+        initialValue = AppFont.SANS_SERIF
     )
 
     val renderMode = repository.renderMode.stateIn(
@@ -41,26 +60,30 @@ class ThemeViewModel(application: Application) : AndroidViewModel(application) {
     )
 
     fun setThemeMode(mode: ThemeMode) {
-        viewModelScope.launch {
-            repository.setThemeMode(mode)
-        }
+        viewModelScope.launch { repository.setThemeMode(mode) }
+    }
+
+    fun setAccentSeed(seed: AccentSeed) {
+        viewModelScope.launch { repository.setAccentSeed(seed) }
+    }
+
+    fun setPureBlackDark(enabled: Boolean) {
+        viewModelScope.launch { repository.setPureBlackDark(enabled) }
+    }
+
+    fun setFloatingGlass(enabled: Boolean) {
+        viewModelScope.launch { repository.setFloatingGlass(enabled) }
     }
 
     fun setFontSize(size: FontSize) {
-        viewModelScope.launch {
-            repository.setFontSize(size)
-        }
+        viewModelScope.launch { repository.setFontSize(size) }
     }
 
     fun setAppFont(font: AppFont) {
-        viewModelScope.launch {
-            repository.setAppFont(font)
-        }
+        viewModelScope.launch { repository.setAppFont(font) }
     }
 
     fun setRenderMode(mode: RenderMode) {
-        viewModelScope.launch {
-            repository.setRenderMode(mode)
-        }
+        viewModelScope.launch { repository.setRenderMode(mode) }
     }
 }

@@ -6,32 +6,44 @@ import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.BottomAppBar
-import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -39,13 +51,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -68,6 +78,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -106,7 +117,11 @@ import com.peng.markdownviewer.ui.component.ReadingSettingsSheet
 import com.peng.markdownviewer.ui.component.extractHeadings
 import com.peng.markdownviewer.ui.component.nodeIndexForOffset
 import com.peng.markdownviewer.ui.icon.AppIcons
+import com.peng.markdownviewer.ui.theme.AppMotion
+import com.peng.markdownviewer.ui.theme.AppShapes
 import com.peng.markdownviewer.ui.theme.AppTheme
+import com.peng.markdownviewer.ui.theme.FloatingGlassSurface
+import com.peng.markdownviewer.ui.theme.pressScale
 import com.peng.markdownviewer.ui.theme.readingColors
 import com.peng.markdownviewer.ui.theme.fontFamily
 import com.peng.markdownviewer.ui.theme.toExportPalette
@@ -268,9 +283,11 @@ fun ViewerScreen(
         if (!htmlMode && searchActive && matches.isNotEmpty()) jumpToMatch(0)
     }
 
-    // --- chrome 自动隐藏（M3 滚动行为）---
+    // --- chrome 自动隐藏（M3 滚动行为 + 悬浮胶囊联动）---
     val topBarBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
-    val bottomBarBehavior = BottomAppBarDefaults.exitAlwaysScrollBehavior()
+    val dockVisible by remember {
+        derivedStateOf { searchActive || topBarBehavior.state.collapsedFraction < 0.55f }
+    }
 
     // --- 沉浸阅读：顶栏完全收起时连状态栏一起隐藏，展开即恢复 ---
     val activity = context as? ComponentActivity
@@ -526,9 +543,8 @@ fun ViewerScreen(
     val searchable = uiState is MarkdownUiState.Success || uiState is MarkdownUiState.PlainText
 
     Scaffold(
-        modifier = Modifier
-            .nestedScroll(topBarBehavior.nestedScrollConnection)
-            .nestedScroll(bottomBarBehavior.nestedScrollConnection),
+        modifier = Modifier.nestedScroll(topBarBehavior.nestedScrollConnection),
+        containerColor = readingColors.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             Column {
@@ -537,6 +553,7 @@ fun ViewerScreen(
                         Text(
                             title,
                             style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -549,267 +566,48 @@ fun ViewerScreen(
                         actionIconContentColor = readingColors.onBackground,
                     ),
                     navigationIcon = {
-                        IconButton(onClick = onNavigateBack) {
-                            Icon(
-                                imageVector = AppIcons.ArrowLeft,
-                                contentDescription = "返回",
-                            )
-                        }
-                    },
-                    actions = {
-                        if (contentReady) {
-                            TextButton(
-                                onClick = { showSettingsSheet = true },
-                                contentPadding = PaddingValues(horizontal = 10.dp),
-                            ) {
-                                Text(
-                                    text = "Aa",
-                                    modifier = Modifier.semantics { contentDescription = "阅读设置" },
-                                    style = MaterialTheme.typography.titleMedium.copy(
-                                        fontFamily = FontFamily.Serif,
-                                        fontWeight = FontWeight.SemiBold,
-                                    ),
-                                    color = readingColors.onBackground,
+                        val backInteraction = remember { MutableInteractionSource() }
+                        Surface(
+                            onClick = onNavigateBack,
+                            modifier = Modifier
+                                .padding(start = 10.dp, end = 6.dp)
+                                .size(36.dp)
+                                .pressScale(backInteraction),
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainerLowest,
+                            shadowElevation = 2.dp,
+                            interactionSource = backInteraction,
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = AppIcons.ArrowLeft,
+                                    contentDescription = "返回",
+                                    modifier = Modifier.size(18.dp),
                                 )
-                            }
-                            Box {
-                                IconButton(onClick = { menuExpanded = true }) {
-                                    Icon(
-                                        imageVector = AppIcons.DotsThreeVertical,
-                                        contentDescription = "更多选项",
-                                    )
-                                }
-                                if (menuExpanded) {
-                                    val actions = buildList {
-                                        if (uiState is MarkdownUiState.Success) {
-                                            add(SheetAction(
-                                                label = if (renderMode == RenderMode.HTML) "切换为原生渲染" else "切换为 HTML 渲染",
-                                                icon = AppIcons.Code,
-                                            ) {
-                                                themeViewModel.setRenderMode(
-                                                    if (renderMode == RenderMode.HTML) RenderMode.NATIVE
-                                                    else RenderMode.HTML
-                                                )
-                                            })
-                                            add(SheetAction(
-                                                label = if (showRawSource) "查看渲染" else "查看源码",
-                                                icon = if (showRawSource) AppIcons.Article else AppIcons.Code,
-                                            ) { showRawSource = !showRawSource })
-                                        }
-                                        if (searchable) {
-                                            add(SheetAction("复制全文", AppIcons.Copy) {
-                                                val content = documentContent ?: return@SheetAction
-                                                scope.launch {
-                                                    clipboard.setClipEntry(
-                                                        android.content.ClipData.newPlainText("content", content).toClipEntry()
-                                                    )
-                                                    snackbarHostState.showSnackbar("已复制到剪贴板")
-                                                }
-                                            })
-                                            add(SheetAction(
-                                                label = "导出为图片",
-                                                icon = AppIcons.FloppyDisk,
-                                                // HTML 模式下长图导出为原生专属能力（spec: 降级明示）
-                                                enabled = !htmlMode,
-                                            ) { requestExportAsImage() })
-                                            add(SheetAction("导出为 HTML", AppIcons.Code) {
-                                                markdownViewModel.exportAsHtml(
-                                                    palette = readingColors.toExportPalette(),
-                                                    fontSizeCss = fontSize.markdownSp,
-                                                    fontFamilyCss = fontFamilyCss,
-                                                )
-                                            })
-                                            add(SheetAction("导出为 PDF", AppIcons.FilePdf) {
-                                                val html = markdownViewModel.buildHtml(
-                                                    palette = readingColors.toExportPalette(),
-                                                    fontSizeCss = fontSize.markdownSp,
-                                                    fontFamilyCss = fontFamilyCss,
-                                                )
-                                                val activity = context as? ComponentActivity
-                                                if (html != null && activity != null) {
-                                                    PdfExporter.export(activity, html, title)
-                                                }
-                                            })
-                                        }
-                                    }
-                                    ViewerActionSheet(actions = actions, onDismiss = { menuExpanded = false })
-                                }
                             }
                         }
                     },
                     scrollBehavior = topBarBehavior,
                 )
 
-                // 页内搜索条
-                if (searchActive && searchable) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(readingColors.background)
-                            .padding(horizontal = 16.dp, vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        OutlinedTextField(
-                            value = searchQuery,
-                            onValueChange = { searchQuery = it },
-                            modifier = Modifier
-                                .weight(1f)
-                                .focusRequester(searchFocusRequester),
-                            leadingIcon = {
-                                Icon(
-                                    AppIcons.MagnifyingGlass,
-                                    contentDescription = null,
-                                    tint = readingColors.onBackground.copy(alpha = 0.65f),
-                                )
-                            },
-                            singleLine = true,
-                            shape = RoundedCornerShape(20.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedContainerColor = readingColors.onBackground.copy(alpha = 0.06f),
-                                unfocusedContainerColor = readingColors.onBackground.copy(alpha = 0.06f),
-                                focusedBorderColor = Color.Transparent,
-                                unfocusedBorderColor = Color.Transparent,
-                                cursorColor = readingColors.link,
-                                focusedTextColor = readingColors.onBackground,
-                                unfocusedTextColor = readingColors.onBackground,
-                            ),
-                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                            keyboardActions = KeyboardActions(
-                                onSearch = {
-                                    if (searchTotal > 0) {
-                                        val next = (searchCurrent + 1) % searchTotal
-                                        if (htmlMode) htmlController.gotoMatch(next) else {
-                                            currentMatchIndex = next
-                                            jumpToMatch(next)
-                                        }
-                                    }
-                                }
-                            ),
-                        )
-                        // 空查询不显示计数（0/0 是无意义信息）
-                        if (searchQuery.isNotBlank()) {
-                            Text(
-                                text = "${searchCurrent + 1}/$searchTotal",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = readingColors.onBackground.copy(alpha = 0.65f),
-                                modifier = Modifier.padding(horizontal = 8.dp),
-                            )
-                        }
-                        IconButton(
-                            onClick = {
-                                if (searchTotal > 0) {
-                                    val prev = (searchCurrent - 1 + searchTotal) % searchTotal
-                                    if (htmlMode) htmlController.gotoMatch(prev) else {
-                                        currentMatchIndex = prev
-                                        jumpToMatch(prev)
-                                    }
-                                }
-                            },
-                            enabled = searchTotal > 0,
-                        ) {
-                            Icon(
-                                AppIcons.CaretUp,
-                                contentDescription = "上一个",
-                                tint = readingColors.onBackground.copy(alpha = 0.65f),
-                            )
-                        }
-                        IconButton(
-                            onClick = {
-                                if (searchTotal > 0) {
-                                    val next = (searchCurrent + 1) % searchTotal
-                                    if (htmlMode) htmlController.gotoMatch(next) else {
-                                        currentMatchIndex = next
-                                        jumpToMatch(next)
-                                    }
-                                }
-                            },
-                            enabled = searchTotal > 0,
-                        ) {
-                            Icon(
-                                AppIcons.CaretDown,
-                                contentDescription = "下一个",
-                                tint = readingColors.onBackground.copy(alpha = 0.65f),
-                            )
-                        }
-                        IconButton(onClick = {
-                            searchActive = false
-                            searchQuery = ""
-                        }) {
-                            Icon(
-                                AppIcons.X,
-                                contentDescription = "关闭搜索",
-                                tint = readingColors.onBackground.copy(alpha = 0.65f),
-                            )
-                        }
-                    }
-                    LaunchedEffect(Unit) { searchFocusRequester.requestFocus() }
-                }
-
-                // 阅读进度细线：1.5dp，onBackground 8% 轨道 + link 色进度（PDF 走页码体系，不显示）
+                // 阅读进度细线：2dp，onBackground 8% 轨道 + link 色进度（PDF 走页码体系，不显示）
                 if (searchable) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(1.5.dp)
+                            .height(2.dp)
                             .background(readingColors.onBackground.copy(alpha = 0.08f))
                     ) {
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth(readingProgress)
-                                .height(1.5.dp)
+                                .height(2.dp)
                                 .background(readingColors.link),
                         )
                     }
                 }
             }
         },
-        bottomBar = {
-            if (contentReady) {
-                BottomAppBar(
-                    containerColor = readingColors.background,
-                    contentColor = readingColors.onBackground,
-                    actions = {
-                        if (uiState is MarkdownUiState.Success && headings.isNotEmpty()) {
-                            IconButton(onClick = { showTocSheet = true }) {
-                                Icon(
-                                    AppIcons.List,
-                                    contentDescription = "目录",
-                                    tint = readingColors.onBackground.copy(alpha = 0.65f),
-                                )
-                            }
-                        }
-                        if (searchable) {
-                            IconButton(onClick = {
-                                searchActive = !searchActive
-                                if (!searchActive) searchQuery = ""
-                            }) {
-                                Icon(
-                                    AppIcons.MagnifyingGlass,
-                                    contentDescription = "页内搜索",
-                                    tint = readingColors.onBackground.copy(alpha = 0.65f),
-                                )
-                            }
-                        }
-                        IconButton(onClick = { markdownViewModel.toggleFavorite() }) {
-                            Icon(
-                                imageVector = if (isFavorited) AppIcons.Star else AppIcons.StarBorder,
-                                contentDescription = if (isFavorited) "取消收藏" else "收藏",
-                                tint = if (isFavorited) MaterialTheme.colorScheme.tertiary
-                                else readingColors.onBackground.copy(alpha = 0.65f),
-                            )
-                        }
-                        IconButton(onClick = { markdownViewModel.shareFile() }) {
-                            Icon(
-                                AppIcons.ShareNetwork,
-                                contentDescription = "分享文件",
-                                tint = readingColors.onBackground.copy(alpha = 0.65f),
-                            )
-                        }
-                    },
-                    scrollBehavior = bottomBarBehavior,
-                )
-            }
-        }
     ) { paddingValues ->
         LaunchedEffect(uiState) {
             headingPositions.clear()
@@ -1002,6 +800,65 @@ fun ViewerScreen(
                 }
             }
 
+            // 底部居中悬浮毛玻璃胶囊工具条（支持原地形变搜索 + 滚动弹性收起）
+            if (contentReady) {
+                AnimatedVisibility(
+                    visible = dockVisible,
+                    enter = slideInVertically(
+                        animationSpec = AppMotion.springStandard(),
+                        initialOffsetY = { it * 2 },
+                    ) + fadeIn(),
+                    exit = slideOutVertically(
+                        animationSpec = AppMotion.springStandard(),
+                        targetOffsetY = { it * 2 },
+                    ) + fadeOut(),
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
+                ) {
+                    Box(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
+                        FloatingViewerDock(
+                        searchActive = searchActive && searchable,
+                        searchQuery = searchQuery,
+                        searchCurrent = searchCurrent,
+                        searchTotal = searchTotal,
+                        searchFocusRequester = searchFocusRequester,
+                        showToc = uiState is MarkdownUiState.Success && headings.isNotEmpty(),
+                        searchable = searchable,
+                        isFavorited = isFavorited,
+                        onOpenToc = { showTocSheet = true },
+                        onOpenSearch = { searchActive = true },
+                        onSearchQueryChange = { searchQuery = it },
+                        onPrevMatch = {
+                            if (searchTotal > 0) {
+                                val prev = (searchCurrent - 1 + searchTotal) % searchTotal
+                                if (htmlMode) htmlController.gotoMatch(prev) else {
+                                    currentMatchIndex = prev
+                                    jumpToMatch(prev)
+                                }
+                            }
+                        },
+                        onNextMatch = {
+                            if (searchTotal > 0) {
+                                val next = (searchCurrent + 1) % searchTotal
+                                if (htmlMode) htmlController.gotoMatch(next) else {
+                                    currentMatchIndex = next
+                                    jumpToMatch(next)
+                                }
+                            }
+                        },
+                        onCloseSearch = {
+                            searchActive = false
+                            searchQuery = ""
+                        },
+                        onToggleFavorite = { markdownViewModel.toggleFavorite() },
+                        onOpenSettings = { showSettingsSheet = true },
+                        onOpenMore = { menuExpanded = true },
+                    )
+                    }
+                }
+            }
+
             // Processing overlay
             if (shareState is ShareState.Processing) {
                 Box(
@@ -1017,10 +874,71 @@ fun ViewerScreen(
             }
         }
 
+        // 更多操作底单
+        if (menuExpanded && contentReady) {
+            val actions = buildList {
+                if (uiState is MarkdownUiState.Success) {
+                    add(SheetAction(
+                        label = if (renderMode == RenderMode.HTML) "切换为原生渲染" else "切换为 HTML 渲染",
+                        icon = AppIcons.Code,
+                    ) {
+                        themeViewModel.setRenderMode(
+                            if (renderMode == RenderMode.HTML) RenderMode.NATIVE
+                            else RenderMode.HTML
+                        )
+                    })
+                    add(SheetAction(
+                        label = if (showRawSource) "查看渲染" else "查看源码",
+                        icon = if (showRawSource) AppIcons.Article else AppIcons.Code,
+                    ) { showRawSource = !showRawSource })
+                }
+                add(SheetAction("分享原文件", AppIcons.ShareNetwork) {
+                    markdownViewModel.shareFile()
+                })
+                if (searchable) {
+                    add(SheetAction("复制全文", AppIcons.Copy) {
+                        val content = documentContent ?: return@SheetAction
+                        scope.launch {
+                            clipboard.setClipEntry(
+                                android.content.ClipData.newPlainText("content", content).toClipEntry()
+                            )
+                            snackbarHostState.showSnackbar("已复制到剪贴板")
+                        }
+                    })
+                    add(SheetAction(
+                        label = "导出为图片",
+                        icon = AppIcons.FloppyDisk,
+                        enabled = !htmlMode,
+                    ) { requestExportAsImage() })
+                    add(SheetAction("导出为 HTML", AppIcons.Code) {
+                        markdownViewModel.exportAsHtml(
+                            palette = readingColors.toExportPalette(),
+                            fontSizeCss = fontSize.markdownSp,
+                            fontFamilyCss = fontFamilyCss,
+                        )
+                    })
+                    add(SheetAction("导出为 PDF", AppIcons.FilePdf) {
+                        val html = markdownViewModel.buildHtml(
+                            palette = readingColors.toExportPalette(),
+                            fontSizeCss = fontSize.markdownSp,
+                            fontFamilyCss = fontFamilyCss,
+                        )
+                        val activity = context as? ComponentActivity
+                        if (html != null && activity != null) {
+                            PdfExporter.export(activity, html, title)
+                        }
+                    })
+                }
+            }
+            ViewerActionSheet(actions = actions, onDismiss = { menuExpanded = false })
+        }
+
         // 目录
         if (showTocSheet && headings.isNotEmpty()) {
             ModalBottomSheet(
                 onDismissRequest = { showTocSheet = false },
+                shape = AppShapes.Sheet,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
             ) {
                 Text(
                     text = "目录",
@@ -1176,11 +1094,16 @@ private fun ViewerActionSheet(
     actions: List<SheetAction>,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        shape = AppShapes.Sheet,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+    ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(bottom = 24.dp),
+                .padding(horizontal = 12.dp)
+                .padding(bottom = 28.dp),
         ) {
             actions.forEach { action ->
                 val contentColor = if (action.enabled) {
@@ -1191,12 +1114,13 @@ private fun ViewerActionSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 54.dp)
+                        .heightIn(min = 52.dp)
+                        .clip(RoundedCornerShape(14.dp))
                         .clickable(enabled = action.enabled, onClickLabel = action.label) {
                             action.onClick()
                             onDismiss()
                         }
-                        .padding(horizontal = 26.dp),
+                        .padding(horizontal = 14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
@@ -1213,6 +1137,198 @@ private fun ViewerActionSheet(
                     )
                 }
             }
+        }
+    }
+}
+
+/** 查看器底部悬浮毛玻璃胶囊：支持紧凑工具条与全宽页内搜索栏原地形变。 */
+@Composable
+private fun FloatingViewerDock(
+    searchActive: Boolean,
+    searchQuery: String,
+    searchCurrent: Int,
+    searchTotal: Int,
+    searchFocusRequester: FocusRequester,
+    showToc: Boolean,
+    searchable: Boolean,
+    isFavorited: Boolean,
+    onOpenToc: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onSearchQueryChange: (String) -> Unit,
+    onPrevMatch: () -> Unit,
+    onNextMatch: () -> Unit,
+    onCloseSearch: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenMore: () -> Unit,
+) {
+    FloatingGlassSurface(
+        modifier = Modifier
+            .then(if (searchActive) Modifier.fillMaxWidth() else Modifier)
+            .height(54.dp),
+        shape = AppShapes.Pill,
+    ) {
+        Box(
+            modifier = Modifier.animateContentSize(animationSpec = AppMotion.springStandard()),
+            contentAlignment = Alignment.Center,
+        ) {
+        if (searchActive) {
+            LaunchedEffect(Unit) { searchFocusRequester.requestFocus() }
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(start = 16.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Icon(
+                    imageVector = AppIcons.MagnifyingGlass,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(17.dp),
+                )
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
+                    if (searchQuery.isEmpty()) {
+                        Text(
+                            text = "页内查找…",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
+                    BasicTextField(
+                        value = searchQuery,
+                        onValueChange = onSearchQueryChange,
+                        singleLine = true,
+                        textStyle = MaterialTheme.typography.bodyMedium.copy(
+                            color = MaterialTheme.colorScheme.onSurface,
+                        ),
+                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { onNextMatch() }),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(searchFocusRequester),
+                    )
+                }
+                if (searchQuery.isNotBlank()) {
+                    Text(
+                        text = if (searchTotal > 0) "${searchCurrent + 1}/$searchTotal" else "0/0",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                DockMiniAction(
+                    enabled = searchTotal > 0,
+                    onClick = onPrevMatch,
+                ) {
+                    Icon(
+                        imageVector = AppIcons.CaretUp,
+                        contentDescription = "上一个",
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+                DockMiniAction(
+                    enabled = searchTotal > 0,
+                    onClick = onNextMatch,
+                ) {
+                    Icon(
+                        imageVector = AppIcons.CaretDown,
+                        contentDescription = "下一个",
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+                DockMiniAction(
+                    enabled = true,
+                    onClick = onCloseSearch,
+                ) {
+                    Icon(
+                        imageVector = AppIcons.X,
+                        contentDescription = "关闭搜索",
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+        } else {
+            Row(
+                modifier = Modifier.padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                if (showToc) {
+                    IconButton(onClick = onOpenToc) {
+                        Icon(
+                            imageVector = AppIcons.List,
+                            contentDescription = "目录",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+                if (searchable) {
+                    IconButton(onClick = onOpenSearch) {
+                        Icon(
+                            imageVector = AppIcons.MagnifyingGlass,
+                            contentDescription = "页内搜索",
+                            tint = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+                IconButton(onClick = onToggleFavorite) {
+                    Icon(
+                        imageVector = if (isFavorited) AppIcons.Star else AppIcons.StarBorder,
+                        contentDescription = if (isFavorited) "取消收藏" else "收藏",
+                        tint = if (isFavorited) MaterialTheme.colorScheme.tertiary
+                        else MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                IconButton(onClick = onOpenSettings) {
+                    Text(
+                        text = "Aa",
+                        modifier = Modifier.semantics { contentDescription = "阅读设置" },
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontFamily = FontFamily.Serif,
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                }
+                IconButton(onClick = onOpenMore) {
+                    Icon(
+                        imageVector = AppIcons.DotsThreeVertical,
+                        contentDescription = "更多选项",
+                        tint = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+        }
+        }
+    }
+}
+
+@Composable
+private fun DockMiniAction(
+    enabled: Boolean,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = if (enabled) MaterialTheme.colorScheme.onSurface
+        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+        modifier = Modifier.size(32.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            content()
         }
     }
 }

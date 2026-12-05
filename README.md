@@ -1,6 +1,6 @@
 # Markdown Viewer
 
-极简轻量的 Android Markdown 阅读器 —— 正式包仅 ~2.2 MB，纯 Compose 原生渲染，无 WebView。
+极简轻量的 Android Markdown 阅读器 —— 正式包仅 ~2.6 MB，纯 Compose 原生渲染，无 WebView。
 
 [![Build](https://github.com/burgessjp/MarkDownViewer/actions/workflows/build.yml/badge.svg)](https://github.com/burgessjp/MarkDownViewer/actions/workflows/build.yml)
 [![Release](https://github.com/burgessjp/MarkDownViewer/actions/workflows/release.yml/badge.svg)](https://github.com/burgessjp/MarkDownViewer/releases)
@@ -18,7 +18,7 @@
 
 ## 为什么用它
 
-- **极致轻量** — 正式包仅 ~2.2 MB，下载快、不占空间，安装即用。
+- **极致轻量** — 正式包仅 ~2.6 MB，下载快、不占空间，安装即用。
 - **原生流畅** — 不用网页套壳，渲染顺滑、滚动跟手。
 - **长文档友好** — 几十万字的大文件也能流畅翻阅。
 - **离线优先** — 不联网也能用，全文搜索、阅读进度自动记住。

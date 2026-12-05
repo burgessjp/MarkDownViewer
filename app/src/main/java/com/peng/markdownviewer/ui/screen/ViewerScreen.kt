@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.os.Build
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -100,6 +101,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.mikepenz.markdown.model.State
 import com.mikepenz.markdown.model.rememberMarkdownState
@@ -179,11 +181,40 @@ fun ViewerScreen(
     var showRawSource by remember { mutableStateOf(false) }
     var showTocSheet by remember { mutableStateOf(false) }
     var showSettingsSheet by remember { mutableStateOf(false) }
+    // 当前文档临时渲染模式覆写（不修改全局设置）
+    var sessionHtmlOverride by remember(currentUri) { mutableStateOf<Boolean?>(null) }
 
-    // --- HTML 渲染模式（add-html-render-mode）---
-    // 全局设置分流：仅 Markdown 文档、非源码视图时启用 WebView 路径
-    val htmlMode = renderMode == RenderMode.HTML &&
-            uiState is MarkdownUiState.Success && !showRawSource
+    val handleNavigateBack = {
+        if (!markdownViewModel.popLinkedDocument()) {
+            onNavigateBack()
+        }
+    }
+    BackHandler { handleNavigateBack() }
+
+    // 回到查看器前台时检测外部文件变更并静默刷新
+    LifecycleResumeEffect(currentUri) {
+        markdownViewModel.reloadIfModified()
+        onPauseOrDispose { }
+    }
+    LaunchedEffect(Unit) {
+        markdownViewModel.fileReloadedEvents.collect {
+            snackbarHostState.showSnackbar("检测到文件已更新，已自动刷新")
+        }
+    }
+
+    // --- 渲染分流：AUTO 自动检测公式/内嵌 HTML，支持当前文档临时切换 ---
+    val autoNeedsHtml = remember(uiState) {
+        (uiState as? MarkdownUiState.Success)?.content?.let { needsHtmlRendering(it) } ?: false
+    }
+    val htmlMode = uiState is MarkdownUiState.Success && !showRawSource && when (sessionHtmlOverride) {
+        true -> true
+        false -> false
+        null -> when (renderMode) {
+            RenderMode.AUTO -> autoNeedsHtml
+            RenderMode.HTML -> true
+            RenderMode.NATIVE -> false
+        }
+    }
     val htmlController = remember { HtmlViewerController() }
     val htmlRenderRepository = remember(context) { HtmlRenderRepository(context) }
     var htmlPage by remember(currentUri) {
@@ -419,6 +450,46 @@ fun ViewerScreen(
     }
 
     // 进度保存：JS 上报 → 600ms 防抖落库（与原生节奏一致）
+    val handleInternalLink: (String) -> Boolean = { rawHref ->
+        val href = rawHref.trim()
+        when {
+            href.startsWith("#") -> {
+                val targetSlug = normalizeAnchorSlug(href.removePrefix("#"))
+                val heading = headings.firstOrNull { normalizeAnchorSlug(it.title) == targetSlug }
+                    ?: headings.firstOrNull { normalizeAnchorSlug(it.title).contains(targetSlug) }
+                if (heading != null) {
+                    if (htmlMode) {
+                        htmlController.gotoHeading(heading.index)
+                    } else {
+                        val nodes = lazyNodes
+                        if (nodes != null) {
+                            scope.launch {
+                                lazyListState.animateScrollToItem(nodeIndexForOffset(nodes, heading.sourceOffset))
+                            }
+                        } else {
+                            val targetY = headingPositions[heading.index]
+                            if (targetY != null) {
+                                scope.launch { contentScrollState.animateScrollTo(targetY) }
+                            }
+                        }
+                    }
+                    true
+                } else false
+            }
+            else -> {
+                scope.launch {
+                    val resolved = markdownViewModel.resolveRelativeMarkdownUri(href)
+                    if (resolved != null) {
+                        markdownViewModel.navigateToLinkedDocument(resolved, persisted = true)
+                    } else {
+                        snackbarHostState.showSnackbar("未在已挂载文件夹中找到 $href")
+                    }
+                }
+                true
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
         var saveJob: Job? = null
         htmlController.onScrollChange = { position, maxValue ->
@@ -432,6 +503,7 @@ fun ViewerScreen(
         }
         htmlController.onImageClick = { url -> htmlImageUrl = url }
     }
+    htmlController.onInternalLink = { href -> handleInternalLink(href) }
 
     // --- 导出长图（离屏 Compose 渲染，MD/TXT 统一）---
     fun exportAsImage() {
@@ -550,13 +622,27 @@ fun ViewerScreen(
             Column {
                 TopAppBar(
                     title = {
-                        Text(
-                            title,
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        Column {
+                            Text(
+                                title,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            val readingHint = remember(documentContent, readingProgress, searchable) {
+                                if (!searchable || documentContent.isNullOrBlank()) null
+                                else formatReadingStatus(documentContent.length, readingProgress)
+                            }
+                            if (readingHint != null) {
+                                Text(
+                                    text = readingHint,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = readingColors.onBackground.copy(alpha = 0.56f),
+                                    maxLines = 1,
+                                )
+                            }
+                        }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = readingColors.background,
@@ -568,7 +654,7 @@ fun ViewerScreen(
                     navigationIcon = {
                         val backInteraction = remember { MutableInteractionSource() }
                         Surface(
-                            onClick = onNavigateBack,
+                            onClick = handleNavigateBack,
                             modifier = Modifier
                                 .padding(start = 10.dp, end = 6.dp)
                                 .size(36.dp)
@@ -684,6 +770,7 @@ fun ViewerScreen(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .background(readingColors.background),
+                                    onInternalLink = handleInternalLink,
                                 )
                             }
                             is State.Error -> {
@@ -721,6 +808,7 @@ fun ViewerScreen(
                                         onHeadingPositioned = { index, y ->
                                             headingPositions[index] = y - scrollContainerRootY + contentScrollState.value
                                         },
+                                        onInternalLink = handleInternalLink,
                                     )
                                 }
                             }
@@ -879,13 +967,10 @@ fun ViewerScreen(
             val actions = buildList {
                 if (uiState is MarkdownUiState.Success) {
                     add(SheetAction(
-                        label = if (renderMode == RenderMode.HTML) "切换为原生渲染" else "切换为 HTML 渲染",
+                        label = if (htmlMode) "切换为原生渲染" else "切换为 HTML 渲染",
                         icon = AppIcons.Code,
                     ) {
-                        themeViewModel.setRenderMode(
-                            if (renderMode == RenderMode.HTML) RenderMode.NATIVE
-                            else RenderMode.HTML
-                        )
+                        sessionHtmlOverride = !htmlMode
                     })
                     add(SheetAction(
                         label = if (showRawSource) "查看渲染" else "查看源码",
@@ -910,13 +995,6 @@ fun ViewerScreen(
                         icon = AppIcons.FloppyDisk,
                         enabled = !htmlMode,
                     ) { requestExportAsImage() })
-                    add(SheetAction("导出为 HTML", AppIcons.Code) {
-                        markdownViewModel.exportAsHtml(
-                            palette = readingColors.toExportPalette(),
-                            fontSizeCss = fontSize.markdownSp,
-                            fontFamilyCss = fontFamilyCss,
-                        )
-                    })
                     add(SheetAction("导出为 PDF", AppIcons.FilePdf) {
                         val html = markdownViewModel.buildHtml(
                             palette = readingColors.toExportPalette(),
@@ -1066,6 +1144,43 @@ fun ViewerScreen(
             )
         }
     }
+}
+
+private val MATH_BLOCK_REGEX = Regex("""\$\$[\s\S]+?\$\$""")
+private val MATH_INLINE_REGEX = Regex("""(?<!\\)\$(?!\s)([^$\n]+?)(?<!\s)\$""")
+private val EMBEDDED_HTML_REGEX = Regex(
+    """<(table|div|img|details|summary|iframe|svg|br|sup|sub|span|center|figure)\b""",
+    RegexOption.IGNORE_CASE,
+)
+
+/** 自动分流检测：含块级/行内数学公式或常见内嵌 HTML 时返回 true。 */
+internal fun needsHtmlRendering(markdown: String): Boolean {
+    if (markdown.isBlank()) return false
+    return MATH_BLOCK_REGEX.containsMatchIn(markdown) ||
+        MATH_INLINE_REGEX.containsMatchIn(markdown) ||
+        EMBEDDED_HTML_REGEX.containsMatchIn(markdown)
+}
+
+/** 将标题文本或 #anchor 标准化为可比对 slug（兼容中英文）。 */
+internal fun normalizeAnchorSlug(raw: String): String {
+    val decoded = try {
+        java.net.URLDecoder.decode(raw, "UTF-8")
+    } catch (_: Exception) {
+        raw
+    }
+    return decoded.trim()
+        .lowercase()
+        .replace(Regex("""[\s_]+"""), "-")
+        .replace(Regex("""[^\p{L}\p{N}\-]"""), "")
+        .trim('-')
+}
+
+/** 轻量阅读状态文案：百分比 + 预计剩余阅读时间（按约 400 字/分钟估算）。 */
+internal fun formatReadingStatus(charCount: Int, progress: Float): String {
+    val pct = (progress.coerceIn(0f, 1f) * 100).toInt()
+    val remainingChars = (charCount * (1f - progress.coerceIn(0f, 1f))).toInt()
+    val remainMinutes = ((remainingChars + 399) / 400).coerceAtLeast(if (pct >= 99) 0 else 1)
+    return if (remainMinutes <= 0) "已读完" else "$pct% · 约剩余 $remainMinutes 分钟"
 }
 
 /** Compose Color → CSS #RRGGBBAA（搜索高亮两档色）。 */

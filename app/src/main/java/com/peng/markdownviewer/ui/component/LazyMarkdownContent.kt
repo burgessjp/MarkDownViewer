@@ -46,9 +46,10 @@ fun LazyMarkdownContent(
     listState: LazyListState,
     modifier: Modifier = Modifier,
     themeViewModel: ThemeViewModel = viewModel(),
+    onInternalLink: (String) -> Boolean = { false },
 ) {
     val config = rememberMarkdownRenderConfig(themeViewModel)
-    val uriHandler = rememberMarkdownUriHandler()
+    val uriHandler = rememberMarkdownUriHandler(onInternalLink = onInternalLink)
     val mathAnnotator = remember { markdownMathAnnotator() }
     val components = remember(config.highlightsBuilder) {
         markdownRenderingComponents(

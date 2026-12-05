@@ -2,6 +2,7 @@ package com.peng.markdownviewer.data
 
 import android.content.Context
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import androidx.core.net.toUri
 import java.io.BufferedReader
@@ -89,6 +90,38 @@ class FileRepository(private val context: Context) {
     }
 
     fun getFileDisplayName(uri: Uri): String = getFileName(uri)
+
+    /** 轻量查询文件元数据指纹（lastModified to size），用于检测外部修改。 */
+    fun getFileFingerprint(uri: Uri): Pair<Long, Long>? {
+        return try {
+            if (uri.scheme == "file") {
+                val file = uri.path?.let { File(it) } ?: return null
+                if (!file.exists()) return null
+                file.lastModified() to file.length()
+            } else if (uri.scheme == "content") {
+                context.contentResolver.query(
+                    uri,
+                    arrayOf(
+                        DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+                        OpenableColumns.SIZE,
+                    ),
+                    null,
+                    null,
+                    null,
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) {
+                        val modIdx = cursor.getColumnIndex(DocumentsContract.Document.COLUMN_LAST_MODIFIED)
+                        val sizeIdx = cursor.getColumnIndex(OpenableColumns.SIZE)
+                        val mod = if (modIdx >= 0 && !cursor.isNull(modIdx)) cursor.getLong(modIdx) else -1L
+                        val size = if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) cursor.getLong(sizeIdx) else -1L
+                        if (mod >= 0L || size >= 0L) mod to size else null
+                    } else null
+                }
+            } else null
+        } catch (_: Exception) {
+            null
+        }
+    }
 
     fun copyToLocal(uri: Uri, fileName: String): Uri {
         val cacheDir = File(context.filesDir, "history_cache")

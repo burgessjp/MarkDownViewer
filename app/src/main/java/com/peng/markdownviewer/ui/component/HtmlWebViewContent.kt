@@ -46,6 +46,8 @@ class HtmlViewerController {
 
     /** 图片点击（已解析为真实 URI 或原始 http/data 地址）。 */
     internal var onImageClick: (String) -> Unit = {}
+    /** 文内锚点或相对路径 `.md` 链接点击。 */
+    internal var onInternalLink: (String) -> Unit = {}
     /** 滚动进度上报（px / 最大 px），由 ViewerScreen 防抖保存。 */
     internal var onScrollChange: (position: Int, maxValue: Int) -> Unit = { _, _ -> }
 
@@ -211,8 +213,24 @@ fun HtmlWebViewContent(
                     ): Boolean {
                         val url = request.url
                         return when {
-                            // 虚拟域只允许子资源（图片/资产），主框架导航一律拦截
-                            url.host == "mdview.local" -> request.isForMainFrame
+                            // 虚拟域只允许子资源（图片/资产），主框架导航一律拦截并转交文内/相对链接处理
+                            url.host == "mdview.local" -> {
+                                if (request.isForMainFrame) {
+                                    val path = url.path.orEmpty().trimStart('/')
+                                    val fragment = url.fragment.orEmpty()
+                                    val target = when {
+                                        path.isNotEmpty() -> path
+                                        fragment.isNotEmpty() -> "#$fragment"
+                                        else -> ""
+                                    }
+                                    if (target.isNotEmpty()) {
+                                        view.post { controller.onInternalLink(target) }
+                                    }
+                                    true
+                                } else {
+                                    false
+                                }
+                            }
                             url.scheme == "http" || url.scheme == "https" -> {
                                 try {
                                     CustomTabsIntent.Builder().setShowTitle(true).build()

@@ -56,7 +56,7 @@ class ThemeViewModel(application: Application) : AndroidViewModel(application) {
     val renderMode = repository.renderMode.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
-        initialValue = RenderMode.NATIVE
+        initialValue = RenderMode.AUTO
     )
 
     fun setThemeMode(mode: ThemeMode) {

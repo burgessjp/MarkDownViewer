@@ -82,6 +82,13 @@ class MarkdownViewModel(
     val savedProgress: StateFlow<ReadingProgress?> = _savedProgress.asStateFlow()
 
     private var currentRecordId: Long? = null
+    private var loadedMd5: String? = null
+    private var loadedFingerprint: Pair<Long, Long>? = null
+    private val linkedBackStack = ArrayDeque<Pair<Uri, Boolean>>()
+    private val folderDao by lazy { AppDatabase.getInstance(application).folderDao() }
+
+    private val _fileReloadedEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val fileReloadedEvents: SharedFlow<Unit> = _fileReloadedEvents.asSharedFlow()
 
     /**
      * 外部 intent 请求打开文件的事件流。AppNavigation 收集后导航到查看器，
@@ -116,6 +123,8 @@ class MarkdownViewModel(
                     try {
                         val readResult = fileRepository.readContent(uri)
                         val fileName = fileRepository.getFileDisplayName(uri)
+                        loadedMd5 = readResult.md5
+                        loadedFingerprint = fileRepository.getFileFingerprint(uri)
                         _uiState.value = if (fileRepository.getFileType(uri) == FileType.MARKDOWN) {
                             MarkdownUiState.Success(fileName, readResult.content)
                         } else {
@@ -183,6 +192,113 @@ class MarkdownViewModel(
         _isFavorited.value = false
         _savedProgress.value = null
         currentRecordId = null
+        loadedMd5 = null
+        loadedFingerprint = null
+        linkedBackStack.clear()
+    }
+
+    /** 回到查看器前台时检测原文件是否被外部修改，有变更则静默重载。 */
+    fun reloadIfModified() {
+        val uri = _currentUri.value ?: return
+        val currentState = _uiState.value
+        if (currentState !is MarkdownUiState.Success && currentState !is MarkdownUiState.PlainText) return
+        val persisted = _uriPersisted.value
+        val previousMd5 = loadedMd5
+        val previousFp = loadedFingerprint
+
+        viewModelScope.launch(ioDispatcher) {
+            try {
+                val newFp = fileRepository.getFileFingerprint(uri)
+                if (newFp != null && previousFp != null && newFp == previousFp) return@launch
+
+                val readResult = fileRepository.readContent(uri)
+                loadedFingerprint = newFp
+                if (readResult.md5 == previousMd5) return@launch
+
+                loadedMd5 = readResult.md5
+                val fileName = fileRepository.getFileDisplayName(uri)
+                _uiState.value = if (fileRepository.getFileType(uri) == FileType.MARKDOWN) {
+                    MarkdownUiState.Success(fileName, readResult.content)
+                } else {
+                    MarkdownUiState.PlainText(fileName, readResult.content)
+                }
+                try {
+                    recordHistory(uri, fileName, persisted, readResult.md5, readResult.fileSize, readResult.content)
+                } catch (_: Exception) { }
+                _fileReloadedEvents.tryEmit(Unit)
+            } catch (_: Exception) {
+                // 临时权限失效或文件不可读时静默忽略，不打断当前阅读
+            }
+        }
+    }
+
+    /** 跳转到关联的本地 Markdown 文档，并将当前文档压入返回栈。 */
+    fun navigateToLinkedDocument(targetUri: Uri, persisted: Boolean = true) {
+        val current = _currentUri.value
+        if (current != null && current != targetUri) {
+            linkedBackStack.addLast(current to _uriPersisted.value)
+        }
+        loadFile(targetUri, persisted)
+    }
+
+    /** 尝试回退到上一篇关联文档；栈空时返回 false 交由上层导航退出查看器。 */
+    fun popLinkedDocument(): Boolean {
+        val prev = linkedBackStack.removeLastOrNull() ?: return false
+        loadFile(prev.first, prev.second)
+        return true
+    }
+
+    /**
+     * 在已挂载文件夹索引中解析相对路径链接（如 `./other.md`、`../guide.md`）。
+     * 优先匹配同一挂载文件夹下的精确相对路径，其次按文件名回退匹配。
+     */
+    suspend fun resolveRelativeMarkdownUri(href: String): Uri? = kotlinx.coroutines.withContext(ioDispatcher) {
+        val cleanHref = href.substringBefore('#').substringBefore('?').trim()
+        if (cleanHref.isEmpty()) return@withContext null
+        val decodedHref = try {
+            java.net.URLDecoder.decode(cleanHref, "UTF-8")
+        } catch (_: Exception) {
+            cleanHref
+        }
+
+        val allFiles = try {
+            folderDao.getAllFilesOnce()
+        } catch (_: Exception) {
+            emptyList()
+        }
+        if (allFiles.isEmpty()) return@withContext null
+
+        val currentUriStr = _currentUri.value?.toString()
+        val currentFile = allFiles.firstOrNull { it.docUri == currentUriStr }
+
+        if (currentFile != null) {
+            val baseDir = currentFile.relativePath.trim('/').substringBeforeLast('/', "")
+            val resolvedRelPath = normalizeRelativePath(baseDir, decodedHref)
+            val sameFolderFiles = allFiles.filter { it.folderId == currentFile.folderId }
+            sameFolderFiles.firstOrNull {
+                it.relativePath.trim('/').equals(resolvedRelPath, ignoreCase = true)
+            }?.let { return@withContext Uri.parse(it.docUri) }
+        }
+
+        val targetName = decodedHref.substringAfterLast('/')
+        allFiles.firstOrNull {
+            it.displayName.equals(targetName, ignoreCase = true)
+        }?.let { Uri.parse(it.docUri) }
+    }
+
+    private fun normalizeRelativePath(baseDir: String, relHref: String): String {
+        val parts = mutableListOf<String>()
+        if (baseDir.isNotEmpty() && !relHref.startsWith("/")) {
+            baseDir.split('/').filter { it.isNotEmpty() }.forEach { parts.add(it) }
+        }
+        relHref.trimStart('/').split('/').forEach { seg ->
+            when (seg) {
+                "", "." -> {}
+                ".." -> if (parts.isNotEmpty()) parts.removeLastOrNull()
+                else -> parts.add(seg)
+            }
+        }
+        return parts.joinToString("/")
     }
 
     fun toggleFavorite() {

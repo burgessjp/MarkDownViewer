@@ -91,18 +91,29 @@ internal fun rememberMarkdownRenderConfig(
     )
 }
 
-/** 链接通过 Custom Tabs 打开。 */
+/** 链接处理：优先将文内锚点与相对路径交给 onInternalLink，其余外链通过 Custom Tabs 打开。 */
 @Composable
-internal fun rememberMarkdownUriHandler(): UriHandler {
+internal fun rememberMarkdownUriHandler(
+    onInternalLink: (String) -> Boolean = { false },
+): UriHandler {
     val context = LocalContext.current
+    val currentOnInternalLink = androidx.compose.runtime.rememberUpdatedState(onInternalLink)
     return remember {
         object : UriHandler {
             override fun openUri(uri: String) {
+                val trimmed = uri.trim()
+                val isExternal = trimmed.startsWith("http://", ignoreCase = true) ||
+                    trimmed.startsWith("https://", ignoreCase = true) ||
+                    trimmed.startsWith("mailto:", ignoreCase = true) ||
+                    trimmed.startsWith("tel:", ignoreCase = true)
+                if (!isExternal && currentOnInternalLink.value(trimmed)) {
+                    return
+                }
                 try {
                     CustomTabsIntent.Builder()
                         .setShowTitle(true)
                         .build()
-                        .launchUrl(context, Uri.parse(uri))
+                        .launchUrl(context, Uri.parse(trimmed))
                 } catch (_: ActivityNotFoundException) {
                     // No browser available
                 }
@@ -224,9 +235,10 @@ fun MarkdownContent(
     themeViewModel: ThemeViewModel = viewModel(),
     headings: List<TocHeading> = emptyList(),
     onHeadingPositioned: (index: Int, yPosition: Int) -> Unit = { _, _ -> },
+    onInternalLink: (String) -> Boolean = { false },
 ) {
     val config = rememberMarkdownRenderConfig(themeViewModel)
-    val uriHandler = rememberMarkdownUriHandler()
+    val uriHandler = rememberMarkdownUriHandler(onInternalLink = onInternalLink)
     // MMR 内联遍历对 INLINE_MATH/BLOCK_MATH 无兜底（公式内容静默消失）；
     // 必须经参数显式传入 annotator——m3 Markdown 会无条件重新 provide
     // LocalMarkdownAnnotator，外层 provider 会被遮蔽失效

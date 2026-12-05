@@ -29,6 +29,9 @@ interface FolderDao {
     @Query("SELECT * FROM library_files ORDER BY displayName ASC")
     fun getAllFiles(): Flow<List<LibraryFileEntity>>
 
+    @Query("SELECT * FROM library_files")
+    suspend fun getAllFilesOnce(): List<LibraryFileEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertFile(file: LibraryFileEntity): Long
 

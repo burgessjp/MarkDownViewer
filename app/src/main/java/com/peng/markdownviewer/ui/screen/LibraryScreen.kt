@@ -87,6 +87,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.peng.markdownviewer.data.db.FolderEntity
 import com.peng.markdownviewer.data.db.HistoryEntity
+import com.peng.markdownviewer.data.db.LibraryFileEntity
 import com.peng.markdownviewer.ui.component.PillSegmentedRow
 import com.peng.markdownviewer.ui.icon.AppIcons
 import com.peng.markdownviewer.ui.theme.AppMotion
@@ -118,6 +119,7 @@ fun LibraryScreen(
     val selectionMode by libraryViewModel.selectionMode.collectAsState()
     val lastReading by libraryViewModel.lastReading.collectAsState()
     val folders by libraryViewModel.folders.collectAsState()
+    val libraryFiles by libraryViewModel.libraryFiles.collectAsState()
     val libraryFileMatches by libraryViewModel.libraryFileMatches.collectAsState()
 
     val context = LocalContext.current
@@ -210,8 +212,16 @@ fun LibraryScreen(
     }
 
     folderDetail?.let { folder ->
-        FolderDetailSheet(
+        val folderFiles = remember(libraryFiles, folder.id) {
+            libraryFiles.filter { it.folderId == folder.id }
+        }
+        FolderBrowserSheet(
             folder = folder,
+            files = folderFiles,
+            onOpenFile = { docUri ->
+                folderDetail = null
+                onOpenUri(docUri)
+            },
             onRescan = { libraryViewModel.rescanFolder(folder.id) },
             onRemove = {
                 folderDetail = null
@@ -1130,12 +1140,42 @@ private fun folderPathLabel(treeUri: String): String {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FolderDetailSheet(
+private fun FolderBrowserSheet(
     folder: FolderEntity,
+    files: List<LibraryFileEntity>,
+    onOpenFile: (String) -> Unit,
     onRescan: () -> Unit,
     onRemove: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    var currentDir by remember(folder.id) { mutableStateOf("") }
+
+    val (subDirs, directFiles) = remember(files, currentDir) {
+        val dirCounts = linkedMapOf<String, Int>()
+        val matchedFiles = mutableListOf<LibraryFileEntity>()
+        val prefix = if (currentDir.isEmpty()) "" else "$currentDir/"
+
+        files.forEach { file ->
+            val normalized = file.relativePath.trim('/')
+            val rel = when {
+                prefix.isEmpty() -> normalized
+                normalized.startsWith(prefix) -> normalized.removePrefix(prefix)
+                else -> return@forEach
+            }
+            if (rel.isEmpty() || !rel.contains('/')) {
+                matchedFiles.add(file)
+            } else {
+                val childDir = rel.substringBefore('/')
+                dirCounts[childDir] = (dirCounts[childDir] ?: 0) + 1
+            }
+        }
+        val sortedDirs = dirCounts.entries
+            .sortedBy { it.key.lowercase() }
+            .map { it.key to it.value }
+        val sortedFiles = matchedFiles.sortedBy { it.displayName.lowercase() }
+        sortedDirs to sortedFiles
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         shape = AppShapes.Sheet,
@@ -1145,44 +1185,167 @@ private fun FolderDetailSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 32.dp)
+                .padding(bottom = 28.dp),
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    AppIcons.FolderOpen,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(28.dp),
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                Column {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (currentDir.isNotEmpty()) {
+                    IconButton(
+                        onClick = {
+                            currentDir = currentDir.substringBeforeLast('/', "")
+                        },
+                        modifier = Modifier.size(34.dp),
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.ArrowLeft,
+                            contentDescription = "返回上级",
+                            modifier = Modifier.size(18.dp),
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(6.dp))
+                } else {
+                    Icon(
+                        AppIcons.FolderOpen,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(24.dp),
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                }
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = folder.displayName,
+                        text = if (currentDir.isEmpty()) folder.displayName else currentDir.substringAfterLast('/'),
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontFamily = FontFamily.Serif,
                             fontWeight = FontWeight.SemiBold,
                         ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                        text = folderPathLabel(folder.treeUri),
+                        text = if (currentDir.isEmpty()) {
+                            "${folderPathLabel(folder.treeUri)} · ${files.size} 个文档"
+                        } else {
+                            "${folder.displayName}/$currentDir"
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                TextButton(onClick = onRescan) { Text("重扫") }
+                TextButton(onClick = onRemove) {
+                    Text("移除", color = MaterialTheme.colorScheme.error)
+                }
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant,
+                modifier = Modifier.padding(vertical = 8.dp),
+            )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                TextButton(onClick = onRescan) { Text("重新扫描") }
-                Spacer(modifier = Modifier.width(8.dp))
-                TextButton(onClick = onRemove) {
-                    Text("移除文件夹", color = MaterialTheme.colorScheme.error)
+            if (subDirs.isEmpty() && directFiles.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 36.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = "当前目录暂无可识别的文档",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(360.dp),
+                ) {
+                    items(subDirs.size, key = { "dir_${subDirs[it].first}" }) { idx ->
+                        val (dirName, count) = subDirs[idx]
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable {
+                                    currentDir = if (currentDir.isEmpty()) dirName else "$currentDir/$dirName"
+                                }
+                                .padding(horizontal = 10.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.FolderOpen,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = dirName,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Text(
+                                text = "$count",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Icon(
+                                imageVector = AppIcons.CaretRight,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                    }
+
+                    items(directFiles.size, key = { "file_${directFiles[it].id}" }) { idx ->
+                        val file = directFiles[idx]
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(14.dp))
+                                .clickable { onOpenFile(file.docUri) }
+                                .padding(horizontal = 10.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.FileText,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = file.displayName,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (file.lastModified > 0L) {
+                                    Text(
+                                        text = DateUtils.getRelativeTimeSpanString(
+                                            file.lastModified,
+                                            System.currentTimeMillis(),
+                                            DateUtils.MINUTE_IN_MILLIS,
+                                        ).toString(),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

@@ -74,7 +74,6 @@ fun SettingsScreen(
     val themeMode by themeViewModel.themeMode.collectAsState()
     val accentSeed by themeViewModel.accentSeed.collectAsState()
     val pureBlackDark by themeViewModel.pureBlackDark.collectAsState()
-    val floatingGlass by themeViewModel.floatingGlass.collectAsState()
     val fontSize by themeViewModel.fontSize.collectAsState()
     val appFont by themeViewModel.appFont.collectAsState()
     val renderMode by themeViewModel.renderMode.collectAsState()
@@ -179,18 +178,6 @@ fun SettingsScreen(
                         onCheckedChange = { themeViewModel.setPureBlackDark(it) },
                     )
                 }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    RowDivider()
-                    SettingsRow(
-                        label = "浮层轻毛玻璃",
-                        subtitle = "仅用于悬浮底栏与弹层",
-                    ) {
-                        SettingsSwitch(
-                            checked = floatingGlass,
-                            onCheckedChange = { themeViewModel.setFloatingGlass(it) },
-                        )
-                    }
-                }
             }
 
             Spacer(modifier = Modifier.height(14.dp))
@@ -236,7 +223,10 @@ fun SettingsScreen(
 
             // 渲染与数据分组块
             SettingsBlock(title = "渲染与数据") {
-                SettingsRow(label = "渲染方式") {
+                SettingsRow(
+                    label = "渲染方式",
+                    subtitle = "自动检测公式与内嵌 HTML",
+                ) {
                     PillSegmentedRow(
                         options = RenderMode.entries.map { it to it.label },
                         selected = renderMode,

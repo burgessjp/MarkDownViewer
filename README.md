@@ -1,6 +1,6 @@
 # Markdown Viewer
 
-极简轻量的 Android Markdown 阅读器 —— 正式包仅 ~2.6 MB，纯 Compose 原生渲染，无 WebView。
+极简轻量的 Android Markdown 阅读器 —— 正式包仅 ~2.6 MB，默认 Compose 原生渲染，数学公式 / 内嵌 HTML / Mermaid 按需切换 WebView 渲染。
 
 [![Build](https://github.com/burgessjp/MarkDownViewer/actions/workflows/build.yml/badge.svg)](https://github.com/burgessjp/MarkDownViewer/actions/workflows/build.yml)
 [![Release](https://github.com/burgessjp/MarkDownViewer/actions/workflows/release.yml/badge.svg)](https://github.com/burgessjp/MarkDownViewer/releases)
@@ -19,7 +19,7 @@
 ## 为什么用它
 
 - **极致轻量** — 正式包仅 ~2.6 MB，下载快、不占空间，安装即用。
-- **原生流畅** — 不用网页套壳，渲染顺滑、滚动跟手。
+- **原生流畅** — 默认原生渲染，顺滑跟手；仅数学公式、内嵌 HTML 等特殊内容才切换 WebView。
 - **长文档友好** — 几十万字的大文件也能流畅翻阅。
 - **离线优先** — 不联网也能用，全文搜索、阅读进度自动记住。
 
@@ -34,7 +34,7 @@
 ## 功能
 
 - **Markdown 渲染** — 支持表格、代码高亮与一键复制、YAML Frontmatter 折叠、GitHub Alerts 提示框、相对路径本地图片等常见语法，排版美观
-- **智能双渲染** — 默认自动分流（常规文档走原生 Compose，检测到数学公式、内嵌 HTML 或开启后的 Mermaid 图表自动切换 WebView + KaTeX），支持查看器内临时切换
+- **智能双渲染** — 默认自动分流（常规文档走原生 Compose，检测到数学公式、内嵌 HTML 或开启后的 Mermaid 图表自动切换 WebView + KaTeX），支持查看器内临时切换；KaTeX 已内置可离线渲染，Mermaid 需联网加载 CDN 脚本
 - **多格式支持** — Markdown (.md)、TXT，兼顾基础 PDF 打开
 - **沉浸式阅读** — 顶栏、悬浮胶囊底栏随滚动自动隐藏（原生与 HTML 模式均支持）；显示阅读进度与预计剩余时间，外部修改文件回前台自动静默刷新
 - **页内搜索** — 底部胶囊原地形变为页内搜索条，匹配计数、上下跳转，原生 Markdown / 源码 / TXT / HTML 模式均支持命中高亮
@@ -102,24 +102,24 @@ APK 输出路径：`app/build/outputs/apk/debug/app-debug.apk`
 
 ```
 app/src/main/java/com/peng/markdownviewer/
-├── data/            — Repository 层
+├── data/            — Repository 层（含 HTML 渲染管线：HtmlRenderRepository + HtmlSanitizer）
 │   ├── db/          — Room 数据库（HistoryEntity、HistoryFtsEntity、FolderEntity.kt 内含 Folder/LibraryFile/LibraryFts）
 ├── viewmodel/       — ViewModel（Markdown / Theme / History / Library）
 └── ui/
-    ├── screen/      — 页面（LibraryScreen 文档库、ViewerScreen 查看器、SettingsScreen 设置）
-    ├── component/   — 组件（MarkdownContent、LazyMarkdownContent、PdfView、ImageViewerDialog、ReadingSettings…）
+    ├── screen/      — 页面（LibraryScreen 文档库、ViewerScreen 查看器、SettingsScreen 设置、LicensesScreen 开源许可）
+    ├── component/   — 组件（MarkdownContent、LazyMarkdownContent、HtmlWebViewContent、PdfView、ImageViewerDialog、ReadingSettings…）
     ├── util/        — 工具（离屏长图 ComposeCapture、PDF 导出、文本搜索、时间分组）
     ├── theme/       — Material 3 主题（冷白/石墨/OLED 纯黑 + 种子强调色）+ 浮层材质与动效（SurfaceChrome）
     └── icon/        — AppIcons（Material Symbols 矢量路径）
 ```
 
-数据层：`FileRepository`（ContentResolver + MD5）、`ThemePreferenceRepository`（DataStore）、`ShareRepository`（分享 / 批量复制）、`HistoryRepository`（Room + MD5 去重 + FTS）、`ExportRepository`（intellij-markdown HTML）、`FolderRepository`（SAF 文件夹挂载 + 增量扫描）。
+数据层：`FileRepository`（ContentResolver + MD5）、`ThemePreferenceRepository`（DataStore）、`ShareRepository`（分享 / 批量复制）、`HistoryRepository`（Room + MD5 去重 + FTS）、`ExportRepository`（intellij-markdown HTML）、`FolderRepository`（SAF 文件夹挂载 + 增量扫描）、`HtmlRenderRepository` + `HtmlSanitizer`（HTML 模式管线：intellij-markdown 解析 → XSS 净化 → 本地图片虚拟 URL 重写 → 内容 MD5 缓存）。
 
 ## 已知限制
 
 - 代码块暂不支持行号显示（受 multiplatform-markdown-renderer 限制）。
 - Markdown 全页渲染模式下，页内搜索跳转为近似定位（最近的前一个标题）；懒渲染模式下为精确定位。
-- 超大文档（~300KB）首次打开需 10-15s 解析（解析后缓存）；文本流中的内联图片不渲染，仅独立图片可渲染。
+- 超大文档（~300KB）首次打开需 10-15s 解析（HTML 模式按内容 MD5 缓存、二次打开免解析；原生模式每次打开需重新解析）；文本流中的内联图片不渲染，仅独立图片可渲染。
 
 ## 致谢
 

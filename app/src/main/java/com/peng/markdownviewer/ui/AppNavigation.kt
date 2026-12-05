@@ -7,10 +7,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -18,6 +17,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
@@ -28,6 +28,7 @@ import com.peng.markdownviewer.ui.screen.LibraryScreen
 import com.peng.markdownviewer.ui.screen.LicensesScreen
 import com.peng.markdownviewer.ui.screen.SettingsScreen
 import com.peng.markdownviewer.ui.screen.ViewerScreen
+import com.peng.markdownviewer.ui.theme.AppMotion
 import com.peng.markdownviewer.viewmodel.HistoryViewModel
 import com.peng.markdownviewer.viewmodel.LibraryViewModel
 import com.peng.markdownviewer.viewmodel.MarkdownUiState
@@ -135,31 +136,34 @@ fun AppNavigation(
     NavHost(
         navController = navController,
         startDestination = startDestination,
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
         enterTransition = {
             slideIntoContainer(
                 towards = AnimatedContentTransitionScope.SlideDirection.Start,
-                animationSpec = tween(280),
-            ) + fadeIn(animationSpec = tween(220))
+                animationSpec = tween(320, easing = AppMotion.EmphasizedDecelerate),
+            )
         },
         exitTransition = {
             slideOutOfContainer(
                 towards = AnimatedContentTransitionScope.SlideDirection.Start,
                 targetOffset = { it / 4 },
-                animationSpec = tween(280),
-            ) + scaleOut(targetScale = 0.96f, animationSpec = tween(280)) + fadeOut(animationSpec = tween(200))
+                animationSpec = tween(320, easing = AppMotion.EmphasizedDecelerate),
+            )
         },
         popEnterTransition = {
             slideIntoContainer(
                 towards = AnimatedContentTransitionScope.SlideDirection.End,
                 initialOffset = { it / 4 },
-                animationSpec = tween(280),
-            ) + scaleIn(initialScale = 0.96f, animationSpec = tween(280)) + fadeIn(animationSpec = tween(220))
+                animationSpec = tween(300, easing = AppMotion.EmphasizedDecelerate),
+            )
         },
         popExitTransition = {
             slideOutOfContainer(
                 towards = AnimatedContentTransitionScope.SlideDirection.End,
-                animationSpec = tween(280),
-            ) + fadeOut(animationSpec = tween(200))
+                animationSpec = tween(300, easing = AppMotion.EmphasizedDecelerate),
+            )
         },
     ) {
         composable(Routes.LIBRARY) {
@@ -176,8 +180,8 @@ fun AppNavigation(
             ViewerScreen(
                 markdownViewModel = markdownViewModel,
                 onNavigateBack = {
-                    markdownViewModel.reset()
                     if (!navController.popBackStack()) {
+                        markdownViewModel.reset()
                         navController.navigate(Routes.LIBRARY) {
                             popUpTo(Routes.LIBRARY) { inclusive = true }
                         }

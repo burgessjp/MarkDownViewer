@@ -8,18 +8,24 @@ import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -55,25 +61,36 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -90,6 +107,8 @@ import com.peng.markdownviewer.data.db.HistoryEntity
 import com.peng.markdownviewer.data.db.LibraryFileEntity
 import com.peng.markdownviewer.ui.component.PillSegmentedRow
 import com.peng.markdownviewer.ui.icon.AppIcons
+import com.peng.markdownviewer.ui.theme.AnimatedFavoriteButton
+import com.peng.markdownviewer.ui.theme.AppHaptics
 import com.peng.markdownviewer.ui.theme.AppMotion
 import com.peng.markdownviewer.ui.theme.AppShapes
 import com.peng.markdownviewer.ui.theme.FloatingGlassSurface
@@ -101,6 +120,7 @@ import com.peng.markdownviewer.viewmodel.LibraryEvent
 import com.peng.markdownviewer.viewmodel.LibraryFileMatch
 import com.peng.markdownviewer.viewmodel.LibraryViewModel
 import com.peng.markdownviewer.viewmodel.SortMode
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -115,24 +135,45 @@ fun LibraryScreen(
     val searchQuery by libraryViewModel.searchQuery.collectAsState()
     val showFavoritesOnly by libraryViewModel.showFavoritesOnly.collectAsState()
     val sortMode by libraryViewModel.sortMode.collectAsState()
-    val selectedIds by libraryViewModel.selectedIds.collectAsState()
-    val selectionMode by libraryViewModel.selectionMode.collectAsState()
     val lastReading by libraryViewModel.lastReading.collectAsState()
     val folders by libraryViewModel.folders.collectAsState()
     val libraryFiles by libraryViewModel.libraryFiles.collectAsState()
     val libraryFileMatches by libraryViewModel.libraryFileMatches.collectAsState()
 
     val context = LocalContext.current
+    val view = LocalView.current
+    val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
     val listState = rememberLazyListState()
-    var showDeleteDialog by remember { mutableStateOf(false) }
     var sortMenuOpened by remember { mutableStateOf(false) }
     var unmountTarget by remember { mutableStateOf<FolderEntity?>(null) }
     var folderDetail by remember { mutableStateOf<FolderEntity?>(null) }
 
-    val isHeaderCompact by remember {
+    val handleSwipeDelete: (HistoryEntity) -> Unit = { record ->
+        AppHaptics.click(view)
+        libraryViewModel.stageDelete(record)
+        scope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            val result = snackbarHostState.showSnackbar(
+                message = "已删除 ${record.fileName}",
+                actionLabel = "撤销",
+                duration = SnackbarDuration.Short,
+            )
+            if (result == SnackbarResult.ActionPerformed) {
+                libraryViewModel.cancelPendingDelete(record.id)
+            } else {
+                libraryViewModel.commitPendingDelete(record.id)
+            }
+        }
+    }
+
+    val headerCollapseFraction by remember {
         derivedStateOf {
-            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 36
+            if (listState.firstVisibleItemIndex > 0) {
+                1f
+            } else {
+                (listState.firstVisibleItemScrollOffset / 96f).coerceIn(0f, 1f)
+            }
         }
     }
 
@@ -175,25 +216,6 @@ fun LibraryScreen(
         }
     }
 
-    BackHandler(enabled = selectionMode) { libraryViewModel.clearSelection() }
-
-    if (showDeleteDialog) {
-        AlertDialog(
-            onDismissRequest = { showDeleteDialog = false },
-            title = { Text("删除文档") },
-            text = { Text("删除 ${selectedIds.size} 个文档？不可撤销。") },
-            confirmButton = {
-                TextButton(onClick = {
-                    libraryViewModel.deleteSelected()
-                    showDeleteDialog = false
-                }) { Text("删除", color = MaterialTheme.colorScheme.error) }
-            },
-            dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) { Text("取消") }
-            },
-        )
-    }
-
     unmountTarget?.let { folder ->
         AlertDialog(
             onDismissRequest = { unmountTarget = null },
@@ -232,10 +254,9 @@ fun LibraryScreen(
     }
 
     if (sortMenuOpened) {
-        OverflowSheet(
+        SortSheet(
             sortMode = sortMode,
             onSortModeChange = { libraryViewModel.setSortMode(it) },
-            onNavigateToSettings = onNavigateToSettings,
             onDismiss = { sortMenuOpened = false },
         )
     }
@@ -245,7 +266,6 @@ fun LibraryScreen(
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { _ ->
         Box(modifier = Modifier.fillMaxSize()) {
             Column(
@@ -253,21 +273,10 @@ fun LibraryScreen(
                     .fillMaxSize()
                     .statusBarsPadding(),
             ) {
-                if (selectionMode) {
-                    SelectionHeader(
-                        count = selectedIds.size,
-                        onClose = { libraryViewModel.clearSelection() },
-                        onSelectAll = { libraryViewModel.selectAll() },
-                        onFavorite = { libraryViewModel.favoriteSelected() },
-                        onShare = { libraryViewModel.shareSelected() },
-                        onDelete = { showDeleteDialog = true },
-                    )
-                } else {
-                    LibraryHeader(
-                        compact = isHeaderCompact,
-                        onOpenMenu = { sortMenuOpened = true },
-                    )
-                }
+                LibraryHeader(
+                    collapseFraction = headerCollapseFraction,
+                    onNavigateToSettings = onNavigateToSettings,
+                )
 
                 if (isLibraryEmpty) {
                     EmptyLibraryView(onOpenFile = onOpenFile)
@@ -288,18 +297,22 @@ fun LibraryScreen(
                             bottom = 116.dp,
                         ),
                     ) {
-                        if (!selectionMode) {
-                            lastReading?.takeIf { searchQuery.isBlank() }?.let { doc ->
-                                item(key = "continue_reading") {
-                                    ContinueReadingCard(
-                                        document = doc,
-                                        onClick = { onOpenRecord(doc) },
-                                    )
-                                    Spacer(modifier = Modifier.height(14.dp))
+                        lastReading?.takeIf { searchQuery.isBlank() }?.let { doc ->
+                            item(key = "continue_reading") {
+                                Box(modifier = Modifier.animateItem()) {
+                                    Column {
+                                        ContinueReadingCard(
+                                            document = doc,
+                                            onClick = { onOpenRecord(doc) },
+                                        )
+                                        Spacer(modifier = Modifier.height(14.dp))
+                                    }
                                 }
                             }
+                        }
 
-                            item(key = "filter_and_folders") {
+                        item(key = "filter_and_folders") {
+                            Box(modifier = Modifier.animateItem()) {
                                 FilterAndFolderSection(
                                     showFavoritesOnly = showFavoritesOnly,
                                     onToggleFavorites = { wantFav ->
@@ -307,7 +320,8 @@ fun LibraryScreen(
                                             libraryViewModel.toggleFavoritesFilter()
                                         }
                                     },
-                                    totalCount = documents.size,
+                                    sortMode = sortMode,
+                                    onOpenSort = { sortMenuOpened = true },
                                     folders = folders,
                                     onAddFolder = { treeLauncher.launch(null) },
                                     onFolderClick = { folderDetail = it },
@@ -317,14 +331,16 @@ fun LibraryScreen(
 
                         if (searchQuery.isNotBlank() && libraryFileMatches.isNotEmpty()) {
                             item(key = "lib_folder_matches") {
-                                GroupSectionLabel(text = "文件夹命中")
-                                GroupedCard {
-                                    libraryFileMatches.forEachIndexed { idx, match ->
-                                        if (idx > 0) GroupItemDivider()
-                                        LibraryFileRow(
-                                            match = match,
-                                            onClick = { onOpenUri(match.file.docUri) },
-                                        )
+                                Column(modifier = Modifier.animateItem()) {
+                                    GroupSectionLabel(text = "文件夹命中")
+                                    GroupedCard {
+                                        libraryFileMatches.forEachIndexed { idx, match ->
+                                            if (idx > 0) GroupItemDivider()
+                                            LibraryFileRow(
+                                                match = match,
+                                                onClick = { onOpenUri(match.file.docUri) },
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -338,28 +354,22 @@ fun LibraryScreen(
                                 val bucketDocs = renderDocs.filter { it.document.timestamp in bucketTimestamps }
                                 if (bucketDocs.isNotEmpty()) {
                                     item(key = "group_${group.bucket}") {
-                                        GroupSectionLabel(text = group.bucket.label)
-                                        GroupedCard {
-                                            bucketDocs.forEachIndexed { idx, match ->
-                                                if (idx > 0) GroupItemDivider()
-                                                DocumentRow(
-                                                    match = match,
-                                                    selectionMode = selectionMode,
-                                                    selected = match.document.id in selectedIds,
-                                                    onClick = {
-                                                        if (selectionMode) {
-                                                            libraryViewModel.toggleSelection(match.document.id)
-                                                        } else {
-                                                            onOpenRecord(match.document)
-                                                        }
-                                                    },
-                                                    onLongClick = {
-                                                        libraryViewModel.toggleSelection(match.document.id)
-                                                    },
-                                                    onToggleFavorite = {
-                                                        libraryViewModel.toggleFavorite(match.document.id)
-                                                    },
-                                                )
+                                        Column(modifier = Modifier.animateItem()) {
+                                            GroupSectionLabel(text = group.bucket.label)
+                                            GroupedCard {
+                                                bucketDocs.forEachIndexed { idx, match ->
+                                                    if (idx > 0) GroupItemDivider()
+                                                    key(match.document.id) {
+                                                        SwipeableDocumentRow(
+                                                            match = match,
+                                                            onClick = { onOpenRecord(match.document) },
+                                                            onToggleFavorite = {
+                                                                libraryViewModel.toggleFavorite(match.document.id)
+                                                            },
+                                                            onSwipeDelete = { handleSwipeDelete(match.document) },
+                                                        )
+                                                    }
+                                                }
                                             }
                                         }
                                     }
@@ -367,28 +377,22 @@ fun LibraryScreen(
                             }
                         } else if (renderDocs.isNotEmpty()) {
                             item(key = "flat_docs") {
-                                Spacer(modifier = Modifier.height(6.dp))
-                                GroupedCard {
-                                    renderDocs.forEachIndexed { idx, match ->
-                                        if (idx > 0) GroupItemDivider()
-                                        DocumentRow(
-                                            match = match,
-                                            selectionMode = selectionMode,
-                                            selected = match.document.id in selectedIds,
-                                            onClick = {
-                                                if (selectionMode) {
-                                                    libraryViewModel.toggleSelection(match.document.id)
-                                                } else {
-                                                    onOpenRecord(match.document)
-                                                }
-                                            },
-                                            onLongClick = {
-                                                libraryViewModel.toggleSelection(match.document.id)
-                                            },
-                                            onToggleFavorite = {
-                                                libraryViewModel.toggleFavorite(match.document.id)
-                                            },
-                                        )
+                                Column(modifier = Modifier.animateItem()) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    GroupedCard {
+                                        renderDocs.forEachIndexed { idx, match ->
+                                            if (idx > 0) GroupItemDivider()
+                                            key(match.document.id) {
+                                                SwipeableDocumentRow(
+                                                    match = match,
+                                                    onClick = { onOpenRecord(match.document) },
+                                                    onToggleFavorite = {
+                                                        libraryViewModel.toggleFavorite(match.document.id)
+                                                    },
+                                                    onSwipeDelete = { handleSwipeDelete(match.document) },
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -414,17 +418,33 @@ fun LibraryScreen(
                 }
             }
 
+            // Snackbar 悬浮于底部 Dock 之上，避免被搜索胶囊遮挡
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = if (isLibraryEmpty) 16.dp else 80.dp),
+            )
+
             // 底部悬浮双胶囊 Dock（搜索 + 打开文件）
             AnimatedVisibility(
-                visible = !isLibraryEmpty && !selectionMode,
+                visible = !isLibraryEmpty,
                 enter = slideInVertically(
                     animationSpec = AppMotion.springStandard(),
                     initialOffsetY = { it },
-                ) + fadeIn(),
+                ) + scaleIn(
+                    initialScale = 0.94f,
+                    animationSpec = AppMotion.springStandard(),
+                ) + fadeIn(tween(180)),
                 exit = slideOutVertically(
                     animationSpec = AppMotion.springStandard(),
                     targetOffsetY = { it },
-                ) + fadeOut(),
+                ) + scaleOut(
+                    targetScale = 0.94f,
+                    animationSpec = AppMotion.springStandard(),
+                ) + fadeOut(tween(140)),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
@@ -443,18 +463,15 @@ fun LibraryScreen(
 
 @Composable
 private fun LibraryHeader(
-    compact: Boolean,
-    onOpenMenu: () -> Unit,
+    collapseFraction: Float,
+    onNavigateToSettings: () -> Unit,
 ) {
-    val titleSize by animateFloatAsState(
-        targetValue = if (compact) 20f else 28f,
-        animationSpec = AppMotion.springStandard(),
-        label = "libTitleSize",
-    )
+    val titleSize = 28f - 8f * collapseFraction
+    val verticalPadding = (12f - 4f * collapseFraction).dp
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = if (compact) 8.dp else 12.dp),
+            .padding(horizontal = 20.dp, vertical = verticalPadding),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -464,13 +481,13 @@ private fun LibraryHeader(
             color = MaterialTheme.colorScheme.onBackground,
         )
         CircularHeaderButton(
-            onClick = onOpenMenu,
-            contentDescription = "排序与设置",
+            onClick = onNavigateToSettings,
+            contentDescription = "设置",
         ) {
             Icon(
-                imageVector = AppIcons.DotsThreeVertical,
-                contentDescription = "排序与设置",
-                modifier = Modifier.size(20.dp),
+                imageVector = AppIcons.GearSix,
+                contentDescription = "设置",
+                modifier = Modifier.size(19.dp),
             )
         }
     }
@@ -482,12 +499,16 @@ private fun CircularHeaderButton(
     contentDescription: String,
     content: @Composable () -> Unit,
 ) {
+    val view = LocalView.current
     val interaction = remember { MutableInteractionSource() }
     Surface(
-        onClick = onClick,
+        onClick = {
+            AppHaptics.tick(view)
+            onClick()
+        },
         modifier = Modifier
             .size(38.dp)
-            .pressScale(interaction),
+            .pressScale(interaction, targetScale = 0.90f),
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         shadowElevation = 2.dp,
@@ -495,49 +516,6 @@ private fun CircularHeaderButton(
     ) {
         Box(contentAlignment = Alignment.Center) {
             content()
-        }
-    }
-}
-
-@Composable
-private fun SelectionHeader(
-    count: Int,
-    onClose: () -> Unit,
-    onSelectAll: () -> Unit,
-    onFavorite: () -> Unit,
-    onShare: () -> Unit,
-    onDelete: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        IconButton(onClick = onClose) {
-            Icon(AppIcons.X, contentDescription = "退出选择")
-        }
-        Text(
-            text = "已选 $count 项",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.weight(1f),
-        )
-        IconButton(onClick = onSelectAll) {
-            Icon(AppIcons.Check, contentDescription = "全选")
-        }
-        IconButton(onClick = onFavorite) {
-            Icon(AppIcons.Star, contentDescription = "收藏")
-        }
-        IconButton(onClick = onShare) {
-            Icon(AppIcons.ShareNetwork, contentDescription = "分享")
-        }
-        IconButton(onClick = onDelete) {
-            Icon(
-                AppIcons.Trash,
-                contentDescription = "删除",
-                tint = MaterialTheme.colorScheme.error,
-            )
         }
     }
 }
@@ -580,16 +558,25 @@ private fun ContinueReadingCard(
     document: HistoryEntity,
     onClick: () -> Unit,
 ) {
+    val view = LocalView.current
     val progress = if (document.contentLength > 0) {
         (document.scrollPosition.toFloat() / document.contentLength).coerceIn(0f, 1f)
     } else 0f
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress.coerceAtLeast(0.03f),
+        animationSpec = AppMotion.springStandard(),
+        label = "continueProgress",
+    )
     val interaction = remember { MutableInteractionSource() }
 
     Surface(
-        onClick = onClick,
+        onClick = {
+            AppHaptics.tick(view)
+            onClick()
+        },
         modifier = Modifier
             .fillMaxWidth()
-            .pressScale(interaction),
+            .pressScale(interaction, targetScale = 0.972f),
         shape = AppShapes.Card,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         shadowElevation = 2.dp,
@@ -634,7 +621,7 @@ private fun ContinueReadingCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth(progress.coerceAtLeast(0.03f))
+                        .fillMaxWidth(animatedProgress)
                         .height(4.dp)
                         .clip(AppShapes.Pill)
                         .background(MaterialTheme.colorScheme.primary),
@@ -648,11 +635,13 @@ private fun ContinueReadingCard(
 private fun FilterAndFolderSection(
     showFavoritesOnly: Boolean,
     onToggleFavorites: (Boolean) -> Unit,
-    totalCount: Int,
+    sortMode: SortMode,
+    onOpenSort: () -> Unit,
     folders: List<FolderEntity>,
     onAddFolder: () -> Unit,
     onFolderClick: (FolderEntity) -> Unit,
 ) {
+    val view = LocalView.current
     Column {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -664,11 +653,35 @@ private fun FilterAndFolderSection(
                 selected = showFavoritesOnly,
                 onSelect = onToggleFavorites,
             )
-            Text(
-                text = "$totalCount 个文档",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            val sortInteraction = remember { MutableInteractionSource() }
+            Surface(
+                onClick = {
+                    AppHaptics.tick(view)
+                    onOpenSort()
+                },
+                modifier = Modifier.pressScale(sortInteraction, targetScale = 0.93f),
+                shape = AppShapes.Pill,
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                interactionSource = sortInteraction,
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = sortModeLabel(sortMode),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Icon(
+                        imageVector = AppIcons.CaretDown,
+                        contentDescription = "切换排序",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(13.dp),
+                    )
+                }
+            }
         }
 
         Spacer(modifier = Modifier.height(10.dp))
@@ -681,11 +694,17 @@ private fun FilterAndFolderSection(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             folders.forEach { folder ->
+                val chipInteraction = remember(folder.id) { MutableInteractionSource() }
                 Surface(
-                    onClick = { onFolderClick(folder) },
+                    onClick = {
+                        AppHaptics.tick(view)
+                        onFolderClick(folder)
+                    },
+                    modifier = Modifier.pressScale(chipInteraction, targetScale = 0.93f),
                     shape = AppShapes.Pill,
                     color = MaterialTheme.colorScheme.surfaceContainerLowest,
                     shadowElevation = 1.dp,
+                    interactionSource = chipInteraction,
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
@@ -707,10 +726,16 @@ private fun FilterAndFolderSection(
                 }
             }
 
+            val addInteraction = remember { MutableInteractionSource() }
             Surface(
-                onClick = onAddFolder,
+                onClick = {
+                    AppHaptics.tick(view)
+                    onAddFolder()
+                },
+                modifier = Modifier.pressScale(addInteraction, targetScale = 0.93f),
                 shape = AppShapes.Pill,
                 color = MaterialTheme.colorScheme.surfaceContainer,
+                interactionSource = addInteraction,
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
@@ -750,7 +775,9 @@ private fun GroupedCard(content: @Composable () -> Unit) {
         shape = AppShapes.Card,
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         shadowElevation = 1.dp,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(AppShapes.Card),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             content()
@@ -772,18 +799,44 @@ private fun FloatingLibraryDock(
     onSearchChange: (String) -> Unit,
     onOpenFile: () -> Unit,
 ) {
+    val view = LocalView.current
+    val focusManager = LocalFocusManager.current
     val fabInteraction = remember { MutableInteractionSource() }
+    var isFocused by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = isFocused) {
+        focusManager.clearFocus()
+    }
+
+    val searchIconTint by animateColorAsState(
+        targetValue = if (isFocused) {
+            MaterialTheme.colorScheme.primary
+        } else {
+            MaterialTheme.colorScheme.onSurfaceVariant
+        },
+        animationSpec = tween(200),
+        label = "searchIconTint",
+    )
+    val searchScale by animateFloatAsState(
+        targetValue = if (isFocused) 1.012f else 1f,
+        animationSpec = AppMotion.springSnappy(),
+        label = "searchFocusScale",
+    )
 
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         FloatingGlassSurface(
             modifier = Modifier
                 .weight(1f)
-                .height(54.dp),
+                .height(54.dp)
+                .graphicsLayer {
+                    scaleX = searchScale
+                    scaleY = searchScale
+                },
             shape = AppShapes.Pill,
+            focused = isFocused,
         ) {
             Row(
                 modifier = Modifier
@@ -795,7 +848,7 @@ private fun FloatingLibraryDock(
                 Icon(
                     imageVector = AppIcons.MagnifyingGlass,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    tint = searchIconTint,
                     modifier = Modifier.size(18.dp),
                 )
                 Box(
@@ -818,16 +871,42 @@ private fun FloatingLibraryDock(
                             color = MaterialTheme.colorScheme.onSurface,
                         ),
                         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onFocusChanged { state ->
+                                if (state.isFocused && !isFocused) {
+                                    AppHaptics.tick(view)
+                                }
+                                isFocused = state.isFocused
+                            },
                     )
                 }
-                if (searchQuery.isNotEmpty()) {
+                AnimatedVisibility(
+                    visible = searchQuery.isNotEmpty(),
+                    enter = scaleIn(
+                        initialScale = 0.6f,
+                        animationSpec = AppMotion.springBouncy(),
+                    ) + fadeIn(tween(150)),
+                    exit = scaleOut(
+                        targetScale = 0.6f,
+                        animationSpec = AppMotion.springSnappy(),
+                    ) + fadeOut(tween(120)),
+                ) {
+                    val clearInteraction = remember { MutableInteractionSource() }
                     Box(
                         modifier = Modifier
                             .size(24.dp)
+                            .pressScale(clearInteraction, targetScale = 0.85f)
                             .clip(CircleShape)
                             .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-                            .clickable(role = Role.Button) { onSearchChange("") },
+                            .clickable(
+                                interactionSource = clearInteraction,
+                                indication = null,
+                                role = Role.Button,
+                            ) {
+                                AppHaptics.tick(view)
+                                onSearchChange("")
+                            },
                         contentAlignment = Alignment.Center,
                     ) {
                         Icon(
@@ -841,23 +920,47 @@ private fun FloatingLibraryDock(
             }
         }
 
-        Surface(
-            onClick = onOpenFile,
-            modifier = Modifier
-                .size(54.dp)
-                .pressScale(fabInteraction),
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.primary,
-            contentColor = MaterialTheme.colorScheme.onPrimary,
-            shadowElevation = 8.dp,
-            interactionSource = fabInteraction,
+        AnimatedVisibility(
+            visible = !isFocused,
+            enter = expandHorizontally(
+                animationSpec = AppMotion.springSnappy(),
+                expandFrom = Alignment.End,
+            ) + scaleIn(
+                initialScale = 0.72f,
+                animationSpec = AppMotion.springBouncy(),
+            ) + fadeIn(tween(180)),
+            exit = shrinkHorizontally(
+                animationSpec = AppMotion.springSnappy(),
+                shrinkTowards = Alignment.End,
+            ) + scaleOut(
+                targetScale = 0.72f,
+                animationSpec = AppMotion.springSnappy(),
+            ) + fadeOut(tween(140)),
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = AppIcons.Plus,
-                    contentDescription = "打开文件",
-                    modifier = Modifier.size(22.dp),
-                )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Spacer(modifier = Modifier.width(10.dp))
+                Surface(
+                    onClick = {
+                        AppHaptics.click(view)
+                        onOpenFile()
+                    },
+                    modifier = Modifier
+                        .size(54.dp)
+                        .pressScale(fabInteraction, targetScale = 0.90f),
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                    shadowElevation = 8.dp,
+                    interactionSource = fabInteraction,
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = AppIcons.Plus,
+                            contentDescription = "打开文件",
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
             }
         }
     }
@@ -871,12 +974,12 @@ private fun sortModeLabel(mode: SortMode): String = when (mode) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun OverflowSheet(
+private fun SortSheet(
     sortMode: SortMode,
     onSortModeChange: (SortMode) -> Unit,
-    onNavigateToSettings: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val view = LocalView.current
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         shape = AppShapes.Sheet,
@@ -905,6 +1008,7 @@ private fun OverflowSheet(
                             else Color.Transparent
                         )
                         .clickable {
+                            AppHaptics.tick(view)
                             onSortModeChange(mode)
                             onDismiss()
                         }
@@ -930,46 +1034,84 @@ private fun OverflowSheet(
                     }
                 }
             }
-            HorizontalDivider(
-                color = MaterialTheme.colorScheme.outlineVariant,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-            )
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable {
-                        onDismiss()
-                        onNavigateToSettings()
-                    }
-                    .padding(horizontal = 14.dp)
-                    .height(50.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = "设置",
-                    style = MaterialTheme.typography.bodyLarge,
-                    modifier = Modifier.weight(1f),
-                )
-                Icon(
-                    imageVector = AppIcons.CaretRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
         }
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SwipeableDocumentRow(
+    match: DocumentMatch,
+    onClick: () -> Unit,
+    onToggleFavorite: () -> Unit,
+    onSwipeDelete: () -> Unit,
+) {
+    val dismissState = rememberSwipeToDismissBoxState(
+        confirmValueChange = { value ->
+            if (value == SwipeToDismissBoxValue.EndToStart) {
+                onSwipeDelete()
+                true
+            } else {
+                false
+            }
+        },
+        positionalThreshold = { totalDistance -> totalDistance * 0.38f },
+    )
+
+    SwipeToDismissBox(
+        state = dismissState,
+        enableDismissFromStartToEnd = false,
+        enableDismissFromEndToStart = true,
+        backgroundContent = {
+            val active = dismissState.targetValue == SwipeToDismissBoxValue.EndToStart
+            val bgColor by animateColorAsState(
+                targetValue = if (active) {
+                    MaterialTheme.colorScheme.error
+                } else {
+                    MaterialTheme.colorScheme.error.copy(alpha = 0.72f)
+                },
+                animationSpec = tween(160),
+                label = "swipeDeleteBg",
+            )
+            val iconScale by animateFloatAsState(
+                targetValue = if (active) 1.15f else 0.85f,
+                animationSpec = AppMotion.springBouncy(),
+                label = "swipeDeleteIconScale",
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(bgColor)
+                    .padding(horizontal = 22.dp),
+                contentAlignment = Alignment.CenterEnd,
+            ) {
+                Icon(
+                    imageVector = AppIcons.Trash,
+                    contentDescription = "删除",
+                    tint = MaterialTheme.colorScheme.onError,
+                    modifier = Modifier
+                        .size(20.dp)
+                        .graphicsLayer {
+                            scaleX = iconScale
+                            scaleY = iconScale
+                        },
+                )
+            }
+        },
+        content = {
+            DocumentRow(
+                match = match,
+                onClick = onClick,
+                onToggleFavorite = onToggleFavorite,
+            )
+        },
+    )
+}
+
 @Composable
 private fun DocumentRow(
     match: DocumentMatch,
-    selectionMode: Boolean,
-    selected: Boolean,
     onClick: () -> Unit,
-    onLongClick: () -> Unit,
     onToggleFavorite: () -> Unit,
 ) {
     val record = match.document
@@ -977,45 +1119,12 @@ private fun DocumentRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(
-                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)
-                else Color.Transparent
-            )
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .background(MaterialTheme.colorScheme.surfaceContainerLowest)
+            .clickable(onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (selectionMode) {
-            Box(
-                modifier = Modifier
-                    .size(22.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (selected) MaterialTheme.colorScheme.primary
-                        else Color.Transparent
-                    )
-                    .border(
-                        BorderStroke(
-                            1.5.dp,
-                            if (selected) Color.Transparent
-                            else MaterialTheme.colorScheme.onSurfaceVariant
-                        ),
-                        CircleShape,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                if (selected) {
-                    Icon(
-                        AppIcons.Check,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                        modifier = Modifier.size(14.dp),
-                    )
-                }
-            }
-        }
-
-        Column(modifier = Modifier.weight(1f).padding(start = if (selectionMode) 12.dp else 0.dp)) {
+        Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = record.fileName,
                 style = MaterialTheme.typography.bodyLarge,
@@ -1045,18 +1154,13 @@ private fun DocumentRow(
             )
         }
 
-        if (!selectionMode) {
-            IconButton(
-                onClick = onToggleFavorite,
-            ) {
-                Icon(
-                    imageVector = if (record.isFavorited) AppIcons.Star else AppIcons.StarBorder,
-                    contentDescription = if (record.isFavorited) "取消收藏" else "收藏",
-                    tint = if (record.isFavorited) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(19.dp),
-                )
-            }
-        }
+        AnimatedFavoriteButton(
+            isFavorited = record.isFavorited,
+            onToggle = onToggleFavorite,
+            iconSize = 19.dp,
+            buttonSize = 40.dp,
+            inactiveTint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -1247,6 +1351,20 @@ private fun FolderBrowserSheet(
                 modifier = Modifier.padding(vertical = 8.dp),
             )
 
+            AnimatedContent(
+                targetState = currentDir,
+                transitionSpec = {
+                    val deeper = targetState.length > initialState.length
+                    (slideInHorizontally(
+                        animationSpec = AppMotion.springStandard(),
+                        initialOffsetX = { if (deeper) it / 3 else -it / 3 },
+                    ) + fadeIn(tween(180))) togetherWith (slideOutHorizontally(
+                        animationSpec = AppMotion.springStandard(),
+                        targetOffsetX = { if (deeper) -it / 3 else it / 3 },
+                    ) + fadeOut(tween(140)))
+                },
+                label = "folderDirSlide",
+            ) { _ ->
             if (subDirs.isEmpty() && directFiles.isEmpty()) {
                 Box(
                     modifier = Modifier
@@ -1347,6 +1465,7 @@ private fun FolderBrowserSheet(
                         }
                     }
                 }
+            }
             }
         }
     }

@@ -5,58 +5,39 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Adaptive icon safe zone: 72x72 centered in 108x108 (18dp padding each side) -->
+    <!-- 底层半透明副纸页（旋转 6° 营造轻叠纸层次） -->
     <group
-        android:translateX="18"
-        android:translateY="14">
-
-        <!-- Document shadow -->
-        <path
-            android:fillColor="#003064"
-            android:fillAlpha="0.25"
-            android:pathData="M20,12 L52,12 C54.2,12 56,13.8 56,16 L56,68 C56,70.2 54.2,72 52,72 L20,72 C17.8,72 16,70.2 16,68 L16,16 C16,13.8 17.8,12 20,12 Z"
-            android:translateX="2"
-            android:translateY="2" />
-
-        <!-- Main document body -->
+        android:pivotX="56"
+        android:pivotY="51"
+        android:rotation="6">
         <path
             android:fillColor="#FFFFFF"
-            android:pathData="M20,12 L52,12 C54.2,12 56,13.8 56,16 L56,68 C56,70.2 54.2,72 52,72 L20,72 C17.8,72 16,70.2 16,68 L16,16 C16,13.8 17.8,12 20,12 Z" />
-
-        <!-- Document fold corner (Blue90) -->
-        <path
-            android:fillColor="#D6E3FF"
-            android:pathData="M44,12 L56,24 L56,16 C56,13.8 54.2,12 52,12 Z" />
-
-        <!-- Markdown # symbol (Blue40) -->
-        <!-- Vertical bar left -->
-        <path
-            android:fillColor="#0057C9"
-            android:pathData="M24,27 C24,26.17 24.67,25.5 25.5,25.5 C26.33,25.5 27,26.17 27,27 L27,41 C27,41.83 26.33,42.5 25.5,42.5 C24.67,42.5 24,41.83 24,41 Z" />
-        <!-- Vertical bar right -->
-        <path
-            android:fillColor="#0057C9"
-            android:pathData="M32,27 C32,26.17 32.67,25.5 33.5,25.5 C34.33,25.5 35,26.17 35,27 L35,41 C35,41.83 34.33,42.5 33.5,42.5 C32.67,42.5 32,41.83 32,41 Z" />
-        <!-- Horizontal bar top -->
-        <path
-            android:fillColor="#0057C9"
-            android:pathData="M23,30.5 L36,30.5 C36.83,30.5 37.5,31.17 37.5,32 C37.5,32.83 36.83,33.5 36,33.5 L23,33.5 C22.17,33.5 21.5,32.83 21.5,32 C21.5,31.17 22.17,30.5 23,30.5 Z" />
-        <!-- Horizontal bar bottom -->
-        <path
-            android:fillColor="#0057C9"
-            android:pathData="M23,36.5 L36,36.5 C36.83,36.5 37.5,37.17 37.5,38 C37.5,38.83 36.83,39.5 36,39.5 L23,39.5 C22.17,39.5 21.5,38.83 21.5,38 C21.5,37.17 22.17,36.5 23,36.5 Z" />
-
-        <!-- Eye (viewer) - lower right of document -->
-        <path
-            android:fillColor="#0057C9"
-            android:pathData="M48,52 C48,52 44.5,47 39.5,47 C34.5,47 31,52 31,52 C31,52 34.5,57 39.5,57 C44.5,57 48,52 48,52 Z" />
-        <!-- Eye pupil -->
-        <path
-            android:fillColor="#FFFFFF"
-            android:pathData="M39.5,49 C37.84,49 36.5,50.34 36.5,52 C36.5,53.66 37.84,55 39.5,55 C41.16,55 42.5,53.66 42.5,52 C42.5,50.34 41.16,49 39.5,49 Z" />
-        <!-- Eye inner pupil -->
-        <path
-            android:fillColor="#0057C9"
-            android:pathData="M39.5,50.2 C38.51,50.2 37.7,51.01 37.7,52 C37.7,52.99 38.51,53.8 39.5,53.8 C40.49,53.8 41.3,52.99 41.3,52 C41.3,51.01 40.49,50.2 39.5,50.2 Z" />
+            android:fillAlpha="0.28"
+            android:pathData="M45,27 H67 A8,8 0 0 1 75,35 V67 A8,8 0 0 1 67,75 H45 A8,8 0 0 1 37,67 V35 A8,8 0 0 1 45,27 Z" />
     </group>
+
+    <!-- 主纸卡极轻投影 -->
+    <path
+        android:fillColor="#002B75"
+        android:fillAlpha="0.16"
+        android:pathData="M42,32 H66 A9,9 0 0 1 75,41 V73 A9,9 0 0 1 66,82 H42 A9,9 0 0 1 33,73 V41 A9,9 0 0 1 42,32 Z" />
+
+    <!-- 居中纯白大圆角主纸卡 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M41,30 H65 A9,9 0 0 1 74,39 V71 A9,9 0 0 1 65,80 H41 A9,9 0 0 1 32,71 V39 A9,9 0 0 1 41,30 Z" />
+
+    <!-- 纸卡中央极简几何 M -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#0052CC"
+        android:strokeWidth="5.2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M41.5,64 V46.5 C41.5,45.4 42.8,44.8 43.6,45.5 L53,53.5 L62.4,45.5 C63.2,44.8 64.5,45.4 64.5,46.5 V64" />
+
+    <!-- 底部淡蓝书签短横杠 -->
+    <path
+        android:fillColor="#93C5FD"
+        android:pathData="M47.6,70 H58.4 A1.6,1.6 0 0 1 60,71.6 A1.6,1.6 0 0 1 58.4,73.2 H47.6 A1.6,1.6 0 0 1 46,71.6 A1.6,1.6 0 0 1 47.6,70 Z" />
 </vector>

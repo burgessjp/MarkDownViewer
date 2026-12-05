@@ -1,6 +1,11 @@
 package com.peng.markdownviewer.ui.screen
 
 import android.os.Build
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -43,6 +48,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -58,6 +65,8 @@ import com.peng.markdownviewer.ui.component.FontSizeSlider
 import com.peng.markdownviewer.ui.component.LineSpacingSelectionRow
 import com.peng.markdownviewer.ui.component.PillSegmentedRow
 import com.peng.markdownviewer.ui.icon.AppIcons
+import com.peng.markdownviewer.ui.theme.AppHaptics
+import com.peng.markdownviewer.ui.theme.AppMotion
 import com.peng.markdownviewer.ui.theme.AppShapes
 import com.peng.markdownviewer.ui.theme.LocalAppChromeConfig
 import com.peng.markdownviewer.ui.theme.fontFamily
@@ -113,6 +122,7 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState()),
         ) {
             // 顶部圆形返回钮 + 标题
+            val view = LocalView.current
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -122,10 +132,13 @@ fun SettingsScreen(
             ) {
                 val backInteraction = remember { MutableInteractionSource() }
                 Surface(
-                    onClick = onNavigateBack,
+                    onClick = {
+                        AppHaptics.tick(view)
+                        onNavigateBack()
+                    },
                     modifier = Modifier
                         .size(38.dp)
-                        .pressScale(backInteraction),
+                        .pressScale(backInteraction, targetScale = 0.90f),
                     shape = CircleShape,
                     color = MaterialTheme.colorScheme.surfaceContainerLowest,
                     shadowElevation = 2.dp,
@@ -187,18 +200,29 @@ fun SettingsScreen(
 
             // 排版分组块（带实时预览）
             SettingsBlock(title = "排版") {
+                val animatedFontSp by animateFloatAsState(
+                    targetValue = fontSize.markdownSp,
+                    animationSpec = AppMotion.springSnappy(),
+                    label = "previewFontSp",
+                )
+                val animatedLineHeightSp by animateFloatAsState(
+                    targetValue = fontSize.markdownSp * lineSpacing.multiplier,
+                    animationSpec = AppMotion.springSnappy(),
+                    label = "previewLineHeightSp",
+                )
                 Surface(
                     shape = RoundedCornerShape(16.dp),
                     color = MaterialTheme.colorScheme.background,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .animateContentSize(animationSpec = AppMotion.springSnappy()),
                 ) {
                     Text(
                         text = "风急天高猿啸哀，渚清沙白鸟飞回。",
                         fontFamily = appFont.fontFamily,
-                        fontSize = fontSize.markdownSp.sp,
-                        lineHeight = (fontSize.markdownSp * lineSpacing.multiplier).sp,
+                        fontSize = animatedFontSp.sp,
+                        lineHeight = animatedLineHeightSp.sp,
                         color = MaterialTheme.colorScheme.onBackground,
                         textAlign = TextAlign.Center,
                         modifier = Modifier
@@ -314,43 +338,87 @@ private fun AccentSeedPicker(
         }
     }
 
+    val view = LocalView.current
     Row(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         seeds.forEach { seed ->
             val isSelected = seed == selected
+            val interaction = remember(seed) { MutableInteractionSource() }
             if (seed == AccentSeed.DYNAMIC) {
+                val bg by animateColorAsState(
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.surfaceContainer,
+                    animationSpec = tween(180),
+                    label = "dynBg",
+                )
+                val textColor by animateColorAsState(
+                    targetValue = if (isSelected) MaterialTheme.colorScheme.onPrimary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    animationSpec = tween(180),
+                    label = "dynText",
+                )
                 Box(
                     modifier = Modifier
+                        .pressScale(interaction, targetScale = 0.90f)
                         .clip(AppShapes.Pill)
-                        .background(
-                            if (isSelected) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.surfaceContainer
-                        )
-                        .clickable(role = Role.RadioButton) { onSelect(seed) }
+                        .background(bg)
+                        .clickable(
+                            interactionSource = interaction,
+                            indication = null,
+                            role = Role.RadioButton,
+                        ) {
+                            if (!isSelected) {
+                                AppHaptics.tick(view)
+                                onSelect(seed)
+                            }
+                        }
                         .padding(horizontal = 9.dp, vertical = 4.dp),
                 ) {
                     Text(
                         text = "动态",
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (isSelected) MaterialTheme.colorScheme.onPrimary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = textColor,
                     )
                 }
             } else {
                 val swatch = seed.previewSwatch(isDark)
+                val innerPadding by animateDpAsState(
+                    targetValue = if (isSelected) 3.dp else 0.dp,
+                    animationSpec = AppMotion.springBouncy(),
+                    label = "swatchInset",
+                )
+                val swatchScale by animateFloatAsState(
+                    targetValue = if (isSelected) 1.12f else 1f,
+                    animationSpec = AppMotion.springPop(),
+                    label = "swatchScale",
+                )
                 Box(
                     modifier = Modifier
                         .size(22.dp)
+                        .graphicsLayer {
+                            scaleX = swatchScale
+                            scaleY = swatchScale
+                        }
+                        .pressScale(interaction, targetScale = 0.86f)
                         .clip(CircleShape)
                         .then(
                             if (isSelected) {
                                 Modifier.border(2.dp, swatch, CircleShape)
                             } else Modifier
                         )
-                        .clickable(role = Role.RadioButton) { onSelect(seed) }
-                        .padding(if (isSelected) 3.dp else 0.dp)
+                        .clickable(
+                            interactionSource = interaction,
+                            indication = null,
+                            role = Role.RadioButton,
+                        ) {
+                            if (!isSelected) {
+                                AppHaptics.tick(view)
+                                onSelect(seed)
+                            }
+                        }
+                        .padding(innerPadding)
                         .clip(CircleShape)
                         .background(swatch),
                 )
@@ -364,9 +432,13 @@ private fun SettingsSwitch(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    val view = LocalView.current
     Switch(
         checked = checked,
-        onCheckedChange = onCheckedChange,
+        onCheckedChange = { next ->
+            AppHaptics.tick(view)
+            onCheckedChange(next)
+        },
         colors = SwitchDefaults.colors(
             checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
             checkedTrackColor = MaterialTheme.colorScheme.primary,

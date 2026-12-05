@@ -70,9 +70,16 @@ class LibraryViewModel(
         FolderRepository(application),
     )
 
-    /** 继续阅读：最近一本有阅读进度的文档。 */
-    val lastReading: StateFlow<HistoryEntity?> = historyDao.getLastReading()
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+    /** 待提交删除（左滑后在 Snackbar 撤销窗口期暂隐，超时后真正落库删除）。 */
+    private val _pendingDeletes = MutableStateFlow<Map<Long, HistoryEntity>>(emptyMap())
+
+    /** 继续阅读：最近一本有阅读进度的文档（排除待撤销删除项）。 */
+    val lastReading: StateFlow<HistoryEntity?> = combine(
+        historyDao.getLastReading(),
+        _pendingDeletes,
+    ) { doc, pending ->
+        doc?.takeIf { it.id !in pending }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     /** 已挂载的文件夹。 */
     val folders: StateFlow<List<FolderEntity>> = folderRepository.folders
@@ -133,8 +140,9 @@ class LibraryViewModel(
         baseDocuments,
         searchResults,
         _sortMode,
-    ) { docs, search, sort ->
-        var filtered = docs
+        _pendingDeletes,
+    ) { docs, search, sort, pending ->
+        var filtered = docs.filterNot { it.id in pending }
         if (search != null) {
             filtered = filtered.filter { it.id in search.keys }
         }
@@ -332,8 +340,28 @@ class LibraryViewModel(
         }
     }
 
+    /** 暂存删除：立即从列表隐藏，等待 Snackbar 撤销窗口结束再提交删除。 */
+    fun stageDelete(entity: HistoryEntity) {
+        _pendingDeletes.value = _pendingDeletes.value + (entity.id to entity)
+    }
+
+    /** 撤销暂存删除：无损恢复显示。 */
+    fun cancelPendingDelete(documentId: Long) {
+        _pendingDeletes.value = _pendingDeletes.value - documentId
+    }
+
+    /** 提交暂存删除：真正从数据库与缓存清理。 */
+    fun commitPendingDelete(documentId: Long) {
+        val entity = _pendingDeletes.value[documentId] ?: return
+        _pendingDeletes.value = _pendingDeletes.value - documentId
+        viewModelScope.launch {
+            repository.deleteRecord(entity)
+        }
+    }
+
     fun deleteAll() {
         viewModelScope.launch {
+            _pendingDeletes.value = emptyMap()
             repository.deleteAll()
         }
     }

@@ -37,14 +37,17 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.peng.markdownviewer.data.AppFont
 import com.peng.markdownviewer.data.FontSize
 import com.peng.markdownviewer.data.LineSpacing
+import com.peng.markdownviewer.ui.theme.AppHaptics
 import com.peng.markdownviewer.ui.theme.AppMotion
 import com.peng.markdownviewer.ui.theme.AppShapes
+import com.peng.markdownviewer.ui.theme.pressScale
 import kotlin.math.roundToInt
 
 /**
@@ -60,6 +63,7 @@ fun <T> PillSegmentedRow(
     labelFontFamily: ((T) -> FontFamily?)? = null,
 ) {
     val density = LocalDensity.current
+    val view = LocalView.current
     val itemBounds = remember(options) { mutableStateMapOf<Int, Pair<Int, Int>>() }
     val selectedIndex = options.indexOfFirst { it.first == selected }.coerceAtLeast(0)
     val activeBound = itemBounds[selectedIndex]
@@ -104,9 +108,11 @@ fun <T> PillSegmentedRow(
                     animationSpec = AppMotion.springStandard(),
                     label = "pillTextColor",
                 )
+                val itemInteraction = remember { MutableInteractionSource() }
                 Box(
                     modifier = Modifier
                         .height(34.dp)
+                        .pressScale(itemInteraction, targetScale = 0.94f)
                         .clip(RoundedCornerShape(50))
                         .onGloballyPositioned { coords ->
                             val x = coords.positionInParent().x.roundToInt()
@@ -117,9 +123,14 @@ fun <T> PillSegmentedRow(
                             }
                         }
                         .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
+                            interactionSource = itemInteraction,
                             indication = null,
-                        ) { onSelect(value) }
+                        ) {
+                            if (!active) {
+                                AppHaptics.tick(view)
+                                onSelect(value)
+                            }
+                        }
                         .padding(horizontal = 13.dp),
                     contentAlignment = Alignment.Center,
                 ) {

@@ -8,12 +8,18 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -79,6 +85,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -88,6 +95,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.toClipEntry
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -122,9 +130,12 @@ import com.peng.markdownviewer.ui.component.extractHeadings
 import com.peng.markdownviewer.ui.component.nodeIndexForOffset
 import com.peng.markdownviewer.ui.component.parseFrontmatter
 import com.peng.markdownviewer.ui.icon.AppIcons
+import com.peng.markdownviewer.ui.theme.AnimatedFavoriteButton
+import com.peng.markdownviewer.ui.theme.AppHaptics
 import com.peng.markdownviewer.ui.theme.AppMotion
 import com.peng.markdownviewer.ui.theme.AppShapes
 import com.peng.markdownviewer.ui.theme.AppTheme
+import com.peng.markdownviewer.ui.theme.DockIconButton
 import com.peng.markdownviewer.ui.theme.FloatingGlassSurface
 import com.peng.markdownviewer.ui.theme.pressScale
 import com.peng.markdownviewer.ui.theme.readingColors
@@ -783,10 +794,17 @@ fun ViewerScreen(
         ) {
             when (val state = uiState) {
                 is MarkdownUiState.Loading -> {
-                    CircularProgressIndicator(
-                        modifier = Modifier.align(Alignment.Center),
-                        color = MaterialTheme.colorScheme.primary
-                    )
+                    var showSpinner by remember { mutableStateOf(false) }
+                    LaunchedEffect(Unit) {
+                        delay(150)
+                        showSpinner = true
+                    }
+                    if (showSpinner) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.align(Alignment.Center),
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
 
                 is MarkdownUiState.Success -> {
@@ -1008,11 +1026,17 @@ fun ViewerScreen(
                     enter = slideInVertically(
                         animationSpec = AppMotion.springStandard(),
                         initialOffsetY = { it * 2 },
-                    ) + fadeIn(),
+                    ) + scaleIn(
+                        initialScale = 0.92f,
+                        animationSpec = AppMotion.springStandard(),
+                    ) + fadeIn(tween(180)),
                     exit = slideOutVertically(
                         animationSpec = AppMotion.springStandard(),
                         targetOffsetY = { it * 2 },
-                    ) + fadeOut(),
+                    ) + scaleOut(
+                        targetScale = 0.92f,
+                        animationSpec = AppMotion.springStandard(),
+                    ) + fadeOut(tween(140)),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
@@ -1380,7 +1404,7 @@ private fun ViewerActionSheet(
     }
 }
 
-/** 查看器底部悬浮毛玻璃胶囊：支持紧凑工具条与全宽页内搜索栏原地形变。 */
+/** 查看器底部悬浮毛玻璃胶囊：支持紧凑工具条与全宽页内搜索栏弹簧原地形变。 */
 @Composable
 private fun FloatingViewerDock(
     searchActive: Boolean,
@@ -1401,152 +1425,192 @@ private fun FloatingViewerDock(
     onOpenSettings: () -> Unit,
     onOpenMore: () -> Unit,
 ) {
+    var isSearchFocused by remember { mutableStateOf(false) }
+
     FloatingGlassSurface(
-        modifier = Modifier
-            .then(if (searchActive) Modifier.fillMaxWidth() else Modifier)
-            .height(54.dp),
+        modifier = Modifier.height(54.dp),
         shape = AppShapes.Pill,
+        focused = searchActive && isSearchFocused,
     ) {
-        Box(
-            modifier = Modifier.animateContentSize(animationSpec = AppMotion.springStandard()),
+        AnimatedContent(
+            targetState = searchActive,
+            modifier = Modifier.animateContentSize(animationSpec = AppMotion.springSnappy()),
+            transitionSpec = {
+                (fadeIn(tween(180)) + scaleIn(
+                    initialScale = 0.94f,
+                    animationSpec = AppMotion.springSnappy(),
+                )) togetherWith (fadeOut(tween(120)) + scaleOut(
+                    targetScale = 0.94f,
+                    animationSpec = AppMotion.springSnappy(),
+                ))
+            },
             contentAlignment = Alignment.Center,
-        ) {
-        if (searchActive) {
-            LaunchedEffect(Unit) { searchFocusRequester.requestFocus() }
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(start = 16.dp, end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Icon(
-                    imageVector = AppIcons.MagnifyingGlass,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(17.dp),
+            label = "viewerDockMorph",
+        ) { inSearch ->
+            if (inSearch) {
+                LaunchedEffect(Unit) { searchFocusRequester.requestFocus() }
+                val iconTint by animateColorAsState(
+                    targetValue = if (isSearchFocused) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    animationSpec = tween(180),
+                    label = "viewerSearchIconTint",
                 )
-                Box(
-                    modifier = Modifier.weight(1f),
-                    contentAlignment = Alignment.CenterStart,
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp)
+                        .padding(start = 16.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    if (searchQuery.isEmpty()) {
+                    Icon(
+                        imageVector = AppIcons.MagnifyingGlass,
+                        contentDescription = null,
+                        tint = iconTint,
+                        modifier = Modifier.size(17.dp),
+                    )
+                    Box(
+                        modifier = Modifier.weight(1f),
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        if (searchQuery.isEmpty()) {
+                            Text(
+                                text = "页内查找…",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                        }
+                        BasicTextField(
+                            value = searchQuery,
+                            onValueChange = onSearchQueryChange,
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                color = MaterialTheme.colorScheme.onSurface,
+                            ),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = { onNextMatch() }),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .focusRequester(searchFocusRequester)
+                                .onFocusChanged { isSearchFocused = it.isFocused },
+                        )
+                    }
+                    AnimatedVisibility(
+                        visible = searchQuery.isNotBlank(),
+                        enter = fadeIn(tween(140)) + scaleIn(initialScale = 0.85f),
+                        exit = fadeOut(tween(100)) + scaleOut(targetScale = 0.85f),
+                    ) {
+                        val matchLabel = if (searchTotal > 0) "${searchCurrent + 1}/$searchTotal" else "0/0"
+                        AnimatedContent(
+                            targetState = matchLabel,
+                            transitionSpec = {
+                                (fadeIn(tween(120)) + slideInVertically { it / 2 }) togetherWith
+                                    (fadeOut(tween(90)) + slideOutVertically { -it / 2 })
+                            },
+                            label = "matchCounter",
+                        ) { countText ->
+                            Text(
+                                text = countText,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    DockMiniAction(
+                        enabled = searchTotal > 0,
+                        onClick = onPrevMatch,
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.CaretUp,
+                            contentDescription = "上一个",
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                    DockMiniAction(
+                        enabled = searchTotal > 0,
+                        onClick = onNextMatch,
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.CaretDown,
+                            contentDescription = "下一个",
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                    DockMiniAction(
+                        enabled = true,
+                        onClick = {
+                            isSearchFocused = false
+                            onCloseSearch()
+                        },
+                    ) {
+                        Icon(
+                            imageVector = AppIcons.X,
+                            contentDescription = "关闭搜索",
+                            modifier = Modifier.size(16.dp),
+                        )
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .height(54.dp)
+                        .padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    if (showToc) {
+                        DockIconButton(onClick = onOpenToc) {
+                            Icon(
+                                imageVector = AppIcons.List,
+                                contentDescription = "目录",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                    if (searchable) {
+                        DockIconButton(onClick = onOpenSearch) {
+                            Icon(
+                                imageVector = AppIcons.MagnifyingGlass,
+                                contentDescription = "页内搜索",
+                                tint = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                    AnimatedFavoriteButton(
+                        isFavorited = isFavorited,
+                        onToggle = onToggleFavorite,
+                        iconSize = 20.dp,
+                        buttonSize = 42.dp,
+                        inactiveTint = MaterialTheme.colorScheme.onSurface,
+                    )
+                    DockIconButton(onClick = onOpenSettings) {
                         Text(
-                            text = "页内查找…",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                        )
-                    }
-                    BasicTextField(
-                        value = searchQuery,
-                        onValueChange = onSearchQueryChange,
-                        singleLine = true,
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(
+                            text = "Aa",
+                            modifier = Modifier.semantics { contentDescription = "阅读设置" },
+                            style = MaterialTheme.typography.titleMedium.copy(
+                                fontFamily = FontFamily.Serif,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
                             color = MaterialTheme.colorScheme.onSurface,
-                        ),
-                        cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { onNextMatch() }),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .focusRequester(searchFocusRequester),
-                    )
-                }
-                if (searchQuery.isNotBlank()) {
-                    Text(
-                        text = if (searchTotal > 0) "${searchCurrent + 1}/$searchTotal" else "0/0",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                DockMiniAction(
-                    enabled = searchTotal > 0,
-                    onClick = onPrevMatch,
-                ) {
-                    Icon(
-                        imageVector = AppIcons.CaretUp,
-                        contentDescription = "上一个",
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-                DockMiniAction(
-                    enabled = searchTotal > 0,
-                    onClick = onNextMatch,
-                ) {
-                    Icon(
-                        imageVector = AppIcons.CaretDown,
-                        contentDescription = "下一个",
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-                DockMiniAction(
-                    enabled = true,
-                    onClick = onCloseSearch,
-                ) {
-                    Icon(
-                        imageVector = AppIcons.X,
-                        contentDescription = "关闭搜索",
-                        modifier = Modifier.size(16.dp),
-                    )
-                }
-            }
-        } else {
-            Row(
-                modifier = Modifier.padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-                if (showToc) {
-                    IconButton(onClick = onOpenToc) {
+                        )
+                    }
+                    DockIconButton(onClick = onOpenMore) {
                         Icon(
-                            imageVector = AppIcons.List,
-                            contentDescription = "目录",
+                            imageVector = AppIcons.DotsThreeVertical,
+                            contentDescription = "更多选项",
                             tint = MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.size(20.dp),
                         )
                     }
                 }
-                if (searchable) {
-                    IconButton(onClick = onOpenSearch) {
-                        Icon(
-                            imageVector = AppIcons.MagnifyingGlass,
-                            contentDescription = "页内搜索",
-                            tint = MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-                IconButton(onClick = onToggleFavorite) {
-                    Icon(
-                        imageVector = if (isFavorited) AppIcons.Star else AppIcons.StarBorder,
-                        contentDescription = if (isFavorited) "取消收藏" else "收藏",
-                        tint = if (isFavorited) MaterialTheme.colorScheme.tertiary
-                        else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
-                IconButton(onClick = onOpenSettings) {
-                    Text(
-                        text = "Aa",
-                        modifier = Modifier.semantics { contentDescription = "阅读设置" },
-                        style = MaterialTheme.typography.titleMedium.copy(
-                            fontFamily = FontFamily.Serif,
-                            fontWeight = FontWeight.SemiBold,
-                        ),
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                }
-                IconButton(onClick = onOpenMore) {
-                    Icon(
-                        imageVector = AppIcons.DotsThreeVertical,
-                        contentDescription = "更多选项",
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(20.dp),
-                    )
-                }
             }
-        }
         }
     }
 }
@@ -1557,14 +1621,22 @@ private fun DockMiniAction(
     onClick: () -> Unit,
     content: @Composable () -> Unit,
 ) {
+    val view = LocalView.current
+    val interaction = remember { MutableInteractionSource() }
     Surface(
-        onClick = onClick,
+        onClick = {
+            AppHaptics.tick(view)
+            onClick()
+        },
         enabled = enabled,
         shape = CircleShape,
         color = MaterialTheme.colorScheme.surfaceContainer,
         contentColor = if (enabled) MaterialTheme.colorScheme.onSurface
         else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-        modifier = Modifier.size(32.dp),
+        interactionSource = interaction,
+        modifier = Modifier
+            .size(32.dp)
+            .pressScale(interaction, targetScale = 0.86f),
     ) {
         Box(contentAlignment = Alignment.Center) {
             content()

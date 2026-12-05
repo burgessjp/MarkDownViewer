@@ -148,17 +148,19 @@ import com.peng.markdownviewer.viewmodel.MarkdownUiState
 import com.peng.markdownviewer.viewmodel.MarkdownViewModel
 import com.peng.markdownviewer.viewmodel.ShareState
 import com.peng.markdownviewer.viewmodel.ThemeViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** 导出长图的高度上限（px），超出截断，防止超大 Bitmap OOM。 */
 private const val MAX_EXPORT_HEIGHT_PX = 8192
 
-/** 超过该字符数的 Markdown 走分块懒渲染。 */
-private const val LAZY_RENDER_THRESHOLD_CHARS = 48_000
+/** 超过该字符数的 Markdown 走分块懒渲染，避免整页一次性 Compose/测量阻塞主线程。 */
+private const val LAZY_RENDER_THRESHOLD_CHARS = 8_000
 
 @OptIn(ExperimentalMaterial3Api::class, FlowPreview::class)
 @Composable
@@ -207,6 +209,13 @@ fun ViewerScreen(
         }
     }
     BackHandler { handleNavigateBack() }
+
+    // 推入转场（~300ms）期间暂缓挂载重型正文/WebView，让滑入动画满帧跑完再平滑浮现正文
+    var contentMountReady by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(240)
+        contentMountReady = true
+    }
 
     // 回到查看器前台时检测外部文件变更并静默刷新
     LifecycleResumeEffect(currentUri) {
@@ -499,8 +508,13 @@ fun ViewerScreen(
         val fraction = if (saved != null && saved.maxValue > 0) {
             (saved.position.toFloat() / saved.maxValue).coerceIn(0f, 1f)
         } else 0f
-        val (body, imageUris) = htmlRenderRepository.prepareBody(content, currentUri)
-        htmlPage = htmlRenderRepository.buildDocument(body, htmlThemeVars, fraction, mermaidEnabled) to imageUris
+        val (body, imageUris) = withContext(Dispatchers.Default) {
+            htmlRenderRepository.prepareBody(content, currentUri)
+        }
+        val builtHtml = withContext(Dispatchers.Default) {
+            htmlRenderRepository.buildDocument(body, htmlThemeVars, fraction, mermaidEnabled)
+        }
+        htmlPage = builtHtml to imageUris
     }
 
     // 主题/字号/阅读主题切换：CSS 变量热更新，不 reload、滚动位置保持（spec: 主题即时切换）
@@ -792,6 +806,13 @@ fun ViewerScreen(
                 .fillMaxSize()
                 .padding(paddingValues)
         ) {
+            AnimatedVisibility(
+                visible = contentMountReady,
+                enter = fadeIn(tween(160)),
+                exit = fadeOut(tween(80)),
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                Box(modifier = Modifier.fillMaxSize()) {
             when (val state = uiState) {
                 is MarkdownUiState.Loading -> {
                     var showSpinner by remember { mutableStateOf(false) }
@@ -1016,6 +1037,8 @@ fun ViewerScreen(
 
                 is MarkdownUiState.Idle -> {
                     // Nothing to show
+                }
+            }
                 }
             }
 

@@ -25,9 +25,11 @@
 
 ## 截图
 
-| 文档库 | 查看器 | 设置 |
-|:---:|:---:|:---:|
-| ![文档库](docs/screenshots/01-library.png) | ![查看器](docs/screenshots/02-viewer.png) | ![设置](docs/screenshots/04-settings.png) |
+| 文档库 | 查看器 |
+|:---:|:---:|
+| ![文档库](docs/screenshots/01-library.png) | ![查看器](docs/screenshots/02-viewer.png) |
+| 深色模式 | 设置 |
+| ![深色模式](docs/screenshots/03-viewer-dark.png) | ![设置](docs/screenshots/04-settings.png) |
 
 ## 功能
 
@@ -76,11 +78,20 @@ sdk.dir=/path/to/Android/sdk
 # Debug APK
 ./gradlew assembleDebug
 
-# Release APK（需自行配置签名密钥）
+# Release APK（R8 混淆 + 资源收缩）
 ./gradlew assembleRelease
 
 # 运行单元测试
 ./gradlew test
+```
+
+Release 签名优先读环境变量（便于 CI），否则回落到 `local.properties` 中的同名键：
+
+```properties
+RELEASE_STORE_FILE=../keystore/release.jks
+RELEASE_STORE_PASSWORD=your-store-password
+RELEASE_KEY_ALIAS=your-key-alias
+RELEASE_KEY_PASSWORD=your-key-password
 ```
 
 APK 输出路径：`app/build/outputs/apk/debug/app-debug.apk`
@@ -148,6 +159,7 @@ app/src/main/java/com/peng/markdownviewer/
 | [Android Gradle Plugin](https://developer.android.com/build) (AGP) | Android 构建 | Apache-2.0 |
 | [Kotlin](https://kotlinlang.org) + [Compose Compiler Plugin](https://android.googlesource.com/platform/external/kotlin-native/) | 语言与 Compose 编译 | Apache-2.0 |
 | [KSP](https://github.com/google/ksp) | Kotlin Symbol Processing（Room 注解处理） | Apache-2.0 |
+| [AboutLibraries](https://github.com/mikepenz/AboutLibraries) | 应用内「开源许可」页自动生成 | Apache-2.0 |
 
 ### 测试
 
